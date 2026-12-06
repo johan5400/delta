@@ -672,8 +672,8 @@ body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-fami
   display:flex;align-items:center;justify-content:center;
   pointer-events:none;
 }
-/* Canvas en PLEIN ÉCRAN : les paillettes se promènent dans tout l'espace au-dessus
-   du chrono, puis convergent vers la zone centrale (logoBox) pour former le logo. */
+/* Canvas en PLEIN ÉCRAN : les paillettes se promènent dans tout l'espace, puis forment
+   le DÉCOMPTE (10, 9, 8 … GO) dans les 10 dernières secondes. */
 #mcd-canvas{
   position:fixed;
   left:0;top:0;
@@ -682,27 +682,22 @@ body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-fami
   display:block;
   pointer-events:none;
 }
+/* #mcd-reveal = PETIT LOGO discret en HAUT de l'écran (pas d'animation de révélation).
+   Détouré automatiquement à l'upload → pas de pavé, quel que soit le logo. */
 #mcd-reveal{
-  position:absolute;
-  left:50%;top:50%;
-  transform:translate(-50%,-50%) scale(.96);
-  width:min(50vw,50vh,560px);
-  height:auto;
-  opacity:0;
+  position:fixed;
+  left:50%;top:clamp(14px,4vh,40px);
+  transform:translateX(-50%);
+  width:auto;
+  height:clamp(48px,9vh,96px);
+  opacity:.92;
   pointer-events:none;
-  filter:drop-shadow(0 0 30px rgba(201,151,0,.6));
-  /* RÉVÉLATION PROGRESSIVE : un balayage (gauche→droite, légère diagonale) dévoile le
-     logo net morceau par morceau. --rev (0→100%) est piloté par la boucle d'anim ;
-     par défaut 100% → logo entier visible (fallback / reduced-motion). */
-  --rev:100%;
-  -webkit-mask-image:linear-gradient(100deg, #000 0%, #000 var(--rev), rgba(0,0,0,0) calc(var(--rev) + 9%), rgba(0,0,0,0) 100%);
-          mask-image:linear-gradient(100deg, #000 0%, #000 var(--rev), rgba(0,0,0,0) calc(var(--rev) + 9%), rgba(0,0,0,0) 100%);
-  -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+  filter:drop-shadow(0 0 14px rgba(201,151,0,.5));
 }
-/* prefers-reduced-motion : pas de particules, le vrai logo net est montré directement */
+/* prefers-reduced-motion : pas de particules, on montre le chrono + le petit logo */
 @media (prefers-reduced-motion:reduce){
   #mcd-canvas{display:none}
-  #mcd-reveal{opacity:1;transform:translate(-50%,-50%) scale(1);--rev:100%}
+  #mcd-reveal{opacity:.92}
 }
 
 @keyframes cdLogoSpin{
@@ -975,10 +970,11 @@ body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-fami
 </div>
 
 <div id="morning-cd">
-  <div class="mcd-stage" id="mcd-stage">
-    <canvas id="mcd-canvas" aria-hidden="true"></canvas>
-    <img id="mcd-reveal" src="./assets/boxcrew-logo-glow-dark.png" alt="BOX CREW">
-  </div>
+  <!-- petit logo discret en haut (détouré auto à l'upload → jamais de pavé) -->
+  <img id="mcd-reveal" src="./assets/boxcrew-logo-glow-dark.png" alt="BOX CREW">
+  <!-- paillettes : forment le décompte (10 → GO) dans les 10 dernières secondes -->
+  <canvas id="mcd-canvas" aria-hidden="true"></canvas>
+  <div class="mcd-stage" id="mcd-stage"></div>
   <div class="mcd-lbl">⏳ DÉBUT DE JOURNÉE</div>
   <div class="mcd-val" id="mcd-val">1:00</div>
   <div class="mcd-sub" id="mcd-sub">Préparation en cours…</div>
@@ -4414,306 +4410,185 @@ if(db){
   window._mcdProg = 0; // progression 0→1 partagée, mise à jour par setReveal()
   var mcdParticles = (function(){
     var DEFAULT_LOGO_SRC = './assets/boxcrew-logo-glow-dark.png';
-    var LOGO_SRC = DEFAULT_LOGO_SRC; // source active (par défaut BOX CREW ; peut devenir un dataURL custom)
-    var MAX_PARTICLES = 3800;   // densité équilibrée (fluide sans fourmillement)
-    var cv=null, ctx=null, revealImg=null, stage=null;
-    var DPR=Math.min(window.devicePixelRatio||1, 2); // deviceScaleFactor plafonné à 2
+    var LOGO_SRC = DEFAULT_LOGO_SRC; // petit logo du haut (par défaut BOX CREW ; peut devenir un dataURL custom)
+    var MAX_PARTICLES = 3200;        // densité des paillettes (plus visibles)
+    var cv=null, ctx=null, revealImg=null;
+    var DPR=Math.min(window.devicePixelRatio||1, 2);
     var W=0, H=0;
-    var img=new Image(), imgReady=false, imgFailed=false;
-    var targets=[], particles=[], logoBox={x:0,y:0,w:0,h:0};
-    var raf=null, running=false, built=false;
-    var conv=0, revealAmt=0, goFlash=0;
+    var particles=[], raf=null, running=false, built=false;
     var _resizeTimer=null, _count=0;
+    var _curText='';   // texte actuellement formé par les paillettes ('' = nuage libre)
 
     function rand(a,b){ return a+Math.random()*(b-a); }
 
     function grab(){
       cv=document.getElementById('mcd-canvas');
       revealImg=document.getElementById('mcd-reveal');
-      stage=document.getElementById('mcd-stage');
       if(cv && !ctx){ try{ ctx=cv.getContext('2d'); }catch(e){ ctx=null; } }
-      // Garder l'image de révélation alignée sur la source active (défaut ou custom)
-      if(revealImg){
-        var cur=revealImg.getAttribute('src')||'';
-        if(cur!==LOGO_SRC){ try{ revealImg.src=LOGO_SRC; }catch(e){} }
-      }
-      return !!(cv && ctx && stage);
+      // petit logo du haut aligné sur la source active (défaut ou custom)
+      if(revealImg){ var cur=revealImg.getAttribute('src')||''; if(cur!==LOGO_SRC){ try{ revealImg.src=LOGO_SRC; }catch(e){} } }
+      return !!(cv && ctx);
     }
 
-    // Dimensionne le canvas en PLEIN ÉCRAN (les paillettes errent partout).
-    // On mémorise aussi la boîte de la .mcd-stage (zone où se formera le logo) et
-    // la limite basse (haut du chrono) pour que les paillettes ne descendent pas
-    // sous le décompte.
-    var stageBox={x:0,y:0,w:0,h:0}, roamBottom=0;
     function resizeCanvas(){
       if(!cv) return;
-      var cssW=Math.max(1, Math.round(window.innerWidth)), cssH=Math.max(1, Math.round(window.innerHeight));
+      var cssW=Math.max(1,Math.round(window.innerWidth)), cssH=Math.max(1,Math.round(window.innerHeight));
       W=cv.width=Math.round(cssW*DPR); H=cv.height=Math.round(cssH*DPR);
       cv.style.width=cssW+'px'; cv.style.height=cssH+'px';
-      // Boîte de la scène (où le logo se forme), convertie en pixels canvas (×DPR)
-      if(stage){
-        var r=stage.getBoundingClientRect();
-        stageBox={ x:r.left*DPR, y:r.top*DPR, w:r.width*DPR, h:r.height*DPR };
-      } else {
-        stageBox={ x:W*0.19, y:H*0.10, w:W*0.62, h:H*0.44 };
-      }
-      // Plafond des paillettes = HAUT DU CHRONO moins une vraie marge. Borne DURE : on ne
-      //   prend plus le max avec la scène (qui pouvait descendre sous le chrono et faire
-      //   déborder les paillettes dans le décompte).
-      var cd=document.getElementById('mcd-val');
-      if(cd){ var cr=cd.getBoundingClientRect(); roamBottom=cr.top*DPR - 24*DPR; }
-      else { roamBottom=H*0.60; }
-      // garde-fou : jamais plus bas que 70% de la hauteur, jamais plus haut que 35%
-      roamBottom=Math.max(H*0.35, Math.min(roamBottom, H*0.70));
     }
 
-    // Échantillonne le logo pour obtenir les positions cibles des particules.
-    // step adaptatif : on augmente le pas jusqu'à rester sous MAX_PARTICLES.
-    function buildTargets(){
-      targets=[];
-      if(!imgReady || imgFailed || !img.width || !img.height){ return false; }
-      // Le logo se forme centré dans l'espace AU-DESSUS du chrono, en gardant son
-      //   ratio et en tenant ENTIER (jamais coupé). Zone dispo = du haut jusqu'à
-      //   roamBottom (haut du décompte), avec marges.
-      var zoneTop=H*0.07;
-      var zoneBottom=(roamBottom||H*0.60);
-      var availW=W*0.80;                       // marge latérale
-      var availH=Math.max(1,(zoneBottom-zoneTop))*0.86; // marge haut/bas
-      var scale=Math.min(availW/img.width, availH/img.height);
-      var lw=img.width*scale, lh=img.height*scale;
-      // Logo calé vers le HAUT de la zone (35% de l'espace libre au-dessus, 65% dessous)
-      //   → laisse de l'air avant le chrono, surtout en portrait.
-      var ox=(W-lw)/2, oy=zoneTop+((zoneBottom-zoneTop)-lh)*0.35;
-      logoBox={x:ox,y:oy,w:lw,h:lh};
-      var tmp=document.createElement('canvas');
-      tmp.width=Math.max(1,Math.floor(lw)); tmp.height=Math.max(1,Math.floor(lh));
-      var tctx=tmp.getContext('2d');
-      if(!tctx){ return false; }
-      tctx.drawImage(img,0,0,lw,lh);
-      var data;
-      try{ data=tctx.getImageData(0,0,tmp.width,tmp.height).data; }
-      catch(e){ return false; } // tainted / sécurité → fallback géré par l'appelant
-      var step=Math.max(3, Math.round(3*DPR)); // densité équilibrée (ni trop clairsemé ni fourmillant)
-      // boucle d'ajustement : si trop de pixels opaques, on élargit le pas
-      for(var pass=0; pass<12; pass++){
-        targets.length=0;
-        for(var y=0;y<tmp.height;y+=step){
-          for(var x=0;x<tmp.width;x+=step){
-            var idx=(y*tmp.width+x)*4;
-            if(data[idx+3]>80){
-              targets.push({ x:ox+x, y:oy+y, r:data[idx], g:data[idx+1], b:data[idx+2] });
-            }
-          }
-        }
-        if(targets.length<=MAX_PARTICLES) break;
-        step++; // trop dense → on espace davantage
-      }
-      return targets.length>0;
-    }
-
-    // NUAGE + RÉVÉLATION PAR BALAYAGE
-    //   Plus de grille/amas (qui faisaient apparaître des blocs rectangulaires). Chaque
-    //   particule est un point d'un NUAGE doré qui erre (Lissajous individuel). Un balayage
-    //   gauche→droite (rev 0→1) « dévoile » le logo net : dès que le balayage dépasse la
-    //   position horizontale fx d'une particule, celle-ci file sur sa cible, prend sa vraie
-    //   couleur puis s'efface derrière le logo net qui apparaît à sa place.
+    // Crée le nuage de paillettes (positions de départ + errance individuelle). Chaque
+    //   particule a une cible (tx,ty) et un drapeau active : active → elle file sur sa
+    //   cible (forme le chiffre) ; sinon elle erre dans le nuage.
     function buildParticles(){
       particles=[];
-      var bottom=roamBottom||H*0.68;
-      for(var j=0;j<targets.length;j++){
-        var tt=targets[j];
-        // position horizontale de la cible dans le logo (0 à gauche → 1 à droite)
-        var fx=(tt.x-logoBox.x)/Math.max(1,logoBox.w);
-        fx=Math.max(0,Math.min(1,fx));
+      for(var i=0;i<MAX_PARTICLES;i++){
         particles.push({
-          x:rand(0,W), y:rand(0,bottom),
-          tx:tt.x, ty:tt.y, r:tt.r, g:tt.g, b:tt.b,
-          fx:fx,                                  // seuil de révélation (balayage)
-          // errance individuelle (nuage organique)
-          rx:rand(W*0.12,W*0.88), ry:rand(H*0.08, bottom*0.92),
-          ax:rand(W*0.10,W*0.28), ay:rand(H*0.04,H*0.15),
+          x:rand(0,W), y:rand(0,H),
+          tx:rand(0,W), ty:rand(0,H), active:false, set:0,
+          rx:rand(W*0.10,W*0.90), ry:rand(H*0.14,H*0.82),
+          ax:rand(W*0.08,W*0.22), ay:rand(H*0.06,H*0.18),
           f1:rand(0.05,0.14), f2:rand(0.06,0.16), p1:rand(0,6.283), p2:rand(0,6.283),
-          sz:rand(0.7,1.6)*DPR, ph:rand(0,6.283), sp:rand(.5,1.3)
+          sz:rand(1.6,3.0)*DPR, ph:rand(0,6.283), sp:rand(.5,1.3)
         });
       }
       _count=particles.length;
     }
 
-    // Construit (ou reconstruit) toute la scène. Retourne false si fallback nécessaire.
+    // Échantillonne un texte (chiffre ou 'GO') → points cibles centrés à l'écran.
+    //   Taille adaptée au nombre de caractères pour que 'GO' (2 lettres) tienne ENTIER.
+    function glyphPoints(text){
+      var c=document.createElement('canvas'); c.width=W; c.height=H;
+      var x=c.getContext('2d'); if(!x) return [];
+      x.clearRect(0,0,W,H);
+      x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle';
+      var fs=Math.min(H*0.46, W*0.40);
+      if(text.length>=2) fs=Math.min(H*0.40, (W*0.72)/text.length*1.1);
+      x.font='900 '+fs+'px system-ui, Arial, sans-serif';
+      // garde-fou largeur : réduit si le texte dépasse 82% de la largeur
+      var tw=x.measureText(text).width, maxw=W*0.82;
+      if(tw>maxw){ fs=fs*maxw/tw; x.font='900 '+fs+'px system-ui, Arial, sans-serif'; }
+      // chiffres centrés verticalement un peu au-dessus du centre (de l'air pour le chrono)
+      x.fillText(text, W/2, H*0.46);
+      var d;
+      try{ d=x.getImageData(0,0,W,H).data; }catch(e){ return []; }
+      var pts=[], step=Math.max(4, Math.round(5*DPR));
+      for(var yy=0;yy<H;yy+=step){ for(var xx=0;xx<W;xx+=step){ if(d[(yy*W+xx)*4+3]>80) pts.push([xx,yy]); } }
+      return pts;
+    }
+
+    // Assigne les cibles : les premières particules forment le glyphe, le reste erre.
+    function retarget(text){
+      _curText = text || '';
+      if(!W||!H||!particles.length) return;
+      if(!_curText){ for(var k=0;k<particles.length;k++){ particles[k].active=false; } return; }
+      var pts=glyphPoints(_curText);
+      // mélange pour une pose organique
+      for(var i=particles.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=particles[i]; particles[i]=particles[j]; particles[j]=t; }
+      for(var n=0;n<particles.length;n++){
+        var p=particles[n];
+        if(n<pts.length){ p.tx=pts[n][0]; p.ty=pts[n][1]; p.active=true; }
+        else { p.active=false; }
+      }
+    }
+
     function build(){
       if(!grab()) return false;
       resizeCanvas();
-      if(!buildTargets()){ built=false; return false; }
       buildParticles();
+      if(_curText) retarget(_curText);
       built=true;
       return true;
     }
 
-    // Fallback : pas de canvas possible → on montre au moins le vrai logo + décompte.
-    function fallbackReveal(){
-      if(revealImg){ revealImg.style.opacity='1'; revealImg.style.transform='translate(-50%,-50%) scale(1)'; }
-    }
-
-    img.onload=function(){ imgReady=true; imgFailed=false; if(running){ build(); } };
-    img.onerror=function(){
-      // Si c'était un logo custom qui a échoué → repli automatique sur BOX CREW par défaut
-      if(LOGO_SRC!==DEFAULT_LOGO_SRC){
-        LOGO_SRC=DEFAULT_LOGO_SRC;
-        try{ if(!revealImg) revealImg=document.getElementById('mcd-reveal'); if(revealImg) revealImg.src=LOGO_SRC; }catch(e){}
-        imgReady=false; imgFailed=false; built=false;
-        try{ img.src=LOGO_SRC; return; }catch(e){}
-      }
-      imgFailed=true; if(running){ fallbackReveal(); }
-    };
-    img.src=LOGO_SRC;
-
     function onResize(){
       if(!running) return;
       clearTimeout(_resizeTimer);
-      _resizeTimer=setTimeout(function(){ if(running){ if(!build()){ fallbackReveal(); } } },150);
+      _resizeTimer=setTimeout(function(){ if(running){ build(); } },150);
     }
 
     function frame(){
       if(!running){ raf=null; return; }
       raf=requestAnimationFrame(frame);
       if(!ctx){ return; }
-      // progression réelle lue à chaque frame (lissée via conv/revealAmt)
-      var prog=Math.max(0, Math.min(1, (typeof window._mcdProg==='number'? window._mcdProg : 0)));
-
-      // Si le logo n'est pas encore prêt / échantillonnage impossible → fallback + rien à dessiner
-      if(!built){
-        if(imgFailed){ fallbackReveal(); return; }
-        // image en cours de chargement : tenter un build tardif
-        if(imgReady){ if(!build()){ fallbackReveal(); return; } }
-        else { return; }
-      }
-
-      // ★ POSE SÉQUENTIELLE : les pièces viennent se mettre en place UNE PAR UNE.
-      //   formProg va de 0 au début → 1 quand il reste 10 s (HOLD). Chaque pièce (rang
-      //   .order parmi N) a sa fenêtre de pose [order/N, (order+1)/N] de formProg : son
-      //   _set passe de 0 (elle flotte) à 1 (posée définitivement). Une fois posée elle
-      //   ne rebouge plus. À formProg=1 toutes les pièces sont en place → logo complet.
-      var remSec = (typeof window._mcdRemSec==='number') ? window._mcdRemSec : null;
-      var durSec = (typeof window._mcdDurSec==='number' && window._mcdDurSec>0) ? window._mcdDurSec : null;
-      var HOLD=10;
-      var formProg;
-      if(remSec!=null && durSec!=null){
-        var formDur = Math.max(1, durSec - HOLD);
-        formProg = Math.max(0, Math.min(1, (durSec-remSec)/formDur));
-        if(remSec<=HOLD) formProg=1;
-      } else { formProg = prog; }
-
-      // ── BALAYAGE DE RÉVÉLATION ────────────────────────────────────────────
-      //   rev (0→1) suit formProg : le logo net se dévoile de gauche→droite. On garde
-      //   un petit « reste » à la fin pour le HOLD (logo complet net avant GO).
-      var rev = Math.max(0, Math.min(1, (formProg-0.04)/0.90));
-      revealAmt += (rev-revealAmt)*0.18;                 // lissage
-      if(revealImg){
-        revealImg.style.opacity = revealAmt>0.002 ? '1' : '0';
-        // le masque CSS ne révèle le logo que jusqu'à revealAmt (balayage)
-        revealImg.style.setProperty('--rev', (revealAmt*100).toFixed(1)+'%');
-        // léger zoom de présence pendant la révélation
-        revealImg.style.transform='translate(-50%,-50%) scale('+(0.965+revealAmt*0.035).toFixed(3)+')';
-      }
-
+      if(!built){ if(!build()){ return; } }
+      var tt=performance.now()*0.001;
       ctx.clearRect(0,0,W,H);
-      // halo doré de fond qui s'intensifie à mesure que le logo se dévoile
-      var bg=ctx.createRadialGradient(W/2,H*0.33,0,W/2,H*0.33,Math.max(W,H)*0.6);
-      var ba=0.05+formProg*0.20;
-      bg.addColorStop(0,'rgba(201,151,0,'+ba+')');
-      bg.addColorStop(0.5,'rgba(201,151,0,'+(ba*0.3)+')');
+      // halo doré d'ambiance au centre
+      var intens = _curText ? 0.14 : 0.08;
+      var bg=ctx.createRadialGradient(W/2,H*0.46,0,W/2,H*0.46,Math.max(W,H)*0.55);
+      bg.addColorStop(0,'rgba(201,151,0,'+intens+')');
+      bg.addColorStop(0.6,'rgba(201,151,0,'+(intens*0.3)+')');
       bg.addColorStop(1,'rgba(4,6,10,0)');
       ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
 
       ctx.globalCompositeOperation='lighter';
-      var tt=performance.now()*0.001;
-
-      // NUAGE → chaque particule file sur sa cible quand le balayage dépasse son fx,
-      //   prend sa vraie couleur, puis s'efface derrière le logo net qui apparaît.
       for(var i=0;i<particles.length;i++){
         var p=particles[i];
-        // « landing » : 0 tant que le balayage n'atteint pas la particule, →1 juste après.
-        var landing=Math.max(0, Math.min(1, (revealAmt-(p.fx-0.10))/0.14));
-        // errance (nuage) tant que landing bas ; converge vers la cible à mesure
-        var rx=p.rx + Math.cos(tt*p.f1+p.p1)*p.ax*(1-landing);
-        var ry=p.ry + Math.sin(tt*p.f2+p.p2)*p.ay*(1-landing);
-        var mx=rx + (p.tx-rx)*landing;
-        var my=ry + (p.ty-ry)*landing;
-        // CLAMP DUR : tant que pas posée, aucune paillette sous roamBottom (haut du chrono).
-        if(landing<0.9 && my>roamBottom){ my=roamBottom - (my-roamBottom)*0.15; }
-        // scintillement de vie (petit, ne crée pas de structure)
-        var jamp=9*DPR*(1-landing);
+        if(p.active){ p.set=Math.min(1,p.set+0.05); } else { p.set=Math.max(0,p.set-0.06); }
+        var set=p.set;
+        var rx=p.rx + Math.cos(tt*p.f1+p.p1)*p.ax*(1-set);
+        var ry=p.ry + Math.sin(tt*p.f2+p.p2)*p.ay*(1-set);
+        var mx=rx + (p.tx-rx)*set;
+        var my=ry + (p.ty-ry)*set;
+        var jamp=7*DPR*(1-set);
         mx+=Math.cos(tt*p.sp+p.ph)*jamp; my+=Math.sin(tt*p.sp+p.ph*1.3)*jamp;
-        var lerp=0.12 + landing*0.40;
+        var lerp=0.14 + set*0.42;
         p.x+=(mx-p.x)*lerp; p.y+=(my-p.y)*lerp;
-        // alpha : vif en vol/à la pose, puis s'efface une fois le logo net révélé à sa place
-        var al;
-        if(revealAmt > p.fx+0.04){ al=Math.max(0, 1-(revealAmt-(p.fx+0.04))/0.12); }
-        else { al=0.55+landing*0.40; }
-        if(al<=0.02) continue;
-        // couleur : doré en vol → vraie couleur du logo à la pose
-        var rr,gg,bb;
-        if(landing<0.55){ rr=255; gg=200; bb=90; }
-        else { var m=(landing-0.55)/0.45; rr=255+(p.r-255)*m; gg=200+(p.g-200)*m; bb=90+(p.b-90)*m; }
-        var sz=p.sz*(1+(1-landing)*0.8); // plus gros en vol, net une fois posé
-        ctx.fillStyle='rgba('+(rr|0)+','+(gg|0)+','+(bb|0)+','+al.toFixed(3)+')';
+        // Les paillettes du CHIFFRE (set→1) sont GROSSES et ÉCLATANTES ; le nuage de fond
+        //   (set→0) reste petit et discret → le chiffre ressort nettement.
+        var al = 0.30 + set*0.70;              // fond discret, chiffre lumineux
+        var g  = Math.round(190+set*50);
+        var sz = p.sz*(0.55 + set*0.75);       // fond petit, chiffre gros
+        if(set>0.25){ // halo seulement sur les paillettes qui forment le chiffre
+          ctx.shadowColor='rgba(255,'+g+',90,'+(set*0.7).toFixed(3)+')';
+          ctx.shadowBlur=sz*2.0;
+        } else { ctx.shadowBlur=0; }
+        ctx.fillStyle='rgba(255,'+g+',110,'+al.toFixed(3)+')';
         ctx.beginPath(); ctx.arc(p.x,p.y,sz,0,6.283); ctx.fill();
       }
+      ctx.shadowBlur=0; ctx.shadowColor='transparent';
       ctx.globalCompositeOperation='source-over';
-
-      // flash de lumière doré au GO
-      if(prog>=1 && goFlash<1){ goFlash+=0.045; }
-      if(goFlash>0){
-        var fa=Math.sin(Math.min(1,goFlash)*Math.PI)*0.9;
-        var fg=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.7);
-        fg.addColorStop(0,'rgba(255,255,255,'+fa+')');
-        fg.addColorStop(0.4,'rgba(255,230,150,'+(fa*0.6)+')');
-        fg.addColorStop(1,'rgba(255,230,150,0)');
-        ctx.fillStyle=fg; ctx.fillRect(0,0,W,H);
-      }
     }
+
+    // chargement du petit logo du haut (détouré auto à l'upload → jamais de pavé)
+    var _logoImg=new Image();
+    _logoImg.onerror=function(){
+      if(LOGO_SRC!==DEFAULT_LOGO_SRC){ LOGO_SRC=DEFAULT_LOGO_SRC; try{ if(revealImg) revealImg.src=LOGO_SRC; }catch(e){} }
+    };
 
     return {
       // Démarre l'animation à l'ouverture de l'overlay.
       start:function(){
-        if(_REDUCED_MOTION){ // accessibilité : pas de particules, logo net direct
-          grab(); fallbackReveal(); return;
-        }
         if(running) return;
         running=true;
-        conv=0; revealAmt=0; goFlash=0; window._mcdProg=0;
         if(!grab()){ running=false; return; }
-        if(revealImg){ revealImg.style.opacity='0'; revealImg.style.transform='translate(-50%,-50%) scale(.96)'; }
-        // (re)construit la scène ; si impossible maintenant, le frame() réessaiera / fallback
-        if(imgReady || imgFailed){ if(!build() && imgFailed){ fallbackReveal(); } }
+        if(revealImg){ revealImg.style.opacity='.92'; }
+        build();
         window.addEventListener('resize', onResize);
         if(!raf) raf=requestAnimationFrame(frame);
       },
-      // Arrête la boucle à la fermeture de l'overlay (zéro CPU quand fermé).
+      // Arrête la boucle à la fermeture (zéro CPU quand fermé).
       stop:function(){
-        running=false;
+        running=false; _curText='';
         if(raf){ cancelAnimationFrame(raf); raf=null; }
         window.removeEventListener('resize', onResize);
         if(ctx && W && H){ try{ ctx.clearRect(0,0,W,H); }catch(e){} }
       },
-      // Change la SOURCE du logo (dataURL custom ou retour au défaut) et ré-échantillonne.
-      //   · met à jour l'image de révélation #mcd-reveal
-      //   · recharge l'image d'échantillonnage (img) → onload rebuild si overlay ouvert
-      //   · en cas d'échec de chargement du dataURL custom → fallback sur BOX CREW par défaut
+      // Fait former un texte par les paillettes ('10','9',…,'GO' ; '' = nuage libre).
+      setDigit:function(text){ retarget(text==null?'':String(text)); },
+      // Change la source du PETIT logo du haut (dataURL custom ou retour au défaut).
       setLogoSrc:function(src){
         var next=(typeof src==='string' && src) ? src : DEFAULT_LOGO_SRC;
-        if(next===LOGO_SRC && imgReady){ return; } // déjà actif et prêt → rien à faire
+        if(next===LOGO_SRC) return;
         LOGO_SRC=next;
-        // image de révélation nette
         try{ if(!revealImg) revealImg=document.getElementById('mcd-reveal'); if(revealImg) revealImg.src=LOGO_SRC; }catch(e){}
-        // image d'échantillonnage : repartir à zéro puis recharger
-        imgReady=false; imgFailed=false; built=false; targets=[]; particles=[];
-        try{ img.src=LOGO_SRC; }catch(e){ imgFailed=true; if(running){ fallbackReveal(); } }
+        try{ _logoImg.src=LOGO_SRC; }catch(e){}
       },
-      // Pour le test : nombre de particules réellement créé.
+      // Pour le test.
       count:function(){ return _count; },
-      // Pour le test : source du logo active.
-      srcNow:function(){ return LOGO_SRC; }
+      srcNow:function(){ return LOGO_SRC; },
+      curText:function(){ return _curText; }
     };
   })();
 
@@ -4812,26 +4687,46 @@ if(db){
       window._mcdRemSec = Math.max(0, (d.target - now())/1000);
       window._mcdDurSec = _durMs/1000;
     }
+    //  AFFICHAGE DU DÉCOMPTE
+    //   · > 10 s restantes : CHRONO numérique normal au centre, paillettes en nuage libre.
+    //   · ≤ 10 s : plus de chrono → les PAILLETTES forment le décompte 10, 9 … 1.
+    //   · 0 : les paillettes forment « GO ».
+    var DIGIT_FROM=10;        // seuil de bascule chrono → paillettes
+    var _lastDigit=null;      // évite de re-cibler le même chiffre à chaque tick (200 ms)
     function tick(){
       var rem=Math.max(0,Math.ceil((d.target-now())/1000));
       setReveal();
       if(rem<=0){
-        window._mcdProg=1; // progression pleine → fusion des amas + révélation du logo + flash
-        if(val){val.textContent='GO !';val.className='mcd-val go';}
+        window._mcdProg=1;
+        // GO formé par les paillettes ; le chrono reste masqué
+        if(_lastDigit!=='GO'){ try{ mcdParticles.setDigit('GO'); }catch(e){} _lastDigit='GO'; }
+        if(val){ val.textContent=''; val.className='mcd-val'; val.style.display='none'; }
         if(sub)sub.textContent='C\'est parti !';
         clearInterval(_mcdIv);
         _dh[1]=null;_dh[2]=null;
-        // ★ On laisse ~1,1s pour voir le logo se former net + le flash, puis bascule live.
+        // ★ On laisse ~1,4 s pour voir « GO » se former, puis bascule live.
         setTimeout(function(){
           if(el)el.className='';
           mcdParticles.stop();
+          if(val){ val.style.display=''; } // réarme le chrono pour un prochain décompte
           scheduleRender();
-        },1100);
+        },1400);
         return;
       }
-      var m=Math.floor(rem/60),ss=rem%60;
-      if(val){val.textContent=m+':'+p2(ss);val.className='mcd-val'+(rem<=10?' hot':rem<=30?' warn':'');}
-      if(sub)sub.textContent=rem<=10?'Attention…':'Préparation en cours…';
+      if(rem<=DIGIT_FROM){
+        // phase PAILLETTES : chrono masqué, le nombre est formé par les paillettes
+        if(val){ val.style.display='none'; }
+        if(_lastDigit!==rem){ try{ mcdParticles.setDigit(String(rem)); }catch(e){} _lastDigit=rem; }
+        if(sub)sub.textContent='Attention…';
+      } else {
+        // phase CHRONO : chrono visible, paillettes en nuage libre
+        if(val){ val.style.display=''; }
+        if(_lastDigit!==null && _lastDigit!=='cloud'){ try{ mcdParticles.setDigit(''); }catch(e){} }
+        _lastDigit='cloud';
+        var m=Math.floor(rem/60),ss=rem%60;
+        if(val){ val.textContent=m+':'+p2(ss); val.className='mcd-val'+(rem<=30?' warn':''); }
+        if(sub)sub.textContent='Préparation en cours…';
+      }
     }
     tick();
     _mcdIv=setInterval(tick,200);

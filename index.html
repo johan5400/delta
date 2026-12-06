@@ -29977,6 +29977,75 @@ window.db = db;
     return false;
   }
 
+  // ──────────────────────────────────────────────────────────────────────────
+  //  DÉTOURAGE AUTO DU FOND UNI (logo déposé par l'organisateur)
+  //  ──────────────────────────────────────────────────────────────────────────
+  //  Un logo déposé avec un FOND UNI (blanc, damier exporté en blanc, couleur…)
+  //  s'affiche comme un gros pavé rectangulaire sur le cooldown. On rend ce fond
+  //  transparent automatiquement, par remplissage depuis les BORDS (flood-fill) :
+  //  une couleur identique au fond mais ENFERMÉE à l'intérieur du logo n'est
+  //  jamais trouée. Sûr : si déjà transparent, si les coins ne sont pas d'une
+  //  couleur uniforme (photo/dégradé), ou si le détourage effacerait quasi tout,
+  //  on NE TOUCHE À RIEN (copie conforme de l'image). Retourne un <canvas>.
+  function _autoTrimToCanvas(imgEl){
+    var iw=imgEl.naturalWidth||imgEl.width, ih=imgEl.naturalHeight||imgEl.height;
+    if(!iw||!ih) return null;
+    var cv=document.createElement('canvas'); cv.width=iw; cv.height=ih;
+    var cx=cv.getContext('2d'); if(!cx) return null;
+    cx.clearRect(0,0,iw,ih); cx.drawImage(imgEl,0,0,iw,ih);
+    var img;
+    try{ img=cx.getImageData(0,0,iw,ih); }catch(e){ return cv; } // tainted → inchangé
+    var d=img.data, N=iw*ih, x, y, i;
+
+    // 1) Déjà transparent ? (anneau de bord avec de l'alpha) → ne rien faire
+    var ringTot=0, ringTransp=0;
+    for(x=0;x<iw;x++){ i=(0*iw+x)*4; ringTot++; if(d[i+3]<250) ringTransp++;
+                       i=((ih-1)*iw+x)*4; ringTot++; if(d[i+3]<250) ringTransp++; }
+    for(y=0;y<ih;y++){ i=(y*iw)*4; ringTot++; if(d[i+3]<250) ringTransp++;
+                       i=(y*iw+(iw-1))*4; ringTot++; if(d[i+3]<250) ringTransp++; }
+    if(ringTransp > ringTot*0.08) return cv; // transparent → inchangé
+
+    // 2) Fond uni ? Échantillons dans les 4 COINS (petits carrés = fond le plus pur)
+    function corner(cx0,cy0,dx,dy){ var a=[],n=6,r,c;
+      for(r=0;r<n;r++){ for(c=0;c<n;c++){ var xx=cx0+dx*c, yy=cy0+dy*r;
+        if(xx<0||yy<0||xx>=iw||yy>=ih) continue; var k=(yy*iw+xx)*4; a.push([d[k],d[k+1],d[k+2]]); } } return a; }
+    var pts=corner(0,0,1,1).concat(corner(iw-1,0,-1,1),corner(0,ih-1,1,-1),corner(iw-1,ih-1,-1,-1));
+    var r0=0,g0=0,b0=0,j; for(j=0;j<pts.length;j++){ r0+=pts[j][0]; g0+=pts[j][1]; b0+=pts[j][2]; }
+    r0/=pts.length; g0/=pts.length; b0/=pts.length;
+    var spread=0; for(j=0;j<pts.length;j++){
+      var s=Math.max(Math.abs(pts[j][0]-r0),Math.abs(pts[j][1]-g0),Math.abs(pts[j][2]-b0));
+      if(s>spread) spread=s; }
+    if(spread>26) return cv; // coins non uniformes → pas un fond uni → inchangé
+
+    // 3) Flood-fill depuis tous les pixels de bord ; efface ce qui est proche du fond.
+    var TOL=52;
+    var seen=new Uint8Array(N);
+    var stack=new Int32Array(N); var sp=0;
+    function push(px,py){ if(px<0||py<0||px>=iw||py>=ih) return; var id=py*iw+px; if(!seen[id]){ seen[id]=1; stack[sp++]=id; } }
+    for(x=0;x<iw;x++){ push(x,0); push(x,ih-1); }
+    for(y=0;y<ih;y++){ push(0,y); push(iw-1,y); }
+    var cleared=0;
+    while(sp>0){
+      var id2=stack[--sp]; var k2=id2*4; var a2=d[k2+3];
+      var isBg=(a2===0) || (Math.max(Math.abs(d[k2]-r0),Math.abs(d[k2+1]-g0),Math.abs(d[k2+2]-b0))<=TOL);
+      if(!isBg) continue;                 // pixel du sujet → frontière
+      if(a2!==0){ d[k2+3]=0; cleared++; }  // efface le fond
+      var yy2=(id2/iw)|0, xx2=id2-yy2*iw;
+      if(xx2+1<iw){ var idr=id2+1; if(!seen[idr]){ seen[idr]=1; stack[sp++]=idr; } }
+      if(xx2-1>=0){ var idl=id2-1; if(!seen[idl]){ seen[idl]=1; stack[sp++]=idl; } }
+      if(yy2+1<ih){ var idd=id2+iw; if(!seen[idd]){ seen[idd]=1; stack[sp++]=idd; } }
+      if(yy2-1>=0){ var idu=id2-iw; if(!seen[idu]){ seen[idu]=1; stack[sp++]=idu; } }
+    }
+
+    // 4) Garde-fous : rien effacé (pas un fond) ou presque tout effacé → on annule.
+    var fracCleared=cleared/N;
+    if(fracCleared<0.02) return cv;
+    var afterOpaque=0; for(i=3;i<d.length;i+=4){ if(d[i]>160) afterOpaque++; }
+    if(afterOpaque < N*0.004){ cx.clearRect(0,0,iw,ih); cx.drawImage(imgEl,0,0,iw,ih); return cv; }
+    cx.putImageData(img,0,0);
+    return cv;
+  }
+
   // Compresse une <img> chargée → dataURL le plus léger possible en préservant l'alpha.
   // Stratégie : WEBP (garde l'alpha) en priorité ; sinon PNG (si transparence) ; JPEG en
   // tout dernier recours (image opaque uniquement). Boucle : 512px → si trop lourd, 384px,
@@ -29984,16 +30053,24 @@ window.db = db;
   function compressImage(imgEl, cb){
     var sides=[MAX_SIDE, 384, 320];
     var best=null; // {url,w,h,bytes}
+    // DÉTOURAGE AUTO du fond uni AVANT compression : la source de TOUTES les tailles
+    //   est l'image détourée (fond uni → transparent). Si rien à détourer, on obtient
+    //   une copie conforme de l'image d'origine.
+    var srcCanvas=null;
+    try{ srcCanvas=_autoTrimToCanvas(imgEl); }catch(e){ srcCanvas=null; }
+    var srcW=(srcCanvas&&srcCanvas.width)||imgEl.naturalWidth||imgEl.width;
+    var srcH=(srcCanvas&&srcCanvas.height)||imgEl.naturalHeight||imgEl.height;
+    var drawSrc=srcCanvas||imgEl;
     for(var si=0; si<sides.length; si++){
       var maxSide=sides[si];
-      var ratio=Math.min(1, maxSide/Math.max(imgEl.naturalWidth||imgEl.width, imgEl.naturalHeight||imgEl.height));
-      var w=Math.max(1, Math.round((imgEl.naturalWidth||imgEl.width)*ratio));
-      var h=Math.max(1, Math.round((imgEl.naturalHeight||imgEl.height)*ratio));
+      var ratio=Math.min(1, maxSide/Math.max(srcW, srcH));
+      var w=Math.max(1, Math.round(srcW*ratio));
+      var h=Math.max(1, Math.round(srcH*ratio));
       var cv=document.createElement('canvas'); cv.width=w; cv.height=h;
       var cx=cv.getContext('2d');
       if(!cx){ continue; }
       cx.clearRect(0,0,w,h);
-      cx.drawImage(imgEl,0,0,w,h);
+      cx.drawImage(drawSrc,0,0,w,h);
       var alpha=_hasAlpha(cx,w,h);
 
       // qualités à essayer (de la meilleure à la plus basse) selon la taille
