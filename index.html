@@ -30480,6 +30480,10 @@ async function renderClassementModal(){
     var scoresSnap=await _db.ref('scores').once('value');
     var heats=heatsSnap.val()||{};
     var scores=scoresSnap.val()||{};
+    // ★ FIX : classementStarted n'était pas défini dans cette fonction → ReferenceError
+    //   dès qu'une équipe avait un WOD non scoré (donc tout le temps en début de compèt),
+    //   ce qui cassait l'affichage du classement admin. On le calcule ici comme ailleurs.
+    var classementStarted = (typeof classementHasStarted==='function') ? classementHasStarted(heats) : true;
 
     function boolOk(v){ return v===true||v===1||v==='true'||v==='1'; }
     function fmtTime(sec){ sec=parseInt(sec||0,10)||0; return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
@@ -30713,7 +30717,10 @@ async function renderClassementModal(){
       html+='</tbody></table></div></div>';
     });
 
-    html+='<div style="text-align:center;padding:16px 0 8px"><button onclick="exportClassementCSV()" style="padding:10px 24px;border-radius:10px;border:1px solid var(--brd2);background:#fff;color:var(--ink);font-weight:800;font-size:12px;cursor:pointer;">⬇ Export CSV</button></div>';
+    html+='<div style="text-align:center;padding:16px 0 8px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">'
+      +'<button onclick="printClassementPDF()" style="padding:10px 24px;border-radius:10px;border:none;background:linear-gradient(135deg,#E8421A,#FF8A00);color:#fff;font-weight:800;font-size:12px;cursor:pointer;box-shadow:0 4px 12px rgba(232,66,26,.3)">📄 Palmarès PDF</button>'
+      +'<button onclick="exportClassementCSV()" style="padding:10px 24px;border-radius:10px;border:1px solid var(--brd2);background:#fff;color:var(--ink);font-weight:800;font-size:12px;cursor:pointer;">⬇ Export CSV</button>'
+      +'</div>';
     el.innerHTML=html||'<div style="text-align:center;padding:40px;color:var(--ink3)">Aucun résultat à afficher</div>';
   }catch(e2){
     el.innerHTML='<div style="text-align:center;padding:30px;color:var(--err)">Erreur : '+e2.message+'</div>';
@@ -30737,6 +30744,45 @@ function exportClassementCSV(){
   a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);
   a.download='classement_foc2026.csv';
   a.click();
+}
+
+// \u2605 PALMAR\u00C8S PDF \u2014 r\u00E9utilise EXACTEMENT le classement d\u00E9j\u00E0 calcul\u00E9/affich\u00E9
+//   (podiums par cat\u00E9gorie + tableaux + d\u00E9partages), l'habille avec l'en-t\u00EAte
+//   co-brand\u00E9 BOX CREW + logo comp\u00E9t, et ouvre l'impression (\u2192 Enregistrer en PDF).
+//   Aucun recalcul : ce qui s'imprime = ce que l'app a calcul\u00E9.
+function printClassementPDF(){
+  var el=document.getElementById('classement-modal-content');
+  if(!el || !el.innerHTML.trim() || /Chargement|Firebase non connect\u00E9|^Erreur/.test((el.textContent||'').trim())){
+    toast('Ouvre d\'abord le classement','#E65100',3500); return;
+  }
+  // On clone le contenu et on retire la barre de boutons export (CSV/PDF).
+  var clone=el.cloneNode(true);
+  // retirer tout bloc contenant un bouton export
+  [].slice.call(clone.querySelectorAll('button')).forEach(function(b){
+    var wrap=b.parentNode; if(wrap && /Export CSV|Palmar\u00E8s PDF/.test(wrap.textContent||'')){ if(wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+  });
+  var body=clone.innerHTML;
+  var ev=_printEventName();
+  var head=_printHeaderHtml({sub:'Palmar\u00E8s \u00B7 Classement final'});
+  var win=window.open('','_blank');
+  if(!win){ toast('Autorise les pop-ups pour le PDF','#E65100',4000); return; }
+  var doc='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Palmar\u00E8s \u00B7 '+escHtml(ev)+'</title>'
+    +'<style>'
+    // variables CSS du classement (sinon var(--xxx) casse hors de la page admin)
+    +':root{--ink:#0F1C2E;--ink2:#3A5270;--ink3:#6A84A0;--brd:rgba(15,28,46,.07);--brd2:rgba(15,28,46,.12);--fm:ui-monospace,SFMono-Regular,Menlo,monospace;--ff:Arial,sans-serif}'
+    +'*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    +'body{font-family:Arial,Helvetica,sans-serif;color:#0F1C2E;margin:0;padding:22px;background:#fff;max-width:1000px;margin:0 auto}'
+    +'table{width:100%;border-collapse:collapse;font-size:11px}'
+    +'th,td{padding:5px 7px}'
+    // chaque cat\u00E9gorie (bloc avec bordure arrondie) d\u00E9marre sur une nouvelle page si besoin
+    +'body > div[style*="border-radius:16px"]{page-break-inside:avoid;break-inside:avoid;margin-bottom:18px!important}'
+    +'@media print{@page{size:A4;margin:12mm}.bc-print-header{position:running(hdr)}}'
+    +'</style></head><body>'
+    + head + body
+    +'<div style="margin-top:18px;padding-top:10px;border-top:1px solid #E2E7F0;font-size:9px;color:#8191A8;text-align:center">Classement g\u00E9n\u00E9r\u00E9 via BOX CREW \u00B7 '+escHtml(ev)+'</div>'
+    +'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print();},350);};<\/scr'+'ipt>'
+    +'</body></html>';
+  win.document.open(); win.document.write(doc); win.document.close();
 }
 
 </script>
