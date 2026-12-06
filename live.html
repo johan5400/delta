@@ -692,6 +692,19 @@ body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-fami
   pointer-events:none;
   filter:drop-shadow(0 0 30px rgba(201,151,0,.6));
 }
+/* ★ LOGO DE LA COMPÉTITION (déposé par l'orga) : souvent un rectangle avec fond
+   plein (blanc) → "gros pavé" sur l'écran sombre. On le traite automatiquement :
+   le JS DÉTOURE le fond clair uni (il devient transparent), et cette classe pose
+   derrière un HALO BLANC DOUX (pas de bord net) — comme ça le fond rectangulaire
+   disparaît MAIS les éléments sombres du logo (texte noir…) restent lisibles.
+   N'affecte PAS le logo BOX CREW par défaut (déjà transparent, classe non posée). */
+#mcd-reveal.mcd-custom{
+  width:min(46vw,46vh,520px);
+  /* fondu doux des bords vers le fond sombre (pas de halo blanc, pas de pavé) */
+  -webkit-mask-image:radial-gradient(70% 70% at 50% 45%, #000 70%, transparent 100%);
+          mask-image:radial-gradient(70% 70% at 50% 45%, #000 70%, transparent 100%);
+  filter:drop-shadow(0 0 26px rgba(255,180,70,.4));
+}
 /* prefers-reduced-motion : pas de particules, le vrai logo net est montré directement */
 @media (prefers-reduced-motion:reduce){
   #mcd-canvas{display:none}
@@ -4805,8 +4818,61 @@ if(db){
     function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
     function lsSet(k,val){ try{ localStorage.setItem(k,val); }catch(e){} }
     function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+    // ★ DÉTOURAGE AUTO DU FOND CLAIR — rend transparent un fond blanc/clair UNI
+    //   (le "gros pavé"), sans toucher aux logos déjà transparents ni aux fonds
+    //   colorés voulus. Retourne {src, cleared} ; cleared=true si un fond a été retiré.
+    function _autoTransparentBg(src, cb){
+      try{
+        var im=new Image();
+        im.onload=function(){
+          try{
+            var w=im.naturalWidth, h=im.naturalHeight;
+            if(!w||!h){ cb(src,false); return; }
+            var c=document.createElement('canvas'); c.width=w; c.height=h;
+            var x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0);
+            var d; try{ d=x.getImageData(0,0,w,h); }catch(e){ cb(src,false); return; }
+            var p=d.data, N=w*h;
+            // 1) déjà transparent ? → ne rien faire
+            var tr=0; for(var i=3;i<p.length;i+=4){ if(p[i]<250) tr++; }
+            if(tr > N*0.02){ cb(src,false); return; }
+            // 2) couleur des 4 coins ; fond uni seulement si les coins se ressemblent
+            function co(cx,cy){ var o=(cy*w+cx)*4; return [p[o],p[o+1],p[o+2]]; }
+            var pts=[co(2,2),co(w-3,2),co(2,h-3),co(w-3,h-3)];
+            var avg=[0,0,0]; pts.forEach(function(q){avg[0]+=q[0];avg[1]+=q[1];avg[2]+=q[2];});
+            avg=avg.map(function(v){return v/pts.length;});
+            var dev=0; pts.forEach(function(q){ var dv=Math.abs(q[0]-avg[0])+Math.abs(q[1]-avg[1])+Math.abs(q[2]-avg[2]); if(dv>dev)dev=dv; });
+            if(dev>60){ cb(src,false); return; }                 // fond non uni → garder
+            // 3) fond uni CLAIR uniquement (sinon = couleur voulue)
+            var lum=0.2126*avg[0]+0.7152*avg[1]+0.0722*avg[2];
+            if(lum<205){ cb(src,false); return; }                // fond sombre/coloré → garder
+            // 4) rendre transparent les pixels proches du fond (bord adouci)
+            var tol=38, cleared=0;
+            for(var j=0;j<p.length;j+=4){
+              var dr=p[j]-avg[0],dg=p[j+1]-avg[1],dbb=p[j+2]-avg[2];
+              var dist=Math.sqrt(dr*dr+dg*dg+dbb*dbb);
+              if(dist<tol){ p[j+3]=0; cleared++; }
+              else if(dist<tol*2){ p[j+3]=Math.min(p[j+3], Math.round(255*((dist-tol)/tol))); }
+            }
+            x.putImageData(d,0,0);
+            cb(c.toDataURL('image/png'), cleared > N*0.08);      // cleared si fond réellement retiré
+          }catch(e){ cb(src,false); }
+        };
+        im.onerror=function(){ cb(src,false); };
+        im.src=src;
+      }catch(e){ cb(src,false); }
+    }
+
     function applyCustom(dataUrl){
-      try{ if(dataUrl && mcdParticles && mcdParticles.setLogoSrc) mcdParticles.setLogoSrc(dataUrl); }catch(e){}
+      if(!(dataUrl && mcdParticles && mcdParticles.setLogoSrc)) return;
+      _autoTransparentBg(dataUrl, function(outSrc, cleared){
+        try{
+          mcdParticles.setLogoSrc(outSrc);
+          var rv=document.getElementById('mcd-reveal');
+          // halo blanc doux SEULEMENT si on a détouré un fond clair (garde le texte
+          // sombre lisible sans le pavé). Logo déjà transparent / fond coloré → pas de halo.
+          if(rv){ if(cleared) rv.classList.add('mcd-custom'); else rv.classList.remove('mcd-custom'); }
+        }catch(e){}
+      });
     }
     try{
       // 1) lire UNIQUEMENT la version (petit) pour décider si un gros download est utile
@@ -4815,6 +4881,7 @@ if(db){
         if(v===null || typeof v==='undefined'){
           // pas de logo custom → logo BOX CREW par défaut ; on purge un cache périmé
           lsDel(LS_V); lsDel(LS_D);
+          try{ var rv0=document.getElementById('mcd-reveal'); if(rv0) rv0.classList.remove('mcd-custom'); }catch(e){}
           return; // (par défaut mcdParticles reste sur BOX CREW)
         }
         var vStr=String(v);
