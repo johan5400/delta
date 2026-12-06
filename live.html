@@ -4655,30 +4655,28 @@ if(db){
   })();
 
   var _mcdIv=null;
-  var _mcdGoPlaying=false; // vrai pendant l'affichage du « GO » → empêche la fermeture brutale
-  // Affiche « GO » en paillettes pendant ~2,6 s PUIS ferme l'overlay. Utilisé aussi bien
-  //   quand le décompte atteint 0 que quand l'admin coupe morningCountdown (active=false) :
-  //   le GO est ainsi TOUJOURS vu avant la bascule live.
+  var _mcdGoPlaying=false; // vrai le très court instant du « GO » → évite la double fermeture
+  // « GO ! » façon départ au signal du speaker : chrono en VERT « GO ! » + flash doré des
+  //   paillettes, très bref (~700 ms) PUIS bascule live immédiate. Pas de hold qui traîne.
   function _mcdPlayGoThenClose(){
-    if(_mcdGoPlaying) return; // déjà en cours → ne pas relancer
+    if(_mcdGoPlaying) return;
     _mcdGoPlaying=true;
     clearInterval(_mcdIv);
     var el=document.getElementById('morning-cd');
     var val=document.getElementById('mcd-val');
     var sub=document.getElementById('mcd-sub');
-    if(el && el.className!=='on') el.className='on';   // ré-ouvre si besoin
-    try{ mcdParticles.start(); }catch(e){}
-    try{ mcdParticles.setDigit('GO'); }catch(e){}
-    if(val){ val.textContent=''; val.className='mcd-val'; val.style.display='none'; }
+    if(el && el.className!=='on') el.className='on';
+    try{ mcdParticles.start(); }catch(e){}   // paillettes en fond (flash)
+    if(val){ val.style.display=''; val.textContent='GO !'; val.className='mcd-val go'; }
     if(sub) sub.textContent='C\'est parti !';
     _dh[1]=null;_dh[2]=null;
     setTimeout(function(){
       if(el)el.className='';
       try{ mcdParticles.stop(); }catch(e){}
-      if(val){ val.style.display=''; }
+      if(val){ val.className='mcd-val'; }
       _mcdGoPlaying=false;
       scheduleRender();
-    },2600);
+    },700);
   }
 
   db.ref('system/morningCountdown').on('value',function(s){
@@ -4720,34 +4718,28 @@ if(db){
       window._mcdDurSec = _durMs/1000;
     }
     //  AFFICHAGE DU DÉCOMPTE
-    //   · > 10 s restantes : CHRONO numérique normal au centre, paillettes en nuage libre.
-    //   · ≤ 10 s : plus de chrono → les PAILLETTES forment le décompte 10, 9 … 1.
-    //   · 0 : les paillettes forment « GO ».
-    var DIGIT_FROM=10;        // seuil de bascule chrono → paillettes
-    var _lastDigit=null;      // évite de re-cibler le même chiffre à chaque tick (200 ms)
+    //   · Chrono numérique COLORÉ (vrais chiffres lisibles) pendant TOUT le décompte.
+    //   · Paillettes dorées en NUAGE de fond (scintillant) du début à la fin.
+    //   · 0 : « GO ! » bref (départ au signal) puis bascule live immédiate.
+    var _cloudSet=false;      // les paillettes sont mises en nuage une seule fois
     function tick(){
       var rem=Math.max(0,Math.ceil((d.target-now())/1000));
       setReveal();
       if(rem<=0){
         window._mcdProg=1;
-        _lastDigit='GO';
-        _mcdPlayGoThenClose(); // GO en paillettes ~2,6 s puis bascule live
+        _mcdPlayGoThenClose(); // « GO ! » bref puis bascule live
         return;
       }
-      if(rem<=DIGIT_FROM){
-        // phase PAILLETTES : chrono masqué, le nombre est formé par les paillettes
-        if(val){ val.style.display='none'; }
-        if(_lastDigit!==rem){ try{ mcdParticles.setDigit(String(rem)); }catch(e){} _lastDigit=rem; }
-        if(sub)sub.textContent='Attention…';
-      } else {
-        // phase CHRONO : chrono visible, paillettes en nuage libre
-        if(val){ val.style.display=''; }
-        if(_lastDigit!==null && _lastDigit!=='cloud'){ try{ mcdParticles.setDigit(''); }catch(e){} }
-        _lastDigit='cloud';
+      // paillettes en fond permanent (jamais de chiffres formés par les paillettes)
+      if(!_cloudSet){ try{ mcdParticles.setDigit(''); }catch(e){} _cloudSet=true; }
+      // chrono numérique coloré, visible tout du long
+      if(val){
         var m=Math.floor(rem/60),ss=rem%60;
-        if(val){ val.textContent=m+':'+p2(ss); val.className='mcd-val'+(rem<=30?' warn':''); }
-        if(sub)sub.textContent='Préparation en cours…';
+        val.style.display='';
+        val.textContent = m+':'+p2(ss);
+        val.className='mcd-val'+(rem<=10?' hot':rem<=30?' warn':'');
       }
+      if(sub) sub.textContent = rem<=10 ? 'Attention…' : 'Préparation en cours…';
     }
     tick();
     _mcdIv=setInterval(tick,200);
