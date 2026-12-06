@@ -4479,8 +4479,8 @@ if(db){
       for(var yy=0; yy<H; yy+=gap){
         for(var xx=0; xx<W; xx+=gap){
           if(d[(yy*W+xx)*4+3]>110){
-            // léger désordre pour un rendu organique (pas une grille trop mécanique)
-            pts.push([ xx+(Math.random()-0.5)*gap*0.5, yy+(Math.random()-0.5)*gap*0.5 ]);
+            // grille STRICTE : pastilles parfaitement alignées → chiffre net
+            pts.push([ xx, yy ]);
           }
         }
       }
@@ -4548,12 +4548,12 @@ if(db){
         mx+=Math.cos(tt*p.sp+p.ph)*jamp; my+=Math.sin(tt*p.sp+p.ph*1.3)*jamp;
         var lerp=0.18 + es*0.5;
         p.x+=(mx-p.x)*lerp; p.y+=(my-p.y)*lerp;
-        // Paillette dorée. Formée (set→1) : nette et lumineuse, taille modérée et CONSTANTE
-        //   → points distincts. Nuage de fond (set→0) : petit et discret.
+        // Paillette dorée. Formée (set→1) : taille FIXE identique pour toutes → pastilles
+        //   régulières et chiffre net. Nuage de fond (set→0) : petit et discret.
         var al, sz;
-        if(set>0.15){ al=0.75+set*0.25; sz=(1.4+set*0.6)*DPR; }
-        else        { al=0.22;          sz=0.8*DPR; }
-        ctx.fillStyle='rgba(255,'+Math.round(200+set*35)+',70,'+al.toFixed(3)+')';
+        if(set>0.15){ al=0.80+set*0.20; sz=2.0*DPR; }
+        else        { al=0.20;          sz=0.8*DPR; }
+        ctx.fillStyle='rgba(255,'+Math.round(205+set*30)+',75,'+al.toFixed(3)+')';
         ctx.beginPath(); ctx.arc(p.x,p.y,sz,0,6.283); ctx.fill();
       }
     }
