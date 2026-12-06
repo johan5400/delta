@@ -4455,26 +4455,35 @@ if(db){
       _count=particles.length;
     }
 
-    // Échantillonne un texte (chiffre ou 'GO') → points cibles centrés à l'écran.
-    //   Taille adaptée au nombre de caractères pour que 'GO' (2 lettres) tienne ENTIER.
+    // Échantillonne un texte (chiffre ou 'GO') → points cibles sur une GRILLE RÉGULIÈRE.
+    //   Une grille (pas d'espacement constant) donne des PAILLETTES DISTINCTES bien
+    //   alignées qui dessinent le chiffre, au lieu d'une masse pleine qui bave.
+    //   Taille réduite + garde-fou largeur → le chiffre (et 'GO') tient ENTIER, jamais coupé.
     function glyphPoints(text){
       var c=document.createElement('canvas'); c.width=W; c.height=H;
       var x=c.getContext('2d'); if(!x) return [];
       x.clearRect(0,0,W,H);
       x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle';
-      var fs=Math.min(H*0.46, W*0.40);
-      if(text.length>=2) fs=Math.min(H*0.40, (W*0.72)/text.length*1.1);
+      var fs=Math.min(H*0.40, W*0.34);
+      if(text.length>=2) fs=Math.min(H*0.34, (W*0.62)/text.length);
       x.font='900 '+fs+'px system-ui, Arial, sans-serif';
-      // garde-fou largeur : réduit si le texte dépasse 82% de la largeur
-      var tw=x.measureText(text).width, maxw=W*0.82;
+      // garde-fou largeur : le texte ne dépasse jamais 72% de la largeur (marge → jamais coupé)
+      var tw=x.measureText(text).width, maxw=W*0.72;
       if(tw>maxw){ fs=fs*maxw/tw; x.font='900 '+fs+'px system-ui, Arial, sans-serif'; }
-      // chiffres centrés verticalement un peu au-dessus du centre (de l'air pour le chrono)
-      x.fillText(text, W/2, H*0.46);
+      x.fillText(text, W/2, H*0.44);
       var d;
       try{ d=x.getImageData(0,0,W,H).data; }catch(e){ return []; }
-      // Échantillonnage DENSE (pas serré) → beaucoup de points = chiffre bien rempli et lisible.
-      var pts=[], step=Math.max(3, Math.round(3*DPR));
-      for(var yy=0;yy<H;yy+=step){ for(var xx=0;xx<W;xx+=step){ if(d[(yy*W+xx)*4+3]>80) pts.push([xx,yy]); } }
+      // GRILLE régulière : un point tous les ~gap px s'il y a de l'encre dans la cellule.
+      //   gap plus grand = paillettes bien séparées (effet pointillé), pas de masse.
+      var pts=[], gap=Math.max(7, Math.round(8*DPR));
+      for(var yy=0; yy<H; yy+=gap){
+        for(var xx=0; xx<W; xx+=gap){
+          if(d[(yy*W+xx)*4+3]>110){
+            // léger désordre pour un rendu organique (pas une grille trop mécanique)
+            pts.push([ xx+(Math.random()-0.5)*gap*0.5, yy+(Math.random()-0.5)*gap*0.5 ]);
+          }
+        }
+      }
       return pts;
     }
 
@@ -4523,40 +4532,30 @@ if(db){
       bg.addColorStop(1,'rgba(4,6,10,0)');
       ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
 
-      ctx.globalCompositeOperation='lighter';
+      // Dessin NORMAL (pas 'lighter') → chaque paillette reste un point doré DISTINCT,
+      //   le chiffre est net et ne bave pas en masse blanche.
       for(var i=0;i<particles.length;i++){
         var p=particles[i];
         // formation RAPIDE (set monte vite) pour que le chiffre apparaisse franchement
         if(p.active){ p.set=Math.min(1,p.set+0.09); } else { p.set=Math.max(0,p.set-0.10); }
         var set=p.set;
-        // easing : convergence plus marquée vers la cible
         var es=set*set*(3-2*set); // smoothstep
         var rx=p.rx + Math.cos(tt*p.f1+p.p1)*p.ax*(1-es);
         var ry=p.ry + Math.sin(tt*p.f2+p.p2)*p.ay*(1-es);
         var mx=rx + (p.tx-rx)*es;
         var my=ry + (p.ty-ry)*es;
-        var jamp=6*DPR*(1-es);
+        var jamp=5*DPR*(1-es);
         mx+=Math.cos(tt*p.sp+p.ph)*jamp; my+=Math.sin(tt*p.sp+p.ph*1.3)*jamp;
         var lerp=0.18 + es*0.5;
         p.x+=(mx-p.x)*lerp; p.y+=(my-p.y)*lerp;
-        // Paillettes du CHIFFRE (set→1) : grosses et éclatantes. Nuage de fond (set→0) :
-        //   TRÈS discret → le chiffre domine. PAS de shadowBlur (trop coûteux sur des
-        //   milliers de points → chutait à ~2 fps et le chiffre ne se formait jamais).
-        //   L'éclat vient du mode 'lighter' (superposition additive) + points plus gros.
-        var al, g, sz;
-        if(set>0.15){
-          al = 0.55 + set*0.45;
-          g  = Math.round(195+set*55);
-          sz = p.sz*(0.8 + set*0.7);
-        } else {
-          al = 0.20;                 // fond très discret
-          g  = 180;
-          sz = p.sz*0.5;
-        }
-        ctx.fillStyle='rgba(255,'+g+',110,'+al.toFixed(3)+')';
+        // Paillette dorée. Formée (set→1) : nette et lumineuse, taille modérée et CONSTANTE
+        //   → points distincts. Nuage de fond (set→0) : petit et discret.
+        var al, sz;
+        if(set>0.15){ al=0.75+set*0.25; sz=(1.4+set*0.6)*DPR; }
+        else        { al=0.22;          sz=0.8*DPR; }
+        ctx.fillStyle='rgba(255,'+Math.round(200+set*35)+',70,'+al.toFixed(3)+')';
         ctx.beginPath(); ctx.arc(p.x,p.y,sz,0,6.283); ctx.fill();
       }
-      ctx.globalCompositeOperation='source-over';
     }
 
     // chargement du petit logo du haut (détouré auto à l'upload → jamais de pavé)
