@@ -4549,10 +4549,11 @@ if(db){
         var lerp=0.18 + es*0.5;
         p.x+=(mx-p.x)*lerp; p.y+=(my-p.y)*lerp;
         // Paillette dorée. Formée (set→1) : taille FIXE identique pour toutes → pastilles
-        //   régulières et chiffre net. Nuage de fond (set→0) : petit et discret.
+        //   régulières et chiffre net. Nuage de fond (set→0) : paillettes bien visibles
+        //   (plus grosses et lumineuses qu'avant) pour animer l'écran avant les 10 s.
         var al, sz;
         if(set>0.15){ al=0.80+set*0.20; sz=2.0*DPR; }
-        else        { al=0.20;          sz=0.8*DPR; }
+        else        { al=0.45+0.25*Math.abs(Math.sin(tt*p.sp+p.ph)); sz=1.5*DPR; } // scintille
         ctx.fillStyle='rgba(255,'+Math.round(205+set*30)+',75,'+al.toFixed(3)+')';
         ctx.beginPath(); ctx.arc(p.x,p.y,sz,0,6.283); ctx.fill();
       }
@@ -4711,13 +4712,13 @@ if(db){
         if(sub)sub.textContent='C\'est parti !';
         clearInterval(_mcdIv);
         _dh[1]=null;_dh[2]=null;
-        // ★ On laisse ~1,4 s pour voir « GO » se former, puis bascule live.
+        // ★ On laisse ~2,6 s pour bien voir « GO » formé, puis bascule live.
         setTimeout(function(){
           if(el)el.className='';
           mcdParticles.stop();
           if(val){ val.style.display=''; } // réarme le chrono pour un prochain décompte
           scheduleRender();
-        },1400);
+        },2600);
         return;
       }
       if(rem<=DIGIT_FROM){
