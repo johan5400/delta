@@ -4097,16 +4097,31 @@ function _spStartRotate(){
 }
 var _SP_PAL=['#4DA6FF','#FF8A00','#00E5A0','#FF3B5C','#9B8CFF','#4DE0C0','#FFB020','#5AA9FF'];
 function _renderSponsorsGrid(){
-  // ★ Coupure façon maquette : NOMS des sponsors en texte coloré sur fond sombre (pas de logos).
-  //   Le sponsor en vedette défile (toutes les 4s) + bandeau de tous les noms en bas.
-  //   BOX CREW en 1er (chrono officiel) — sauf si masqué depuis l'admin.
-  var list=(window.YO_HIDDEN?[]:[{nom:'BOX CREW',_fixed:true}]).concat(LIVE_SPONSORS||[]);
+  // ★ Coupure : on affiche les LOGOS des sponsors (déposés dans l'admin, champ .img).
+  //   Le sponsor en vedette défile (toutes les 4s) + bandeau de tous les logos en bas.
+  //   BOX CREW en 1er (chrono officiel, logo fixe) — sauf si masqué depuis l'admin.
+  //   Repli sur le NOM en texte coloré si un sponsor n'a pas de logo.
+  var list=(window.YO_HIDDEN?[]:[{nom:'BOX CREW',_fixed:true,img:'assets/boxcrew-logo.png'}]).concat(LIVE_SPONSORS||[]);
   var spot=document.getElementById('sp-ov-spotlight');
   var strip=document.getElementById('sp-ov-strip');
   function nm(s){ return String(s.nom||'').replace(/[<>"']/g,''); }
+  function logo(s){ return (s&&typeof s.img==='string'&&s.img) ? s.img : ''; }
   function col(i){ return _SP_PAL[i % _SP_PAL.length]; }
-  if(spot) spot.innerHTML=list.map(function(s,i){ return '<div class="sp-item'+(i===0?' on':'')+'"><div class="sp-tile"><span class="sp-name" style="color:'+col(i)+'">'+nm(s)+'</span></div></div>'; }).join('');
-  if(strip) strip.innerHTML=list.map(function(s,i){ return '<div class="sp-s"><span class="sp-mini" style="color:'+col(i)+'">'+nm(s)+'</span></div>'; }).join('');
+  // Vedette : tuile blanche avec le logo si présent, sinon le nom en gros.
+  if(spot) spot.innerHTML=list.map(function(s,i){
+    var lg=logo(s);
+    var inner = lg
+      ? '<div class="sp-tile has-logo"><img src="'+lg+'" alt="'+nm(s)+'" style="max-width:92%;max-height:84%;object-fit:contain"></div>'
+      : '<div class="sp-tile"><span class="sp-name" style="color:'+col(i)+'">'+nm(s)+'</span></div>';
+    return '<div class="sp-item'+(i===0?' on':'')+'">'+inner+'</div>';
+  }).join('');
+  // Bandeau : petit logo si présent, sinon le nom.
+  if(strip) strip.innerHTML=list.map(function(s,i){
+    var lg=logo(s);
+    return lg
+      ? '<div class="sp-s"><img src="'+lg+'" alt="'+nm(s)+'" style="height:100%;max-width:140px;object-fit:contain;background:#fff;border-radius:6px;padding:4px"></div>'
+      : '<div class="sp-s"><span class="sp-mini" style="color:'+col(i)+'">'+nm(s)+'</span></div>';
+  }).join('');
   _spSpotIdx=0;
   if(_spOverlayShown) _spStartRotate();
 }
