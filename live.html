@@ -4411,7 +4411,7 @@ if(db){
   var mcdParticles = (function(){
     var DEFAULT_LOGO_SRC = './assets/boxcrew-logo-glow-dark.png';
     var LOGO_SRC = DEFAULT_LOGO_SRC; // petit logo du haut (par défaut BOX CREW ; peut devenir un dataURL custom)
-    var MAX_PARTICLES = 3200;        // densité des paillettes (plus visibles)
+    var MAX_PARTICLES = 4200;        // assez de paillettes pour remplir le chiffre
     var cv=null, ctx=null, revealImg=null;
     var DPR=Math.min(window.devicePixelRatio||1, 2);
     var W=0, H=0;
@@ -4472,7 +4472,8 @@ if(db){
       x.fillText(text, W/2, H*0.46);
       var d;
       try{ d=x.getImageData(0,0,W,H).data; }catch(e){ return []; }
-      var pts=[], step=Math.max(4, Math.round(5*DPR));
+      // Échantillonnage DENSE (pas serré) → beaucoup de points = chiffre bien rempli et lisible.
+      var pts=[], step=Math.max(3, Math.round(3*DPR));
       for(var yy=0;yy<H;yy+=step){ for(var xx=0;xx<W;xx+=step){ if(d[(yy*W+xx)*4+3]>80) pts.push([xx,yy]); } }
       return pts;
     }
@@ -4525,29 +4526,36 @@ if(db){
       ctx.globalCompositeOperation='lighter';
       for(var i=0;i<particles.length;i++){
         var p=particles[i];
-        if(p.active){ p.set=Math.min(1,p.set+0.05); } else { p.set=Math.max(0,p.set-0.06); }
+        // formation RAPIDE (set monte vite) pour que le chiffre apparaisse franchement
+        if(p.active){ p.set=Math.min(1,p.set+0.09); } else { p.set=Math.max(0,p.set-0.10); }
         var set=p.set;
-        var rx=p.rx + Math.cos(tt*p.f1+p.p1)*p.ax*(1-set);
-        var ry=p.ry + Math.sin(tt*p.f2+p.p2)*p.ay*(1-set);
-        var mx=rx + (p.tx-rx)*set;
-        var my=ry + (p.ty-ry)*set;
-        var jamp=7*DPR*(1-set);
+        // easing : convergence plus marquée vers la cible
+        var es=set*set*(3-2*set); // smoothstep
+        var rx=p.rx + Math.cos(tt*p.f1+p.p1)*p.ax*(1-es);
+        var ry=p.ry + Math.sin(tt*p.f2+p.p2)*p.ay*(1-es);
+        var mx=rx + (p.tx-rx)*es;
+        var my=ry + (p.ty-ry)*es;
+        var jamp=6*DPR*(1-es);
         mx+=Math.cos(tt*p.sp+p.ph)*jamp; my+=Math.sin(tt*p.sp+p.ph*1.3)*jamp;
-        var lerp=0.14 + set*0.42;
+        var lerp=0.18 + es*0.5;
         p.x+=(mx-p.x)*lerp; p.y+=(my-p.y)*lerp;
-        // Les paillettes du CHIFFRE (set→1) sont GROSSES et ÉCLATANTES ; le nuage de fond
-        //   (set→0) reste petit et discret → le chiffre ressort nettement.
-        var al = 0.30 + set*0.70;              // fond discret, chiffre lumineux
-        var g  = Math.round(190+set*50);
-        var sz = p.sz*(0.55 + set*0.75);       // fond petit, chiffre gros
-        if(set>0.25){ // halo seulement sur les paillettes qui forment le chiffre
-          ctx.shadowColor='rgba(255,'+g+',90,'+(set*0.7).toFixed(3)+')';
-          ctx.shadowBlur=sz*2.0;
-        } else { ctx.shadowBlur=0; }
+        // Paillettes du CHIFFRE (set→1) : grosses et éclatantes. Nuage de fond (set→0) :
+        //   TRÈS discret → le chiffre domine. PAS de shadowBlur (trop coûteux sur des
+        //   milliers de points → chutait à ~2 fps et le chiffre ne se formait jamais).
+        //   L'éclat vient du mode 'lighter' (superposition additive) + points plus gros.
+        var al, g, sz;
+        if(set>0.15){
+          al = 0.55 + set*0.45;
+          g  = Math.round(195+set*55);
+          sz = p.sz*(0.8 + set*0.7);
+        } else {
+          al = 0.20;                 // fond très discret
+          g  = 180;
+          sz = p.sz*0.5;
+        }
         ctx.fillStyle='rgba(255,'+g+',110,'+al.toFixed(3)+')';
         ctx.beginPath(); ctx.arc(p.x,p.y,sz,0,6.283); ctx.fill();
       }
-      ctx.shadowBlur=0; ctx.shadowColor='transparent';
       ctx.globalCompositeOperation='source-over';
     }
 
