@@ -4655,26 +4655,50 @@ if(db){
   })();
 
   var _mcdIv=null;
+  var _mcdGoPlaying=false; // vrai pendant l'affichage du « GO » → empêche la fermeture brutale
+  // Affiche « GO » en paillettes pendant ~2,6 s PUIS ferme l'overlay. Utilisé aussi bien
+  //   quand le décompte atteint 0 que quand l'admin coupe morningCountdown (active=false) :
+  //   le GO est ainsi TOUJOURS vu avant la bascule live.
+  function _mcdPlayGoThenClose(){
+    if(_mcdGoPlaying) return; // déjà en cours → ne pas relancer
+    _mcdGoPlaying=true;
+    clearInterval(_mcdIv);
+    var el=document.getElementById('morning-cd');
+    var val=document.getElementById('mcd-val');
+    var sub=document.getElementById('mcd-sub');
+    if(el && el.className!=='on') el.className='on';   // ré-ouvre si besoin
+    try{ mcdParticles.start(); }catch(e){}
+    try{ mcdParticles.setDigit('GO'); }catch(e){}
+    if(val){ val.textContent=''; val.className='mcd-val'; val.style.display='none'; }
+    if(sub) sub.textContent='C\'est parti !';
+    _dh[1]=null;_dh[2]=null;
+    setTimeout(function(){
+      if(el)el.className='';
+      try{ mcdParticles.stop(); }catch(e){}
+      if(val){ val.style.display=''; }
+      _mcdGoPlaying=false;
+      scheduleRender();
+    },2600);
+  }
+
   db.ref('system/morningCountdown').on('value',function(s){
     var d=s.val()||{};
     var el=document.getElementById('morning-cd');
     var val=document.getElementById('mcd-val');
     var sub=document.getElementById('mcd-sub');
+    if(_mcdGoPlaying) return; // on laisse le « GO » finir de s'afficher, on ne coupe pas
     clearInterval(_mcdIv);
-    // Si morningCountdown n'est plus actif → masquer overlay immédiatement
+    // Si morningCountdown n'est plus actif → si l'overlay était ouvert, on JOUE LE GO
+    //   d'abord (puis fermeture) ; sinon on ferme directement.
     if(!d.active||!d.target){
-      if(el)el.className='';
-      mcdParticles.stop();
-      _dh[1]=null;_dh[2]=null;
-      scheduleRender();
+      if(el && el.className==='on'){ _mcdPlayGoThenClose(); }
+      else { if(el)el.className=''; mcdParticles.stop(); _dh[1]=null;_dh[2]=null; scheduleRender(); }
       return;
     }
-    // Si target déjà dépassé → GO immédiat, pas d'affichage
+    // Si target déjà dépassé → si overlay ouvert, jouer le GO ; sinon fermer.
     if(d.target<=now()){
-      if(el)el.className='';
-      mcdParticles.stop();
-      _dh[1]=null;_dh[2]=null;
-      scheduleRender();
+      if(el && el.className==='on'){ _mcdPlayGoThenClose(); }
+      else { if(el)el.className=''; mcdParticles.stop(); _dh[1]=null;_dh[2]=null; scheduleRender(); }
       return;
     }
     if(el)el.className='on';
@@ -4706,19 +4730,8 @@ if(db){
       setReveal();
       if(rem<=0){
         window._mcdProg=1;
-        // GO formé par les paillettes ; le chrono reste masqué
-        if(_lastDigit!=='GO'){ try{ mcdParticles.setDigit('GO'); }catch(e){} _lastDigit='GO'; }
-        if(val){ val.textContent=''; val.className='mcd-val'; val.style.display='none'; }
-        if(sub)sub.textContent='C\'est parti !';
-        clearInterval(_mcdIv);
-        _dh[1]=null;_dh[2]=null;
-        // ★ On laisse ~2,6 s pour bien voir « GO » formé, puis bascule live.
-        setTimeout(function(){
-          if(el)el.className='';
-          mcdParticles.stop();
-          if(val){ val.style.display=''; } // réarme le chrono pour un prochain décompte
-          scheduleRender();
-        },2600);
+        _lastDigit='GO';
+        _mcdPlayGoThenClose(); // GO en paillettes ~2,6 s puis bascule live
         return;
       }
       if(rem<=DIGIT_FROM){
