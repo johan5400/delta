@@ -11167,12 +11167,18 @@ function applyState(state){
     BENEVOLES=sanitizeLoadedBenevoles(state.benevoles).list;
   }
   if(state.categories&&state.categories.length){
-    CATEGORIES=state.categories;
+    CATEGORIES=state.categories.filter(Boolean);
     // ★ COMPAT équipes : les catégories publiées avant le fix n'ont que `equipes`.
     //   Si `teams` est vide mais `equipes` existe, on recopie pour ne pas perdre
     //   les équipes à l'affichage (l'admin lit cat.teams).
+    // ★ ROBUSTESSE : on GARANTIT que `cat.teams` est TOUJOURS un tableau. Une catégorie
+    //   venue de Firebase sans `teams` ni `equipes` (ex. catégorie « contenante ») faisait
+    //   planter renderHeatsSummary/renderCatGrid (cat.teams.length sur undefined) → TOUT
+    //   l'onglet Catégories disparaissait alors que les données existaient.
     CATEGORIES.forEach(function(cat){
-      if((!cat.teams || !cat.teams.length) && Array.isArray(cat.equipes) && cat.equipes.length){
+      if(!Array.isArray(cat.teams)){
+        cat.teams = (Array.isArray(cat.equipes) ? cat.equipes.slice() : []);
+      } else if(!cat.teams.length && Array.isArray(cat.equipes) && cat.equipes.length){
         cat.teams = cat.equipes.slice();
       }
     });
@@ -11342,7 +11348,15 @@ function renderCatGrid(){
     }
   }catch(e){}
   var _scrollY = (typeof window!=='undefined') ? (window.scrollY||window.pageYOffset||0) : 0;
-  var sorted=CATEGORIES.slice().sort(function(a,b){return (a.ordre||99)-(b.ordre||99);});
+  // ★ ROBUSTESSE : garantir que chaque catégorie a un tableau `teams` (sinon .filter
+  //   plus bas plante et tout l'onglet Catégories disparaît). Compat `equipes`→`teams`.
+  (CATEGORIES||[]).forEach(function(cat){
+    if(!cat) return;
+    if(!Array.isArray(cat.teams)){
+      cat.teams = (Array.isArray(cat.equipes) ? cat.equipes.slice() : []);
+    }
+  });
+  var sorted=CATEGORIES.slice().filter(Boolean).sort(function(a,b){return (a.ordre||99)-(b.ordre||99);});
   if(!sorted.length){
     el.innerHTML='<div style="text-align:center;padding:26px 14px;color:var(--ink2);font-size:12px;border:1px dashed var(--brd2,#E3E9F4);border-radius:10px;">'
       +'<div style="font-size:30px;margin-bottom:8px;opacity:.3">🏆</div>'
@@ -12787,10 +12801,13 @@ function renderCatDetail(){
 function renderHeatsSummary(){
   var el = document.getElementById('heats-summary');
   if(!el) return;
-  var sorted = CATEGORIES.slice().sort(function(a,b){return a.ordre-b.ordre;});
+  var sorted = CATEGORIES.slice().sort(function(a,b){return (a.ordre||0)-(b.ordre||0);});
   if(!sorted.length){el.innerHTML='';return;}
-  var totalHeats = sorted.reduce(function(s,c){return s+c.nbHeats;},0);
-  var totalTeams = sorted.reduce(function(s,c){return s+c.teams.length;},0);
+  // ★ ROBUSTESSE : une catégorie sans nbHeats/teams (structure incomplète venue de
+  //   Firebase) ne doit PAS faire planter le rendu — sinon tout l'onglet Catégories
+  //   disparaît alors que les données existent. On traite les champs manquants comme 0/[].
+  var totalHeats = sorted.reduce(function(s,c){return s+(c.nbHeats||0);},0);
+  var totalTeams = sorted.reduce(function(s,c){return s+((c.teams&&c.teams.length)||0);},0);
   el.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px">'
     + '<div class="kpi" style="flex:1;min-width:100px"><div class="val" style="color:#1E88E5">'+sorted.length+'</div><div class="lbl">Catégories</div></div>'
     + '<div class="kpi" style="flex:1;min-width:100px"><div class="val" style="color:#2E7D32">'+totalTeams+'</div><div class="lbl">Équipes</div></div>'
