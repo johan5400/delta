@@ -518,11 +518,19 @@ body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-fami
 #morning-cd{display:none;position:fixed;inset:0;z-index:300;
   background:rgba(5,7,12,.97);flex-direction:column;align-items:center;justify-content:center;gap:16px}
 #morning-cd.on{display:flex}
-.mcd-lbl{font-family:var(--ff);font-size:clamp(14px,2vw,26px);letter-spacing:6px;color:var(--ink2)}
-.mcd-val{font-family:var(--fm);font-weight:900;font-size:clamp(80px,20vw,300px);
-  letter-spacing:-4px;line-height:1;color:#fff;transition:color .3s}
+/* Décompte : GROS chiffre numérique coloré au CENTRE EXACT de l'écran, dès le début.
+   Le label est juste au-dessus, le sous-titre juste en-dessous. Les paillettes animent
+   le fond (canvas plein écran). */
+.mcd-lbl{position:fixed;left:0;right:0;top:calc(50% - clamp(90px,13vw,190px));text-align:center;
+  font-family:var(--ff);font-size:clamp(14px,2vw,26px);letter-spacing:6px;color:var(--ink2)}
+.mcd-val{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;
+  white-space:nowrap;max-width:94vw;
+  font-family:var(--fm);font-weight:900;font-size:clamp(90px,22vw,320px);
+  letter-spacing:-4px;line-height:1;color:#fff;transition:color .3s;
+  text-shadow:0 0 40px rgba(0,0,0,.55)} /* lisible par-dessus les paillettes */
 .mcd-val.warn{color:#FFB020}.mcd-val.hot{color:#FF3055;animation:hf 1s infinite}.mcd-val.go{color:#00E5A0}
-.mcd-sub{font-family:var(--ff);font-size:clamp(12px,1.5vw,20px);letter-spacing:3px;color:var(--ink3)}
+.mcd-sub{position:fixed;left:0;right:0;top:calc(50% + clamp(95px,14vw,200px));text-align:center;
+  font-family:var(--ff);font-size:clamp(12px,1.5vw,20px);letter-spacing:3px;color:var(--ink3)}
 .p-title{font-family:var(--ff);font-size:clamp(28px,5.5vw,72px);letter-spacing:4px;color:#fff;text-align:center;
   text-shadow:0 0 24px rgba(255,255,255,.15);margin-bottom:2px}
 .p-sub{font-family:var(--ff);font-size:clamp(13px,2vw,24px);letter-spacing:3px;color:var(--ink2);text-align:center;margin-bottom:10px}
