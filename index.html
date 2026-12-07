@@ -5581,21 +5581,31 @@ function renderBuildPlan(){
   var wod = (h.wodInfo && h.wodInfo.mouvements) ? h.wodInfo : ((WODS||[]).find(function(w){return String(w.id)===String(h.wodId);})|| h.wodInfo || {});
   var catId = h.catId;
 
-  // Les lanes publiées sont un OBJET {"1":{teamName},"2":{...}} ; les heats locaux un tableau.
+  // Les lanes publiées sont un OBJET keyé par le VRAI numéro de ligne {"2":{teamName},"3":{...}} ;
+  // les heats locaux un tableau. On ne garde que les lignes RÉELLEMENT occupées (on ignore les
+  // placeholders "Lane N" / vides), et on conserve le vrai numéro de ligne (peut commencer à 2).
+  function _realTeam(l){
+    var t=(l&&(l.teamName||l.nom||l.name||l.teamNom))||'';
+    t=String(t).trim();
+    if(!t) return '';
+    if(/^lane\s*\d+$/i.test(t) || /^ligne\s*\d+$/i.test(t) || t==='—') return ''; // placeholder
+    return t;
+  }
   var lanes=[];
   var LH = h.lanes;
   if(LH && !Array.isArray(LH) && typeof LH==='object'){
     Object.keys(LH).sort(function(a,b){return (parseInt(a,10)||0)-(parseInt(b,10)||0);}).forEach(function(k){
       var l=LH[k]; if(!l) return;
-      lanes.push({ ln:(parseInt(k,10)||lanes.length+1), team:l.teamName||('Ligne '+k), eq:_buildEquipForCat(wod, catId) });
+      var t=_realTeam(l); if(!t) return;          // ignore lignes vides / placeholders
+      lanes.push({ ln:(parseInt(k,10)|| (l.ligne!=null?l.ligne:lanes.length+1)), team:t, eq:_buildEquipForCat(wod, catId) });
     });
   } else if(Array.isArray(LH)){
     LH.forEach(function(l, i){
-      if(!l) return;
-      lanes.push({ ln:(l.ln||l.ligne||i+1), team:l.teamName||('Ligne '+(i+1)), eq:_buildEquipForCat(wod, catId) });
+      if(!l) return; var t=_realTeam(l); if(!t) return;
+      lanes.push({ ln:(l.ligne!=null?l.ligne:(l.ln||i+1)), team:t, eq:_buildEquipForCat(wod, catId) });
     });
   }
-  // Fallback : pas de lanes connues → nb de lignes de la catégorie
+  // Fallback : aucune ligne occupée connue → nb de lignes de la catégorie (numérotation 1..n)
   if(!lanes.length){
     var nbL=6; var cat=(CATEGORIES||[]).find(function(c){return String(c.id)===String(catId);}); if(cat) nbL=parseInt(cat.nbLignes||cat.lignes||6,10)||6;
     for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'Ligne '+i, eq:_buildEquipForCat(wod, catId)}); }
