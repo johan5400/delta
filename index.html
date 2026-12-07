@@ -5219,58 +5219,118 @@ function _buildMoveCharge(m, catId){
   var v = p['cat_'+catId] || p['global'] || m.poidsGlobal || '';
   return String(v||'').trim();
 }
-// Détecte l'équipement d'un WOD pour une catégorie — FIDÈLE aux vrais champs :
-//   · type 'run'  → couloir (distance = ergoTarget)
-//   · type 'ergo' → ergo (bike/row/ski selon nom)
-//   · type 'reps' + charge → barre / KB / DB / wall ball selon le TEXTE de la charge
-//   · charge VIDE → aucun matériel (ex : Ski + Snatch sans barre, ou poids de corps)
-// Retourne des LISTES (un WOD peut avoir barre + KB + ergo à la fois).
+// Unité d'un ergo/run : cal ou m, selon le champ saisi.
+function _buildMoveUnit(m){
+  var u=(m&&(m.ergoUnit||m.unit||''))||'';
+  u=String(u).toLowerCase();
+  if(u==='cal'||u==='cals'||u==='calorie'||u==='calories') return 'cal';
+  if(u==='m'||u==='metre'||u==='metres'||u==='meter'||u==='meters') return 'm';
+  return u||'';
+}
+// Quantité effective pour une catégorie (qtyParCat prioritaire).
+function _buildMoveQty(m, catId){
+  if(!m) return 0;
+  var q=m.qtyParCat&&(m.qtyParCat['cat_'+catId]!=null?m.qtyParCat['cat_'+catId]:m.qtyParCat[catId]);
+  if(q==null||q==='') q=m.qty||m.reps||0;
+  return parseInt(q,10)||0;
+}
+
+// Détecte l'équipement d'un WOD pour une catégorie — couvre TOUS les mouvements.
+// Règles clés :
+//   · type 'run' / sled / carry  → couloir (ça se déplace ; distance si connue)
+//   · type 'ergo' (ou nom machine) → ergo (row/bike/ski) avec la bonne unité (cal/m)
+//   · barre UNIQUEMENT si la charge est en kg (un nom de barre sans charge ≠ barre)
+//   · KB / DB selon charge ou nom
+//   · wall ball / wall walk → mur
+//   · gymnastique / poids de corps → marqueur de station (rig, anneaux, corde, box,
+//     GHD, tapis…) — jamais une barre
+// Retourne des LISTES : un WOD peut avoir barre + KB + ergo + gymnastique à la fois.
 function _buildEquipForCat(wod, catId){
   var moves=(wod&&wod.mouvements)||[];
-  var res={ergos:[], gear:[], corridors:[], wall:false, moveLabels:[]};
+  var res={ergos:[], gear:[], corridors:[], stations:[], wall:false, moveLabels:[]};
+  var seenStation={};
+  function addStation(key, em, label){ if(seenStation[key]) return; seenStation[key]=1; res.stations.push({key:key, em:em, label:label}); }
+
   moves.forEach(function(m){
     var nom=(m.nom||'').trim();
     var nomL=nom.toLowerCase();
     var charge=_buildMoveCharge(m, catId);
     var chargeL=charge.toLowerCase();
-    if(nom){ res.moveLabels.push(nom + (charge?' '+charge:'') + (m.qty? ' ×'+m.qty : (m.ergoTarget&&(m.type==='run'||m.type==='ergo')? ' '+m.ergoTarget+'m':''))); }
+    var unit=_buildMoveUnit(m);
+    var qty=_buildMoveQty(m, catId);
+    var tgt=parseInt(m.ergoTarget,10)||0;
 
-    // 1) RUN (type réel) → couloir avec distance
-    if(m.type==='run'){
-      var dist=m.ergoTarget||m.qty||0;
-      res.corridors.push({label:(nom||'Run')+(dist?' · '+dist+' m':'')});
+    // libellé de lecture (toujours, même sans charge)
+    if(nom){
+      var lab=nom;
+      if(charge) lab+=' '+charge;
+      if(qty) lab+=' ×'+qty;
+      else if(tgt && (m.type==='run'||m.type==='ergo')) lab+=' '+tgt+(unit||'m');
+      res.moveLabels.push(lab);
+    }
+
+    // 1) RUN (type réel) → couloir dégagé
+    if(m.type==='run' || /shuttle|\brun\b|course|sprint/i.test(nomL)){
+      var dist=tgt||qty||0;
+      res.corridors.push({label:(nom||'Run')+(dist?(' · '+dist+' '+(unit||'m')):'')});
       return;
     }
-    // 2) ERGO → machine
-    if(m.type==='ergo' || /\bbike\b|echo|assault|rameur|\brow\b|\bski\b|erg/i.test(nomL)){
-      var em='🚣'; if(/bike|echo|assault/i.test(nomL))em='🚴'; else if(/ski/i.test(nomL))em='🎿'; else if(/row|rameur/i.test(nomL))em='🚣';
-      res.ergos.push({em:em, n:nom||'Ergo'});
+    // 2) SLED / PORTÉ (Hyrox) → se déplace : couloir + marqueur matériel
+    if(/sled|prowler|traîneau|traineau|yoke|farmer|carry|sandbag|sac de sable|porté|porte.*lourd|lunge.*walk|walking lunge/i.test(nomL)){
+      var d2=tgt||qty||0;
+      res.corridors.push({label:(nom||'Déplacement')+(d2?(' · '+d2+' '+(unit||'m')):'')});
+      var emS='🛷'; if(/farmer|carry|porté|sandbag|sac/i.test(nomL))emS='🎒'; if(/yoke/i.test(nomL))emS='🏗️';
+      addStation('sled_'+nomL, emS, nom+(charge?(' '+charge):''));
       return;
     }
-    // 3) WALL (wall ball / wall walk) → mur requis (+ wall ball = matériel si charge)
-    if(/wall\s*ball|wall-?ball/i.test(nomL) || /wall\s*ball/i.test(chargeL)){
-      res.wall=true;
-      res.gear.push({type:'wb', label:nom||'Wall ball', kg:charge||''});
+    // 3) ERGO → machine (unité cal/m respectée)
+    if(m.type==='ergo' || /\bbike\b|\bbikeerg\b|echo|assault|rameur|\brow(er)?\b|\bski(erg)?\b|\berg\b|concept\s*2|c2/i.test(nomL)){
+      var em='🚣', nm=nom||'Ergo';
+      if(/bike|echo|assault|\bc2\b.*bike/i.test(nomL)) em='🚴';
+      else if(/ski/i.test(nomL)) em='🎿';
+      else if(/row|rameur/i.test(nomL)) em='🚣';
+      res.ergos.push({em:em, n:nm, unit:unit});
       return;
     }
-    if(/wall\s*walk|handstand\s*walk|hs\s*walk|marche.*main/i.test(nomL)){
-      res.wall=true;
-      res.corridors.push({label:nom||'Marche sur les mains'});
-      return;
+    // 4) WALL BALL / WALL WALK → mur requis
+    if(/wall\s*ball|wall-?ball|wallball|médecine.*mur|wb\b/i.test(nomL) || /wall\s*ball/i.test(chargeL)){
+      res.wall=true; res.gear.push({type:'wb', label:nom||'Wall ball', kg:charge||''}); return;
     }
-    // 4) charge VIDE → pas de matériel à charger (poids de corps / pas de barre)
-    if(!charge){ return; }
-    // 5) KB / DB / barre selon le texte de la charge (ou le nom)
-    if(/\bkb\b|kettlebell/i.test(chargeL) || /\bkb\b|kettlebell/i.test(nomL)){
+    if(/wall\s*walk|handstand\s*walk|hs\s*walk|marche.*main|hspu|handstand\s*push|pied.*mur|poirier/i.test(nomL)){
+      res.wall=true; addStation('wall_mur','🧱', nom||'Mur (gymnastique)'); return;
+    }
+    // 5) KB / DB (charge ou nom) — AVANT la barre
+    if(/\bkb\b|kettlebell|kettle/i.test(chargeL) || /\bkb\b|kettlebell|kettle|russian\s*swing|goblet/i.test(nomL)){
       res.gear.push({type:'kb', label:nom, kg:charge}); return;
     }
-    if(/\bdb\b|dumbbell|halt/i.test(chargeL) || /\bdb\b|dumbbell|halt/i.test(nomL)){
+    if(/\bdb\b|dumbbell|dumbell|haltère|haltere|\bhalt\b/i.test(chargeL) || /\bdb\b|dumbbell|dumbell|haltère|haltere/i.test(nomL)){
       res.gear.push({type:'db', label:nom, kg:charge}); return;
     }
-    // sinon : barre si la charge ressemble à des kg
-    var pb=_buildParseWeight(charge);
-    if(pb && pb.num>0){ res.gear.push({type:'bar', label:nom, kg:pb.num, raw:charge}); }
-    else { res.gear.push({type:'other', label:nom, kg:charge}); } // charge non-kg (ex "rouge", "niveau 2")
+    // 6) BARRE : seulement si la charge est en kg (nom de barre sans charge ≠ barre)
+    if(charge){
+      var pb=_buildParseWeight(charge);
+      if(pb && pb.num>0){ res.gear.push({type:'bar', label:nom, kg:pb.num, raw:charge}); return; }
+    }
+    // 7) GYMNASTIQUE / POIDS DE CORPS → marqueur de station (jamais une barre)
+    if(/muscle.?up|pull.?up|traction|chin.?up|toes.?to.?bar|t2b|chest.?to.?bar|c2b|knee.?to|k2e|bar\s*hang|kipping/i.test(nomL)){
+      addStation('rig','🏗️','Rig / barre de traction'); return;
+    }
+    if(/ring|anneau/i.test(nomL)){ addStation('rings','⭕','Anneaux'); return; }
+    if(/rope\s*climb|montée.*corde|corde.*grimp|legless/i.test(nomL)){ addStation('rope','🪢','Corde à grimper'); return; }
+    if(/\bghd\b|back\s*ext|hip\s*ext|sit.?up.*ghd/i.test(nomL)){ addStation('ghd','🪑','GHD'); return; }
+    if(/box\s*jump|box\s*step|step.?up|jump\s*over|saut.*box|box\b/i.test(nomL)){ addStation('box','📦','Box'); return; }
+    if(/double.?under|single.?under|du\b|corde.*saut|jump\s*rope|skip/i.test(nomL)){ addStation('rope_skip','➰','Corde à sauter'); return; }
+    if(/rope\b|battle/i.test(nomL)){ addStation('battle','🪢','Battle rope'); return; }
+    if(/burpee|push.?up|pompe|sit.?up|abdo|air\s*squat|squat\b|lunge|fente|plank|gainage|mountain|v.?up|hollow|crunch|jumping/i.test(nomL)){
+      addStation('mat','🟦','Tapis / sol (poids de corps)'); return;
+    }
+    // Mouvement d'haltéro SANS charge (ex. Snatch à vide / technique) → sol, pas de barre
+    if(/snatch|clean|jerk|thruster|press|épaulé|epaule|arraché|arrache|overhead|ohs|push\s*press|deadlift|soulevé/i.test(nomL)){
+      addStation('mat','🟦','Sol (mouvement sans charge)'); return;
+    }
+    // 8) charge non-kg (ex "rouge", "niveau 2") ou mouvement inconnu → repère générique
+    if(charge){ res.gear.push({type:'other', label:nom, kg:charge}); }
+    else { addStation('autre','❓', nom||'Mouvement'); }
   });
   return res;
 }
@@ -5423,11 +5483,16 @@ function renderBuildPlan(){
     items.push({id:'lane_'+l.ln, html:'<div class="bld-lane"><div style="font-size:12px;font-weight:800;color:#cdd9e8">L'+l.ln+'</div><div style="font-size:9px;color:#8fa6c2;line-height:1.1;text-align:center;padding:0 2px">'+_buildEscape(l.team)+'</div></div>', x:dx, y:dy, w:laneW});
     // ergos empilés en haut
     (eq.ergos||[]).forEach(function(er,ei){
-      items.push({id:'ergo_'+l.ln+'_'+ei, html:'<div class="bld-ergo"><div style="font-size:16px">'+er.em+'</div>'+_buildEscape(er.n)+'</div>', x:dx+16, y:dy+52+ei*54, w:86});
+      var usuf = er.unit==='cal' ? '<div style="font-size:8px;color:#9fb3c8">cal</div>' : (er.unit==='m' ? '<div style="font-size:8px;color:#9fb3c8">m</div>' : '');
+      items.push({id:'ergo_'+l.ln+'_'+ei, html:'<div class="bld-ergo"><div style="font-size:16px">'+er.em+'</div>'+_buildEscape(er.n)+usuf+'</div>', x:dx+16, y:dy+52+ei*54, w:86});
     });
     // gear empilé plus bas
     (eq.gear||[]).forEach(function(g,gi){
       items.push({id:'gear_'+l.ln+'_'+gi, html:_buildGearHTML(g), x:dx+18, y:dy+300+gi*8, w:0});
+    });
+    // stations gymnastique / poids de corps (rig, anneaux, corde, box, GHD, tapis…)
+    (eq.stations||[]).forEach(function(st,si){
+      items.push({id:'stat_'+l.ln+'_'+si, html:'<div class="bld-stat"><div style="font-size:16px">'+st.em+'</div>'+_buildEscape(st.label)+'</div>', x:dx+16, y:dy+200+si*48, w:86});
     });
     // cible mur si wall
     if(eq.wall){ items.push({id:'target_'+l.ln, html:'<div class="bld-target" title="mur / cible"></div>', x:dx+laneW-30, y:dy+6, w:0}); }
@@ -5462,7 +5527,7 @@ function renderBuildPlan(){
     zLong:zLong, zLarg:zLarg,
     hasRun: lanes.some(function(l){return (l.eq.corridors||[]).length>0 || (l.eq.moveLabels||[]).some(function(x){return /shuttle|run|course/i.test(x);});}),
     hasWall: lanes.some(function(l){return l.eq.wall;}),
-    lanes: lanes.map(function(l,i){ return { ln:l.ln, i:i, nErgo:(l.eq.ergos||[]).length, nGear:(l.eq.gear||[]).length, wall:!!l.eq.wall, run:(l.eq.corridors||[]).length>0 }; })
+    lanes: lanes.map(function(l,i){ return { ln:l.ln, i:i, nErgo:(l.eq.ergos||[]).length, nGear:(l.eq.gear||[]).length, nStat:(l.eq.stations||[]).length, wall:!!l.eq.wall, run:(l.eq.corridors||[]).length>0 }; })
   };
 
   // Couloirs auto dès l'ouverture : si le WOD a du run et qu'aucune ligne n'est encore
@@ -5507,6 +5572,7 @@ function renderBuildPlan(){
       var nm = g.type==='bar'?('Barre '+(g.raw||g.kg)):(g.type==='kb'?('KB '+g.kg):(g.type==='db'?('DB '+g.kg):(g.type==='wb'?('WB '+g.kg):(_buildEscape(g.label)+' '+_buildEscape(g.kg)))));
       chips+='<span class="bchip">'+ic+' '+_buildEscape(nm)+'</span>';
     });
+    (eq.stations||[]).forEach(function(st){ chips+='<span class="bchip">'+st.em+' '+_buildEscape(st.label)+'</span>'; });
     if(eq.wall) chips+='<span class="bchip">🧱 mur requis</span>';
     (eq.corridors||[]).forEach(function(c){ chips+='<span class="bchip">⟷ '+_buildEscape(c.label)+'</span>'; });
     // disques pour chaque barre
@@ -5539,6 +5605,7 @@ function renderBuildPlan(){
     + '.bld-it{position:absolute;cursor:grab;touch-action:none;z-index:3}.bld-it:active{cursor:grabbing}.bld-it.sel{outline:2px solid #E7B53B;outline-offset:2px;border-radius:6px}'
     + '.bld-lane{height:420px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);padding-top:8px;text-align:center}'
     + '.bld-ergo{height:46px;background:linear-gradient(180deg,#123b2e,#0e2a22);border:1px solid #06E5A0;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#6ff0c4;text-align:center}'
+    + '.bld-stat{width:86px;min-height:42px;background:linear-gradient(180deg,#1a2740,#121c30);border:1px solid #6aa0ff;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#9fd0ff;text-align:center;padding:4px 2px}'
     + '.bld-kb{width:36px;height:36px;margin:0 auto;background:radial-gradient(circle at 50% 60%,#3a3a3a,#161616);border:1px solid #000;border-radius:50% 50% 45% 45%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#E7B53B}'
     + '.bld-wb{width:34px;height:34px;margin:0 auto;background:radial-gradient(circle at 40% 35%,#b23,#7a1020);border:1px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff}'
     + '.bld-target{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,#E7B53B 0 30%,#0a1322 30% 55%,#E7B53B 55% 70%,#0a1322 70%);border:1px solid #E7B53B}'
@@ -5699,6 +5766,12 @@ function buildAutoPlaceIA(){
     for(var g=0;g<l.nGear;g++){
       pos['gear_'+l.ln+'_'+g]={x:gearX, y:Math.round(rackSideY - g*64)};
     }
+    // Stations gymnastique / poids de corps : côté ergos (gauche si run), empilées au milieu,
+    // dégagées du couloir central.
+    var statX = hasRun ? clamp(laneL + colW*0.12, 86) : clamp(cx-86-6, 86);
+    for(var s=0;s<(l.nStat||0);s++){
+      pos['stat_'+l.ln+'_'+s]={x:statX, y:Math.round(midY - 24 + s*48)};
+    }
     // Cible mur : coin haut de la lane
     if(l.wall){ pos['target_'+l.ln]={x:clamp(laneR-32, 24), y:usableTop+2}; }
   });
@@ -5752,6 +5825,7 @@ function buildExportPDF(){
   var css='<style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;color:#0F1A2B}'
     + '.bld-it{position:absolute}.bld-lane{height:400px;border:1px solid #cfd6e0;border-radius:10px;text-align:center;padding-top:8px}'
     + '.bld-ergo{border:1px solid #2e7d32;border-radius:8px;text-align:center;font-size:9px;padding:4px;color:#2e7d32}'
+    + '.bld-stat{border:1px solid #1565c0;border-radius:8px;text-align:center;font-size:9px;padding:4px;color:#1565c0}'
     + '.bld-rack{border:2px solid #b8860b;border-radius:8px;text-align:center;font-size:11px;padding:10px;color:#b8860b;font-weight:700}'
     + '.bld-wall{border:1px solid #b8860b;color:#b8860b;font-size:9px;text-align:center}'
     + '.bld-target{width:24px;height:24px;border-radius:50%;border:2px solid #b8860b}'
