@@ -5209,33 +5209,66 @@ function _buildParseWeight(val){
   return {num:num, unit:unit, raw:raw};
 }
 // À partir des mouvements d'un WOD + une catégorie → équipement principal + flags
+// Lit la charge d'un mouvement pour une catégorie : d'abord le poids par catégorie,
+//   sinon le poids global, sinon le champ poidsGlobal. Chaîne libre ("40kg","24kg KB"…).
+function _buildMoveCharge(m, catId){
+  if(!m) return '';
+  var p=m.poids||{};
+  var v = p['cat_'+catId] || p['global'] || m.poidsGlobal || '';
+  return String(v||'').trim();
+}
+// Détecte l'équipement d'un WOD pour une catégorie — FIDÈLE aux vrais champs :
+//   · type 'run'  → couloir (distance = ergoTarget)
+//   · type 'ergo' → ergo (bike/row/ski selon nom)
+//   · type 'reps' + charge → barre / KB / DB / wall ball selon le TEXTE de la charge
+//   · charge VIDE → aucun matériel (ex : Ski + Snatch sans barre, ou poids de corps)
+// Retourne des LISTES (un WOD peut avoir barre + KB + ergo à la fois).
 function _buildEquipForCat(wod, catId){
   var moves=(wod&&wod.mouvements)||[];
-  var res={ergo:null, bar:null, kb:null, db:null, wb:null, wall:false, corridors:[], moveLabels:[]};
+  var res={ergos:[], gear:[], corridors:[], wall:false, moveLabels:[]};
   moves.forEach(function(m){
     var nom=(m.nom||'').trim();
     var nomL=nom.toLowerCase();
-    if(nom) res.moveLabels.push(nom + (m.qty? ' ×'+m.qty : ''));
-    // ergo
-    if(m.type==='ergo' || /bike|row|rameur|ski|echo|assault/i.test(nomL)){
+    var charge=_buildMoveCharge(m, catId);
+    var chargeL=charge.toLowerCase();
+    if(nom){ res.moveLabels.push(nom + (charge?' '+charge:'') + (m.qty? ' ×'+m.qty : (m.ergoTarget&&(m.type==='run'||m.type==='ergo')? ' '+m.ergoTarget+'m':''))); }
+
+    // 1) RUN (type réel) → couloir avec distance
+    if(m.type==='run'){
+      var dist=m.ergoTarget||m.qty||0;
+      res.corridors.push({label:(nom||'Run')+(dist?' · '+dist+' m':'')});
+      return;
+    }
+    // 2) ERGO → machine
+    if(m.type==='ergo' || /\bbike\b|echo|assault|rameur|\brow\b|\bski\b|erg/i.test(nomL)){
       var em='🚣'; if(/bike|echo|assault/i.test(nomL))em='🚴'; else if(/ski/i.test(nomL))em='🎿'; else if(/row|rameur/i.test(nomL))em='🚣';
-      res.ergo={em:em, n:nom||'Ergo'};
+      res.ergos.push({em:em, n:nom||'Ergo'});
+      return;
     }
-    // mur / wall
-    if(/wall\s*ball|wall-ball|wallball/i.test(nomL)){ res.wall=true; var pw=_buildParseWeight((m.poids&&m.poids['cat_'+catId])||''); res.wb={kg:(pw?pw.raw:(m.poids?'?':'')) }; }
-    if(/wall\s*walk|handstand\s*walk|marche.*main|hspu\s*walk/i.test(nomL)){ res.wall=true; }
-    // couloir (run / handstand walk / sprint)
-    if(/shuttle|run|sprint|course|navette/i.test(nomL)){ res.corridors.push({label:nom||'Run'}); }
-    if(/handstand\s*walk|marche.*main|hs\s*walk/i.test(nomL)){ res.corridors.push({label:'Marche sur les mains'}); }
-    // kettlebell
-    if(/kettlebell|\bkb\b|swing/i.test(nomL)){ var pk=_buildParseWeight((m.poids&&m.poids['cat_'+catId])||''); if(pk) res.kb={kg:pk.raw}; }
-    // dumbbell / haltère
-    if(/dumbbell|\bdb\b|halt/i.test(nomL)){ var pd=_buildParseWeight((m.poids&&m.poids['cat_'+catId])||''); if(pd) res.db={kg:pd.raw}; }
-    // barre (reps/load avec poids kg, hors KB/DB/WB déjà traités)
-    if((m.type==='reps'||m.type==='load') && !/kettlebell|\bkb\b|dumbbell|\bdb\b|wall/i.test(nomL)){
-      var pb=_buildParseWeight((m.poids&&m.poids['cat_'+catId])||'');
-      if(pb && pb.num>0 && pb.unit.indexOf('kg')>=0){ res.bar={kg:pb.num, raw:pb.raw}; }
+    // 3) WALL (wall ball / wall walk) → mur requis (+ wall ball = matériel si charge)
+    if(/wall\s*ball|wall-?ball/i.test(nomL) || /wall\s*ball/i.test(chargeL)){
+      res.wall=true;
+      res.gear.push({type:'wb', label:nom||'Wall ball', kg:charge||''});
+      return;
     }
+    if(/wall\s*walk|handstand\s*walk|hs\s*walk|marche.*main/i.test(nomL)){
+      res.wall=true;
+      res.corridors.push({label:nom||'Marche sur les mains'});
+      return;
+    }
+    // 4) charge VIDE → pas de matériel à charger (poids de corps / pas de barre)
+    if(!charge){ return; }
+    // 5) KB / DB / barre selon le texte de la charge (ou le nom)
+    if(/\bkb\b|kettlebell/i.test(chargeL) || /\bkb\b|kettlebell/i.test(nomL)){
+      res.gear.push({type:'kb', label:nom, kg:charge}); return;
+    }
+    if(/\bdb\b|dumbbell|halt/i.test(chargeL) || /\bdb\b|dumbbell|halt/i.test(nomL)){
+      res.gear.push({type:'db', label:nom, kg:charge}); return;
+    }
+    // sinon : barre si la charge ressemble à des kg
+    var pb=_buildParseWeight(charge);
+    if(pb && pb.num>0){ res.gear.push({type:'bar', label:nom, kg:pb.num, raw:charge}); }
+    else { res.gear.push({type:'other', label:nom, kg:charge}); } // charge non-kg (ex "rouge", "niveau 2")
   });
   return res;
 }
@@ -5304,6 +5337,7 @@ function _buildHeatKey(h){
 }
 window.__BUILD_POS = window.__BUILD_POS || {}; // {heatKey: {itemId:{x,y}}}
 window.__BUILD_EXTRA = window.__BUILD_EXTRA || {}; // {heatKey: [ {id,kind,label,x,y,w,h} ]}
+window.__BUILD_LINES = window.__BUILD_LINES || {}; // {heatKey: [ {x1,y1,x2,y2,label} ]}
 
 // charge les positions enregistrées (Firebase) une fois
 function _buildLoadPositions(cb){
@@ -5313,6 +5347,7 @@ function _buildLoadPositions(cb){
       var v=s.val()||{};
       window.__BUILD_POS = v.pos||{};
       window.__BUILD_EXTRA = v.extra||{};
+      window.__BUILD_LINES = v.lines||{};
       cb&&cb();
     }).catch(function(){ cb&&cb(); });
   }catch(e){ cb&&cb(); }
@@ -5320,9 +5355,18 @@ function _buildLoadPositions(cb){
 function _buildSavePositions(){
   try{
     var db=getDb(); if(!db||typeof db.ref!=='function'){ toast&&toast('Firebase indisponible','#E65100'); return; }
-    db.ref('system/buildPlans').set({pos:window.__BUILD_POS||{}, extra:window.__BUILD_EXTRA||{}, ts:Date.now()});
+    db.ref('system/buildPlans').set({pos:window.__BUILD_POS||{}, extra:window.__BUILD_EXTRA||{}, lines:window.__BUILD_LINES||{}, ts:Date.now()});
     toast&&toast('✅ Plan enregistré pour ce heat');
   }catch(e){ toast&&toast('Erreur enregistrement','#E65100'); }
+}
+
+function _buildGearHTML(g){
+  if(!g) return '';
+  if(g.type==='bar'){ return _buildBarbellHTML(g.kg); }
+  if(g.type==='kb'){ return '<div class="bld-kb">'+_buildEscape(String(g.kg).replace(/kg.*/i,'').trim())+'</div><div style="font-size:9px;color:#cdd9e8;text-align:center">KB '+_buildEscape(g.kg)+'</div>'; }
+  if(g.type==='db'){ return '<div style="font-size:22px;text-align:center">🏋️</div><div style="font-size:9px;color:#cdd9e8;text-align:center">DB '+_buildEscape(g.kg)+'</div>'; }
+  if(g.type==='wb'){ return '<div class="bld-wb">'+_buildEscape(String(g.kg).replace(/kg.*/i,'').trim())+'</div><div style="font-size:9px;color:#cdd9e8;text-align:center">WB '+_buildEscape(g.kg)+'</div>'; }
+  return '<div style="font-size:9px;color:#cdd9e8;text-align:center;border:1px dashed #9fb3c8;border-radius:6px;padding:4px">'+_buildEscape(g.label||'')+(g.kg?('<br>'+_buildEscape(g.kg)):'')+'</div>';
 }
 
 function renderBuildPlan(){
@@ -5334,6 +5378,8 @@ function renderBuildPlan(){
 
   var hKey=_buildHeatKey(h);
   var savedPos=(window.__BUILD_POS&&window.__BUILD_POS[hKey])||{};
+  window.__BUILD_LINES=window.__BUILD_LINES||{};
+  var lines=(window.__BUILD_LINES[hKey])||[];
   var extras=(window.__BUILD_EXTRA&&window.__BUILD_EXTRA[hKey])||[];
 
   var zone=parseInt(h.zone||h.catZone||1,10)||1;
@@ -5357,80 +5403,93 @@ function renderBuildPlan(){
     for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'Ligne '+i, eq:_buildEquipForCat(wod, catId)}); }
   }
 
-  // ---- construit la liste des ÉLÉMENTS déplaçables (id, html, défaut x/y/w) ----
-  var items=[]; // {id, html, x, y, w}
-  var PLAN_W=760, PLAN_H=520, padX=14, laneW=118, gap=10;
+  var PLAN_W=760, PLAN_H=540, padX=14, laneW=118, gap=10;
+  var items=[];
   lanes.forEach(function(l,i){
     var eq=l.eq;
     var dx=padX+i*(laneW+gap), dy=10;
-    // lane box
-    var laneInner='<div style="font-size:12px;font-weight:800;color:#cdd9e8">L'+l.ln+'</div><div style="font-size:9px;color:#8fa6c2;line-height:1.1;text-align:center;padding:0 2px">'+_buildEscape(l.team)+'</div>';
-    items.push({id:'lane_'+l.ln, kind:'lane', html:'<div class="bld-lane">'+laneInner+'</div>', x:dx, y:dy, w:laneW});
-    // ergo
-    if(eq.ergo) items.push({id:'ergo_'+l.ln, kind:'ergo', html:'<div class="bld-ergo"><div style="font-size:16px">'+eq.ergo.em+'</div>'+_buildEscape(eq.ergo.n)+'</div>', x:dx+16, y:dy+52, w:86});
-    // gear
-    if(eq.bar) items.push({id:'bar_'+l.ln, kind:'bar', html:_buildBarbellHTML(eq.bar.kg), x:dx+18, y:dy+330, w:0});
-    else if(eq.kb) items.push({id:'kb_'+l.ln, kind:'kb', html:'<div class="bld-kb">'+_buildEscape(eq.kb.kg).replace("kg","")+'</div><div style="font-size:9px;color:#cdd9e8;text-align:center">KB '+_buildEscape(eq.kb.kg)+'</div>', x:dx+40, y:dy+330, w:0});
-    else if(eq.db) items.push({id:'db_'+l.ln, kind:'db', html:'<div style="font-size:22px;text-align:center">🏋️</div><div style="font-size:9px;color:#cdd9e8;text-align:center">DB '+_buildEscape(eq.db.kg)+'</div>', x:dx+42, y:dy+330, w:0});
-    else if(eq.wb) items.push({id:'wb_'+l.ln, kind:'wb', html:'<div class="bld-wb">'+_buildEscape(eq.wb.kg).replace("kg","")+'</div><div style="font-size:9px;color:#cdd9e8;text-align:center">WB '+_buildEscape(eq.wb.kg)+'</div>', x:dx+40, y:dy+330, w:0});
-    // cible mur
-    if(eq.wall) items.push({id:'target_'+l.ln, kind:'target', html:'<div class="bld-target" title="mur / cible"></div>', x:dx+laneW-30, y:dy+6, w:0});
+    items.push({id:'lane_'+l.ln, html:'<div class="bld-lane"><div style="font-size:12px;font-weight:800;color:#cdd9e8">L'+l.ln+'</div><div style="font-size:9px;color:#8fa6c2;line-height:1.1;text-align:center;padding:0 2px">'+_buildEscape(l.team)+'</div></div>', x:dx, y:dy, w:laneW});
+    // ergos empilés en haut
+    (eq.ergos||[]).forEach(function(er,ei){
+      items.push({id:'ergo_'+l.ln+'_'+ei, html:'<div class="bld-ergo"><div style="font-size:16px">'+er.em+'</div>'+_buildEscape(er.n)+'</div>', x:dx+16, y:dy+52+ei*54, w:86});
+    });
+    // gear empilé plus bas
+    (eq.gear||[]).forEach(function(g,gi){
+      items.push({id:'gear_'+l.ln+'_'+gi, html:_buildGearHTML(g), x:dx+18, y:dy+300+gi*8, w:0});
+    });
+    // cible mur si wall
+    if(eq.wall){ items.push({id:'target_'+l.ln, html:'<div class="bld-target" title="mur / cible"></div>', x:dx+laneW-30, y:dy+6, w:0}); }
   });
-  // couloirs (union)
-  var corridorSet={}; lanes.forEach(function(l){ (l.eq.corridors||[]).forEach(function(c){ corridorSet[c.label]=1; }); });
-  var ci=0; Object.keys(corridorSet).forEach(function(lbl){
-    items.push({id:'corr_'+ci, kind:'corridor', html:'<div class="bld-corridor">⟷ Couloir '+_buildEscape(lbl)+'</div>', x:padX, y:PLAN_H-110+ci*0, w:PLAN_W-padX*2}); ci++;
-  });
-  // mur commun si besoin
-  if(lanes.some(function(l){return l.eq.wall;})) items.push({id:'wall_main', kind:'wall', html:'<div class="bld-wall">MUR (wall ball / wall walk)</div>', x:PLAN_W-44, y:20, w:0});
+  // mur commun si un wall détecté
+  if(lanes.some(function(l){return l.eq.wall;})){ items.push({id:'wall_main', html:'<div class="bld-wall">MUR (wall ball / wall walk)</div>', x:PLAN_W-44, y:20, w:0}); }
   // rack
-  var rackX=PLAN_W/2-110, rackY=(rackPos==='haut'?4:PLAN_H-50);
-  items.push({id:'rack', kind:'rack', html:'<div class="bld-rack">🏋️ RACK / STOCK DISQUES</div>', x:rackX, y:rackY, w:220});
-  // extras ajoutés par le chef (mur/couloir/repère/cible)
+  var rackY=(rackPos==='haut'?4:PLAN_H-50);
+  items.push({id:'rack', html:'<div class="bld-rack">🏋️ RACK / STOCK DISQUES</div>', x:PLAN_W/2-110, y:rackY, w:220});
+  // extras (repères texte / cibles ajoutés main)
   extras.forEach(function(ex){
     var html='';
-    if(ex.kind==='wall') html='<div class="bld-wall">'+_buildEscape(ex.label)+'</div>';
-    else if(ex.kind==='target') html='<div class="bld-target"></div><div style="font-size:9px;color:#cdd9e8;text-align:center">'+_buildEscape(ex.label||'cible')+'</div>';
-    else if(ex.kind==='corridor') html='<div class="bld-corridor">⟷ '+_buildEscape(ex.label)+'</div>';
+    if(ex.kind==='target') html='<div class="bld-target"></div><div style="font-size:9px;color:#cdd9e8;text-align:center">'+_buildEscape(ex.label||'cible')+'</div>';
     else html='<div class="bld-note">'+_buildEscape(ex.label)+'</div>';
-    items.push({id:ex.id, kind:ex.kind, html:html, x:ex.x, y:ex.y, w:ex.w||(ex.kind==='corridor'?360:0), isExtra:true});
+    items.push({id:ex.id, html:html, x:ex.x, y:ex.y, w:ex.w||0, isExtra:true});
   });
-
   // appliquer positions sauvegardées
   items.forEach(function(it){ if(savedPos[it.id]){ it.x=savedPos[it.id].x; it.y=savedPos[it.id].y; } });
 
-  // ---- rendu HTML du plan (canvas absolu) ----
   var itemsHTML=items.map(function(it){
     var wstyle = it.w ? ('width:'+it.w+'px;') : '';
     return '<div class="bld-it" data-id="'+it.id+'" style="left:'+it.x+'px;top:'+it.y+'px;'+wstyle+'">'+it.html+'</div>';
   }).join('');
+
+  // SVG pour les lignes/couloirs A→B
+  var svgLines=lines.map(function(ln,i){
+    var midx=(ln.x1+ln.x2)/2, midy=(ln.y1+ln.y2)/2;
+    return '<line x1="'+ln.x1+'" y1="'+ln.y1+'" x2="'+ln.x2+'" y2="'+ln.y2+'" stroke="#6ff0c4" stroke-width="3" stroke-dasharray="8 5" marker-end="url(#bld-arrow)" marker-start="url(#bld-dot)" />'
+      + '<circle class="bld-lh" data-line="'+i+'" data-end="1" cx="'+ln.x1+'" cy="'+ln.y1+'" r="8" fill="#06E5A0" style="cursor:grab"/>'
+      + '<circle class="bld-lh" data-line="'+i+'" data-end="2" cx="'+ln.x2+'" cy="'+ln.y2+'" r="8" fill="#06E5A0" style="cursor:grab"/>'
+      + '<text x="'+midx+'" y="'+(midy-10)+'" fill="#6ff0c4" font-size="12" font-weight="700" text-anchor="middle" style="paint-order:stroke;stroke:#0a1322;stroke-width:4px">'+_buildEscape(ln.label||'')+'</text>';
+  }).join('');
+  var svg='<svg id="bld-svg" width="'+PLAN_W+'" height="'+PLAN_H+'" style="position:absolute;left:0;top:0;pointer-events:none;overflow:visible">'
+    + '<defs><marker id="bld-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#6ff0c4"/></marker>'
+    + '<marker id="bld-dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5"><circle cx="5" cy="5" r="4" fill="#6ff0c4"/></marker></defs>'
+    + svgLines + '</svg>';
+
   var plan='<div id="bld-canvas" style="position:relative;width:'+PLAN_W+'px;max-width:100%;height:'+PLAN_H+'px;background:#0a1322;border:2px dashed rgba(143,166,194,.35);border-radius:10px;overflow:hidden">'
     + '<div style="position:absolute;top:6px;right:10px;font-size:11px;color:#6a84a0;pointer-events:none">Zone '+zone+' · '+zLong+'×'+zLarg+' m</div>'
-    + itemsHTML + '</div>';
+    + svg + itemsHTML
+    + '<div id="bld-draw-hint" style="display:none;position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(6,229,160,.06);border:2px solid #06E5A0;border-radius:10px;align-items:center;justify-content:center;color:#6ff0c4;font-weight:800;font-size:14px;pointer-events:none">Clique le DÉPART puis l\'ARRIVÉE de la ligne</div>'
+    + '</div>';
 
-  // ---- montage par lane ----
+  // montage par lane
   var catName=h.catName||h.catNom||'';
   var mount=lanes.map(function(l){
     var eq=l.eq, chips='';
-    if(eq.ergo) chips+='<span class="bchip">'+eq.ergo.em+' '+_buildEscape(eq.ergo.n)+'</span>';
-    if(eq.bar) chips+='<span class="bchip">🏋️ Barre '+eq.bar.raw+'</span>';
-    if(eq.kb) chips+='<span class="bchip">🔔 KB '+_buildEscape(eq.kb.kg)+'</span>';
-    if(eq.db) chips+='<span class="bchip">🏋️ DB '+_buildEscape(eq.db.kg)+'</span>';
-    if(eq.wb) chips+='<span class="bchip">⚽ WB '+_buildEscape(eq.wb.kg)+'</span>';
+    (eq.ergos||[]).forEach(function(er){ chips+='<span class="bchip">'+er.em+' '+_buildEscape(er.n)+'</span>'; });
+    (eq.gear||[]).forEach(function(g){
+      var ic = g.type==='bar'?'🏋️':(g.type==='kb'?'🔔':(g.type==='db'?'🏋️':(g.type==='wb'?'⚽':'🔩')));
+      var nm = g.type==='bar'?('Barre '+(g.raw||g.kg)):(g.type==='kb'?('KB '+g.kg):(g.type==='db'?('DB '+g.kg):(g.type==='wb'?('WB '+g.kg):(_buildEscape(g.label)+' '+_buildEscape(g.kg)))));
+      chips+='<span class="bchip">'+ic+' '+_buildEscape(nm)+'</span>';
+    });
     if(eq.wall) chips+='<span class="bchip">🧱 mur requis</span>';
-    (eq.moveLabels||[]).slice(0,6).forEach(function(m){ chips+='<span class="bchip" style="opacity:.8">'+_buildEscape(m)+'</span>'; });
-    var disq = eq.bar ? '<div style="font-size:11px;color:#9fb3c8;margin-top:5px">Barre 20kg + '+_buildMiniPlates(eq.bar.kg)+' <b style="color:#fff">(total '+eq.bar.kg+'kg)</b></div>' : '';
+    (eq.corridors||[]).forEach(function(c){ chips+='<span class="bchip">⟷ '+_buildEscape(c.label)+'</span>'; });
+    // disques pour chaque barre
+    var disq='';
+    (eq.gear||[]).forEach(function(g){ if(g.type==='bar'){ disq+='<div style="font-size:11px;color:#9fb3c8;margin-top:5px">Barre 20kg + '+_buildMiniPlates(g.kg)+' <b style="color:#fff">(total '+g.kg+'kg)</b></div>'; } });
+    if(!chips) chips='<span class="bchip" style="opacity:.6">Poids de corps / pas de matériel</span>';
+    // lecture du WOD : TOUS les mouvements lus (même sans charge) pour vérifier la détection
+    var wodLine='';
+    if(eq.moveLabels && eq.moveLabels.length){
+      wodLine='<div style="font-size:10px;color:#7d93af;margin-bottom:6px;line-height:1.4">📋 '+eq.moveLabels.map(function(x){return _buildEscape(x);}).join(' · ')+'</div>';
+    }
     return '<div style="border-bottom:1px solid rgba(255,255,255,.06);padding:11px 0">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px"><b style="font-size:13px">Lane '+l.ln+' — '+_buildEscape(l.team)+'</b><span style="font-size:10px;padding:3px 8px;border-radius:6px;background:rgba(231,181,59,.15);color:#E7B53B;font-weight:700">'+_buildEscape(catName)+'</span></div>'
-      + chips + disq + '</div>';
+      + wodLine + chips + disq + '</div>';
   }).join('');
 
   var toolbar='<div style="display:flex;gap:7px;flex-wrap:wrap;margin:12px 0">'
     + '<button class="bld-btn g" onclick="buildResetLayout()">↻ Replacer auto</button>'
-    + '<button class="bld-btn y" onclick="buildAddExtra(\'wall\')">➕ Mur</button>'
-    + '<button class="bld-btn y" onclick="buildAddExtra(\'target\')">➕ Cible wall-ball</button>'
-    + '<button class="bld-btn y" onclick="buildAddExtra(\'corridor\')">➕ Couloir</button>'
+    + '<button class="bld-btn y" id="bld-line-btn" onclick="buildDrawLine()">✏️ Tracer une ligne (A→B)</button>'
     + '<button class="bld-btn y" onclick="buildAddExtra(\'note\')">➕ Repère</button>'
+    + '<button class="bld-btn y" onclick="buildAddExtra(\'target\')">➕ Cible</button>'
     + '<button class="bld-btn" onclick="_buildSavePositions()">💾 Enregistrer</button>'
     + '<button class="bld-btn" onclick="buildExportPDF()">📄 Export PDF</button>'
     + '</div>';
@@ -5439,19 +5498,18 @@ function renderBuildPlan(){
     '<style>'
     + '.bchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:4px 8px;margin:3px 4px 0 0;color:#cdd9e8}'
     + '.bld-it{position:absolute;cursor:grab;touch-action:none;z-index:3}.bld-it:active{cursor:grabbing}.bld-it.sel{outline:2px solid #E7B53B;outline-offset:2px;border-radius:6px}'
-    + '.bld-lane{height:400px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);padding-top:8px;text-align:center}'
+    + '.bld-lane{height:420px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);padding-top:8px;text-align:center}'
     + '.bld-ergo{height:46px;background:linear-gradient(180deg,#123b2e,#0e2a22);border:1px solid #06E5A0;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#6ff0c4;text-align:center}'
     + '.bld-kb{width:36px;height:36px;margin:0 auto;background:radial-gradient(circle at 50% 60%,#3a3a3a,#161616);border:1px solid #000;border-radius:50% 50% 45% 45%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#E7B53B}'
     + '.bld-wb{width:34px;height:34px;margin:0 auto;background:radial-gradient(circle at 40% 35%,#b23,#7a1020);border:1px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff}'
     + '.bld-target{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,#E7B53B 0 30%,#0a1322 30% 55%,#E7B53B 55% 70%,#0a1322 70%);border:1px solid #E7B53B}'
-    + '.bld-corridor{border:2px dashed #6ff0c4;border-radius:8px;background:rgba(6,229,160,.06);color:#6ff0c4;font-size:11px;font-weight:700;text-align:center;padding:8px}'
     + '.bld-wall{height:130px;width:30px;background:repeating-linear-gradient(0deg,#5a4426,#5a4426 9px,#44341d 9px,#44341d 18px);border:1px solid #E7B53B;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#E7B53B;font-size:10px;font-weight:800;writing-mode:vertical-rl;letter-spacing:1px;text-align:center}'
     + '.bld-rack{background:linear-gradient(180deg,#2a2016,#1a140d);border:2px solid #E7B53B;border-radius:8px;height:40px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#E7B53B;letter-spacing:1px}'
     + '.bld-note{background:rgba(159,208,255,.12);border:1px solid #9fd0ff;border-radius:6px;color:#9fd0ff;font-size:10px;font-weight:700;padding:5px 8px}'
     + '.bld-btn{font-size:11px;padding:7px 11px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#cdd9e8;cursor:pointer}'
-    + '.bld-btn.g{background:rgba(6,229,160,.12);border-color:#06E5A0;color:#6ff0c4}.bld-btn.y{background:rgba(231,181,59,.14);border-color:#E7B53B;color:#E7B53B}'
+    + '.bld-btn.g{background:rgba(6,229,160,.12);border-color:#06E5A0;color:#6ff0c4}.bld-btn.y{background:rgba(231,181,59,.14);border-color:#E7B53B;color:#E7B53B}.bld-btn.active{background:#06E5A0;color:#07101c}'
     + '</style>'
-    + '<div style="font-size:12px;color:#6ff0c4;margin-bottom:6px">✋ Glisse n\'importe quel élément pour organiser la zone. Les positions sont mémorisées par heat (bouton Enregistrer).</div>'
+    + '<div style="font-size:12px;color:#6ff0c4;margin-bottom:6px">✋ Glisse les éléments. ✏️ « Tracer une ligne » puis clique DÉPART → ARRIVÉE (shuttle run, paliers…), dans n\'importe quel sens. 💾 Enregistre par heat.</div>'
     + toolbar
     + '<div style="display:grid;grid-template-columns:1.35fr .85fr;gap:18px" class="build-grid">'
     + '<div><div style="font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#E7B53B;margin-bottom:10px">Plan de la zone — éditable</div>'+plan+'</div>'
@@ -5459,35 +5517,79 @@ function renderBuildPlan(){
     + '</div>';
 
   _buildWireDrag(hKey);
+  _buildWireLines(hKey);
 }
 
-// rend les éléments du plan déplaçables + mémorise positions dans __BUILD_POS[hKey]
+// drag des éléments (boîtes)
 function _buildWireDrag(hKey){
   var canvas=document.getElementById('bld-canvas'); if(!canvas) return;
   window.__BUILD_POS[hKey]=window.__BUILD_POS[hKey]||{};
   canvas.querySelectorAll('.bld-it').forEach(function(el){
     var id=el.getAttribute('data-id'), sx,sy,ox,oy,drag=false;
     el.addEventListener('pointerdown',function(e){
+      if(window.__BUILD_DRAWING) return; // en mode tracé, pas de drag
       if(e.target.tagName==='BUTTON')return;
       drag=true; el.setPointerCapture(e.pointerId);
       canvas.querySelectorAll('.bld-it.sel').forEach(function(n){n.classList.remove('sel');});
       el.classList.add('sel');
       sx=e.clientX; sy=e.clientY; ox=parseFloat(el.style.left)||0; oy=parseFloat(el.style.top)||0; el.style.zIndex=99;
     });
-    el.addEventListener('pointermove',function(e){
-      if(!drag)return;
-      var nx=ox+e.clientX-sx, ny=oy+e.clientY-sy;
-      el.style.left=nx+'px'; el.style.top=ny+'px';
-    });
+    el.addEventListener('pointermove',function(e){ if(!drag)return; el.style.left=(ox+e.clientX-sx)+'px'; el.style.top=(oy+e.clientY-sy)+'px'; });
     el.addEventListener('pointerup',function(){
       if(!drag)return; drag=false; el.style.zIndex='';
       var nx=parseFloat(el.style.left)||0, ny=parseFloat(el.style.top)||0;
       window.__BUILD_POS[hKey][id]={x:nx,y:ny};
-      // si extra, mettre à jour sa position stockée aussi
       var ex=(window.__BUILD_EXTRA[hKey]||[]).find(function(x){return x.id===id;});
       if(ex){ ex.x=nx; ex.y=ny; }
     });
   });
+}
+
+// tracé des lignes A→B + drag des extrémités
+function _buildWireLines(hKey){
+  var canvas=document.getElementById('bld-canvas'); if(!canvas) return;
+  window.__BUILD_LINES=window.__BUILD_LINES||{}; window.__BUILD_LINES[hKey]=window.__BUILD_LINES[hKey]||[];
+  var svg=document.getElementById('bld-svg');
+  // clic sur le canvas en mode tracé
+  canvas.onclick=function(e){
+    if(!window.__BUILD_DRAWING) return;
+    var r=canvas.getBoundingClientRect();
+    var x=e.clientX-r.left, y=e.clientY-r.top;
+    if(!window.__BUILD_DRAW_A){ window.__BUILD_DRAW_A={x:x,y:y}; toast&&toast('Point de départ ✔ — clique l\'arrivée'); }
+    else {
+      var lbl=prompt('Nom de la ligne / couloir ?','Shuttle run');
+      window.__BUILD_LINES[hKey].push({x1:window.__BUILD_DRAW_A.x, y1:window.__BUILD_DRAW_A.y, x2:x, y2:y, label:lbl||''});
+      window.__BUILD_DRAW_A=null; window.__BUILD_DRAWING=false;
+      var btn=document.getElementById('bld-line-btn'); if(btn) btn.classList.remove('active');
+      var hint=document.getElementById('bld-draw-hint'); if(hint) hint.style.display='none';
+      renderBuildPlan();
+    }
+  };
+  // drag des poignées d'extrémité
+  if(svg){
+    svg.style.pointerEvents='none';
+    svg.querySelectorAll('.bld-lh').forEach(function(h){
+      h.style.pointerEvents='all';
+      var li=parseInt(h.getAttribute('data-line'),10), end=parseInt(h.getAttribute('data-end'),10), drag=false;
+      h.addEventListener('pointerdown',function(e){ drag=true; h.setPointerCapture(e.pointerId); e.stopPropagation(); });
+      h.addEventListener('pointermove',function(e){
+        if(!drag)return; var r=canvas.getBoundingClientRect(); var x=e.clientX-r.left, y=e.clientY-r.top;
+        var ln=window.__BUILD_LINES[hKey][li]; if(!ln)return;
+        if(end===1){ln.x1=x;ln.y1=y;} else {ln.x2=x;ln.y2=y;}
+        h.setAttribute('cx',x); h.setAttribute('cy',y);
+        var lineEl=svg.querySelectorAll('line')[li];
+        if(lineEl){ if(end===1){lineEl.setAttribute('x1',x);lineEl.setAttribute('y1',y);} else {lineEl.setAttribute('x2',x);lineEl.setAttribute('y2',y);} }
+      });
+      h.addEventListener('pointerup',function(){ drag=false; });
+    });
+  }
+}
+
+function buildDrawLine(){
+  window.__BUILD_DRAWING=!window.__BUILD_DRAWING; window.__BUILD_DRAW_A=null;
+  var btn=document.getElementById('bld-line-btn'); var hint=document.getElementById('bld-draw-hint');
+  if(window.__BUILD_DRAWING){ if(btn)btn.classList.add('active'); if(hint){hint.style.display='flex';} toast&&toast('Clique le départ de la ligne'); }
+  else { if(btn)btn.classList.remove('active'); if(hint)hint.style.display='none'; }
 }
 
 function buildResetLayout(){
@@ -5495,8 +5597,10 @@ function buildResetLayout(){
   var h=heats[sel?parseInt(sel.value||0,10):0]; if(!h) return;
   var hKey=_buildHeatKey(h);
   if(window.__BUILD_POS) delete window.__BUILD_POS[hKey];
+  if(window.__BUILD_LINES) delete window.__BUILD_LINES[hKey];
+  if(window.__BUILD_EXTRA) delete window.__BUILD_EXTRA[hKey];
   renderBuildPlan();
-  toast&&toast('Plan replacé automatiquement');
+  toast&&toast('Plan réinitialisé');
 }
 
 function buildAddExtra(kind){
@@ -5504,14 +5608,11 @@ function buildAddExtra(kind){
   var h=heats[sel?parseInt(sel.value||0,10):0]; if(!h) return;
   var hKey=_buildHeatKey(h);
   var label='';
-  if(kind==='wall') label=prompt('Nom du mur ?','Mur wall ball');
-  else if(kind==='corridor'){ var n=prompt('Type de couloir ?','Marche sur les mains'); if(n===null)return; var d=prompt('Distance (m) ?','10'); label=n+(d?' · '+d+' m':''); }
-  else if(kind==='note') label=prompt('Texte du repère ?','Juges');
+  if(kind==='note') label=prompt('Texte du repère ?','Juges');
   else if(kind==='target') label='cible';
   if(label===null) return;
   window.__BUILD_EXTRA[hKey]=window.__BUILD_EXTRA[hKey]||[];
-  var id='x'+Date.now();
-  window.__BUILD_EXTRA[hKey].push({id:id, kind:kind, label:label||kind, x:120, y:120, w:(kind==='corridor'?360:0)});
+  window.__BUILD_EXTRA[hKey].push({id:'x'+Date.now(), kind:kind, label:label||kind, x:120, y:120, w:0});
   renderBuildPlan();
   toast&&toast('Ajouté ✋ Glisse-le où tu veux, puis Enregistrer');
 }
@@ -5523,12 +5624,11 @@ function buildExportPDF(){
   var mountCol=document.querySelector('.build-grid > div:last-child');
   var planHTML=canvas?canvas.outerHTML:'';
   var mountHTML=mountCol?mountCol.innerHTML:'';
-  var title='Build — '+(h.wodNom||'WOD')+' · Heat '+(h.catHeatNum||1)+' · '+(h.catName||'');
+  var title='Build — '+(h.wodNom||(h.wodInfo&&h.wodInfo.nom)||'WOD')+' · Heat '+(h.catHeatNum||1)+' · '+(h.catName||'');
   var header=(typeof _printHeaderHtml==='function')?_printHeaderHtml({sub:'Plan de zone · montage'}):'<h2>'+title+'</h2>';
   var css='<style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;color:#0F1A2B}'
     + '.bld-it{position:absolute}.bld-lane{height:400px;border:1px solid #cfd6e0;border-radius:10px;text-align:center;padding-top:8px}'
     + '.bld-ergo{border:1px solid #2e7d32;border-radius:8px;text-align:center;font-size:9px;padding:4px;color:#2e7d32}'
-    + '.bld-corridor{border:2px dashed #2e7d32;border-radius:8px;text-align:center;font-size:11px;padding:8px;color:#2e7d32}'
     + '.bld-rack{border:2px solid #b8860b;border-radius:8px;text-align:center;font-size:11px;padding:10px;color:#b8860b;font-weight:700}'
     + '.bld-wall{border:1px solid #b8860b;color:#b8860b;font-size:9px;text-align:center}'
     + '.bld-target{width:24px;height:24px;border-radius:50%;border:2px solid #b8860b}'
@@ -5536,8 +5636,7 @@ function buildExportPDF(){
     + '#bld-canvas{position:relative;border:2px dashed #cfd6e0;border-radius:10px;background:#fff}'
     + '.cols{display:grid;grid-template-columns:1.4fr .8fr;gap:16px;margin-top:10px}</style>';
   var html='<!doctype html><html><head><meta charset="utf-8"><title>'+title+'</title>'+css+'</head><body>'
-    + header
-    + '<div style="font-size:14px;font-weight:800;margin:4px 0 10px">'+title+'</div>'
+    + header + '<div style="font-size:14px;font-weight:800;margin:4px 0 10px">'+title+'</div>'
     + '<div class="cols"><div>'+planHTML+'</div><div><div style="font-size:12px;font-weight:800;color:#b8860b;margin-bottom:8px">MONTAGE PAR LANE</div>'+mountHTML+'</div></div>'
     + '</body></html>';
   if(typeof printHtmlInHiddenFrame==='function') printHtmlInHiddenFrame(html);
