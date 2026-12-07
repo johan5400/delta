@@ -12039,6 +12039,10 @@ function applyState(state){
         else cat.zone=1; // défaut zone 1
       }
     });
+    // ★ Au chargement : purge les invitées fantômes (non placées / source disparue) et
+    //   les invitedOut orphelins, pour qu'une invitation entre catégories ne soit plus
+    //   jamais bloquée par un résidu d'une génération précédente.
+    try{ if(typeof _cleanupGhostGuests==='function') _cleanupGhostGuests(); }catch(e){}
   }
   if(state.heatsResult)HEATS_RESULT=state.heatsResult;
   if(state.zones&&state.zones.length)ZONES=state.zones;function _setEl(id,v){var e=document.getElementById(id);if(e&&v)e.value=v;}_setEl("zone1-resp",state.zone1Resp);_setEl("zone1-contact",state.zone1Contact);_setEl("zone1-desc",state.zone1Desc);_setEl("zone2-resp",state.zone2Resp);_setEl("zone2-contact",state.zone2Contact);_setEl("zone2-desc",state.zone2Desc);_setEl("zone1-long",state.zone1Long);_setEl("zone1-larg",state.zone1Larg);_setEl("zone1-rack",state.zone1Rack);_setEl("zone1-rackdist",state.zone1RackDist);_setEl("zone2-long",state.zone2Long);_setEl("zone2-larg",state.zone2Larg);_setEl("zone2-rack",state.zone2Rack);_setEl("zone2-rackdist",state.zone2RackDist);
@@ -12871,8 +12875,58 @@ function randomPlaceTeams(catId){
   toast('🎲 '+pos+' équipes placées aléatoirement','#16A34A');
 }
 
+// ★ Nettoie les entrées invitées "fantômes" : une invitée dont la source n'existe
+//   plus, ou qui n'est pas réellement placée (ligne/heatNum nuls), ne doit JAMAIS
+//   bloquer une future invitation. On remet aussi à zéro un invitedOut orphelin
+//   (équipe marquée partie en invitation mais dont aucune copie invitée placée
+//   n'existe). Idempotent — safe à appeler avant tout picker/placement.
+function _cleanupGhostGuests(){
+  if(!window.CATEGORIES) return;
+  // 1) set des sources RÉELLEMENT placées comme invitées quelque part
+  var placedSources = {};
+  CATEGORIES.forEach(function(c){
+    (c.teams||[]).forEach(function(t){
+      if(t && t.isGuest && t.guestSourceId && t.ligne!=null && t.heatNum!=null){
+        placedSources[String(t.guestSourceId)] = true;
+      }
+    });
+  });
+  // 2) retirer les invitées non placées (fantômes) + source introuvable
+  CATEGORIES.forEach(function(c){
+    if(!Array.isArray(c.teams)) return;
+    c.teams = c.teams.filter(function(t){
+      if(t && t.isGuest){
+        var hasSrc = CATEGORIES.some(function(sc){ return (sc.teams||[]).some(function(st){ return !st.isGuest && String(st.id)===String(t.guestSourceId); }); });
+        if(!hasSrc) return false;                        // source disparue → fantôme
+        if(t.ligne==null || t.heatNum==null) return false; // invitée non placée → fantôme
+      }
+      return true;
+    });
+  });
+  // 3) invitedOut orphelin → l'équipe redevient disponible dans sa catégorie
+  CATEGORIES.forEach(function(c){
+    (c.teams||[]).forEach(function(t){
+      if(t && !t.isGuest && t.invitedOut && !placedSources[String(t.id)]){
+        t.invitedOut = false;
+      }
+    });
+  });
+}
+
+// Renvoie l'ensemble des IDs de sources RÉELLEMENT invitées+placées (pour exclure).
+function _placedGuestSourceIds(){
+  var s = {};
+  (window.CATEGORIES||[]).forEach(function(c){
+    (c.teams||[]).forEach(function(t){
+      if(t && t.isGuest && t.guestSourceId && t.ligne!=null && t.heatNum!=null){ s[String(t.guestSourceId)] = true; }
+    });
+  });
+  return s;
+}
+
 // Compléter un heat avec des équipes d&rsquo;une autre catégorie
 function fillHeatWithGuest(catId, heatIdx, guestCatId){
+  _cleanupGhostGuests();
   var cat = CATEGORIES.find(function(c){return c.id===catId;});
   var gcat = CATEGORIES.find(function(c){return c.id===guestCatId;});
   if(!cat||!gcat) return;
@@ -12882,12 +12936,12 @@ function fillHeatWithGuest(catId, heatIdx, guestCatId){
   var freeLanes = [];
   for(var l=1;l<=nbL;l++){ if(usedLanes.indexOf(l)<0) freeLanes.push(l); }
   if(!freeLanes.length){ toast('Heat déjà complet','#E65100'); return; }
-  // ★ Garde anti-doublon FIABLE : on regarde les invitées DÉJÀ présentes dans la
-  //   catégorie hôte (avant on testait t.guestHeat qui n'était jamais écrit).
-  var dejaInvitees = {};
-  cat.teams.forEach(function(t){ if(t.isGuest && t.guestSourceId) dejaInvitees[t.guestSourceId]=true; });
-  var available = gcat.teams.filter(function(t){ return !t.isGuest && !dejaInvitees[t.id]; });
-  if(!available.length){ toast('Toutes les équipes de '+(gcat.nom||'cette catégorie')+' sont déjà placées','#E65100'); return; }
+  // ★ Garde anti-doublon FIABLE : une équipe source n'est exclue que si une de ses
+  //   copies invitées est RÉELLEMENT placée (ligne+heat). Les fantômes ont été
+  //   nettoyés au-dessus → une nouvelle catégorie n'est plus jamais bloquée à tort.
+  var dejaInvitees = _placedGuestSourceIds();
+  var available = gcat.teams.filter(function(t){ return !t.isGuest && !dejaInvitees[String(t.id)]; });
+  if(!available.length){ toast('Toutes les équipes de '+(gcat.nom||'cette catégorie')+' sont déjà placées dans un heat','#E65100'); return; }
 
   var placed = 0;
   freeLanes.forEach(function(ln){
@@ -12948,6 +13002,7 @@ function recomputeHeatCountFromTeams(cat){
 
 // Ouvre le sélecteur d'équipes pour inviter depuis une catégorie source
 function openInvitePicker(hostCatId, heatIdx, srcCatId){
+  _cleanupGhostGuests();
   var host = CATEGORIES.find(function(c){return String(c.id)===String(hostCatId);});
   var src  = CATEGORIES.find(function(c){return String(c.id)===String(srcCatId);});
   if(!host||!src){ return; }
@@ -12956,14 +13011,12 @@ function openInvitePicker(hostCatId, heatIdx, srcCatId){
   var free = nbL - used;
   if(free<=0){ toast('Heat déjà complet','#E65100'); return; }
 
-  // équipes de la source déjà invitées quelque part (anti-doublon)
-  var dejaInvitees = {};
-  CATEGORIES.forEach(function(c){
-    c.teams.forEach(function(t){ if(t.isGuest && t.guestSourceId) dejaInvitees[String(t.guestSourceId)]=true; });
-  });
-  // équipes disponibles = équipes natives de la source, pas déjà invitées
+  // ★ Anti-doublon FIABLE : une équipe n'est exclue que si une copie invitée d'elle
+  //   est RÉELLEMENT placée ailleurs. Les équipes placées dans LEUR propre catégorie
+  //   restent invitables (c'est le but : jouer ensemble en gardant 2 classements).
+  var dejaInvitees = _placedGuestSourceIds();
   var teams = src.teams.filter(function(t){ return !t.isGuest && !dejaInvitees[String(t.id)]; });
-  if(!teams.length){ toast('Aucune équipe disponible dans '+(src.nom||'cette catégorie'),'#E65100'); return; }
+  if(!teams.length){ toast('Aucune équipe disponible dans '+(src.nom||'cette catégorie')+' (déjà toutes invitées ailleurs)','#E65100'); return; }
 
   var overlay=document.createElement('div');
   overlay.id='invite-picker-overlay';
