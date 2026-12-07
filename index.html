@@ -1063,6 +1063,7 @@ function checkPassword(){
           <div class="form-group" style="margin:0;flex:1"><label>Position du rack</label>
             <select id="zone1-rack" oninput="reactiveUpdate()"><option value="bas">En bas</option><option value="haut">En haut</option><option value="gauche">À gauche</option><option value="droite">À droite</option></select>
           </div>
+          <div class="form-group" style="margin:0;flex:1"><label>Dist. rack ↔ mur (m)</label><input id="zone1-rackdist" type="number" min="0" step="0.5" value="1" oninput="reactiveUpdate()" placeholder="1"></div>
         </div>
       </div>
       <div class="cfg-zone">
@@ -1078,6 +1079,7 @@ function checkPassword(){
           <div class="form-group" style="margin:0;flex:1"><label>Position du rack</label>
             <select id="zone2-rack" oninput="reactiveUpdate()"><option value="bas">En bas</option><option value="haut">En haut</option><option value="gauche">À gauche</option><option value="droite">À droite</option></select>
           </div>
+          <div class="form-group" style="margin:0;flex:1"><label>Dist. rack ↔ mur (m)</label><input id="zone2-rackdist" type="number" min="0" step="0.5" value="1" oninput="reactiveUpdate()" placeholder="1"></div>
         </div>
       </div>
     </div>
@@ -5386,8 +5388,9 @@ function renderBuildPlan(){
   var zLong=parseFloat((document.getElementById('zone'+zone+'-long')||{}).value)||20;
   var zLarg=parseFloat((document.getElementById('zone'+zone+'-larg')||{}).value)||12;
   var rackPos=((document.getElementById('zone'+zone+'-rack')||{}).value)||'bas';
+  var rackDist=parseFloat((document.getElementById('zone'+zone+'-rackdist')||{}).value); if(isNaN(rackDist)) rackDist=1;
   var zinfo=document.getElementById('build-zone-info');
-  if(zinfo) zinfo.textContent='Zone '+zone+' · '+zLong+' m × '+zLarg+' m · rack: '+rackPos;
+  if(zinfo) zinfo.textContent='Zone '+zone+' · '+zLong+' m × '+zLarg+' m · rack: '+rackPos+' à '+rackDist+' m du mur';
 
   var wod = (h.wodInfo) ? h.wodInfo : ((WODS||[]).find(function(w){return String(w.id)===String(h.wodId);})||{});
   var catId = h.catId;
@@ -5422,9 +5425,17 @@ function renderBuildPlan(){
   });
   // mur commun si un wall détecté
   if(lanes.some(function(l){return l.eq.wall;})){ items.push({id:'wall_main', html:'<div class="bld-wall">MUR (wall ball / wall walk)</div>', x:PLAN_W-44, y:20, w:0}); }
-  // rack
-  var rackY=(rackPos==='haut'?4:PLAN_H-50);
-  items.push({id:'rack', html:'<div class="bld-rack">🏋️ RACK / STOCK DISQUES</div>', x:PLAN_W/2-110, y:rackY, w:220});
+  // rack : position selon le mur + distance au mur (convertie en px via l'échelle de la zone)
+  var pxPerMX=PLAN_W/(zLong||20), pxPerMY=PLAN_H/(zLarg||12);
+  var rackW=220, rackTh=40, pad=6;
+  var rx, ry, horiz=true;
+  if(rackPos==='haut'){ var off=Math.min(Math.max(rackDist*pxPerMY,0), PLAN_H-rackTh-40); rx=PLAN_W/2-rackW/2; ry=pad+off; }
+  else if(rackPos==='bas'){ var off=Math.min(Math.max(rackDist*pxPerMY,0), PLAN_H-rackTh-40); rx=PLAN_W/2-rackW/2; ry=PLAN_H-rackTh-pad-off; }
+  else if(rackPos==='gauche'){ horiz=false; var off=Math.min(Math.max(rackDist*pxPerMX,0), PLAN_W-rackTh-40); rx=pad+off; ry=PLAN_H/2-rackW/2; }
+  else { horiz=false; var off=Math.min(Math.max(rackDist*pxPerMX,0), PLAN_W-rackTh-40); rx=PLAN_W-rackTh-pad-off; ry=PLAN_H/2-rackW/2; }
+  var rackLbl='🏋️ RACK / STOCK DISQUES'+(rackDist>0?(' · '+rackDist+' m du mur'):'');
+  var rackStyle = horiz ? ('width:'+rackW+'px;') : ('width:'+rackTh+'px;height:'+rackW+'px;writing-mode:vertical-rl;');
+  items.push({id:'rack', html:'<div class="bld-rack" style="'+rackStyle+'">'+rackLbl+'</div>', x:rx, y:ry, w:0});
   // extras (repères texte / cibles ajoutés main)
   extras.forEach(function(ex){
     var html='';
@@ -9737,7 +9748,7 @@ function openMailAfterPDF(){ ouvrirMailDepuisPDF(); }
 // SAUVEGARDE
 var SAVE_KEY="zonek_foc_v12"; // _vide retiré : la clé _vide empêchait la restauration au rechargement
 function getStateToSave(){
-  return{ev:{nom:document.getElementById("ev-nom").value,date1:document.getElementById("ev-date1").value,date2:document.getElementById("ev-date2").value,lieu:document.getElementById("ev-lieu").value,resp:document.getElementById("ev-resp").value,email:document.getElementById("ev-email").value,compStart:document.getElementById("comp-start").value,compEnd:document.getElementById("comp-end").value,rotDur:"2",compStart2:(document.getElementById("comp-start2")||{}).value,compEnd2:(document.getElementById("comp-end2")||{}).value,rotDur2:((document.getElementById("rotation-dur2")||{})||{}).value,notesJ1:(document.getElementById("notes-j1")||{}).value||"",notesJ2:(document.getElementById("notes-j2")||{}).value||"",compMode:window.COMP_MODE||"normal",internalRotation:(window._INTERNAL_ROTATION_FROZEN||null)},stations:STATIONS,benevoles:BENEVOLES,presence:PRESENCE,heureArr:HEURE_ARR,notesJour:NOTES_JOUR,categories:CATEGORIES,heatsResult:HEATS_RESULT,zones:ZONES,wods:WODS,zone1Resp:(document.getElementById("zone1-resp")||{}).value||"",zone1Contact:(document.getElementById("zone1-contact")||{}).value||"",zone1Desc:(document.getElementById("zone1-desc")||{}).value||"",zone2Resp:(document.getElementById("zone2-resp")||{}).value||"",zone2Contact:(document.getElementById("zone2-contact")||{}).value||"",zone2Desc:(document.getElementById("zone2-desc")||{}).value||"",savedAt:new Date().toISOString()};
+  return{ev:{nom:document.getElementById("ev-nom").value,date1:document.getElementById("ev-date1").value,date2:document.getElementById("ev-date2").value,lieu:document.getElementById("ev-lieu").value,resp:document.getElementById("ev-resp").value,email:document.getElementById("ev-email").value,compStart:document.getElementById("comp-start").value,compEnd:document.getElementById("comp-end").value,rotDur:"2",compStart2:(document.getElementById("comp-start2")||{}).value,compEnd2:(document.getElementById("comp-end2")||{}).value,rotDur2:((document.getElementById("rotation-dur2")||{})||{}).value,notesJ1:(document.getElementById("notes-j1")||{}).value||"",notesJ2:(document.getElementById("notes-j2")||{}).value||"",compMode:window.COMP_MODE||"normal",internalRotation:(window._INTERNAL_ROTATION_FROZEN||null)},stations:STATIONS,benevoles:BENEVOLES,presence:PRESENCE,heureArr:HEURE_ARR,notesJour:NOTES_JOUR,categories:CATEGORIES,heatsResult:HEATS_RESULT,zones:ZONES,wods:WODS,zone1Resp:(document.getElementById("zone1-resp")||{}).value||"",zone1Contact:(document.getElementById("zone1-contact")||{}).value||"",zone1Desc:(document.getElementById("zone1-desc")||{}).value||"",zone2Resp:(document.getElementById("zone2-resp")||{}).value||"",zone2Contact:(document.getElementById("zone2-contact")||{}).value||"",zone2Desc:(document.getElementById("zone2-desc")||{}).value||"",zone1Long:(document.getElementById("zone1-long")||{}).value||"",zone1Larg:(document.getElementById("zone1-larg")||{}).value||"",zone1Rack:(document.getElementById("zone1-rack")||{}).value||"",zone1RackDist:(document.getElementById("zone1-rackdist")||{}).value||"",zone2Long:(document.getElementById("zone2-long")||{}).value||"",zone2Larg:(document.getElementById("zone2-larg")||{}).value||"",zone2Rack:(document.getElementById("zone2-rack")||{}).value||"",zone2RackDist:(document.getElementById("zone2-rackdist")||{}).value||"",savedAt:new Date().toISOString()};
 }
 
 // ── SYNC BENEVOLES → FIREBASE ──
@@ -11696,7 +11707,7 @@ function applyState(state){
     });
   }
   if(state.heatsResult)HEATS_RESULT=state.heatsResult;
-  if(state.zones&&state.zones.length)ZONES=state.zones;function _setEl(id,v){var e=document.getElementById(id);if(e&&v)e.value=v;}_setEl("zone1-resp",state.zone1Resp);_setEl("zone1-contact",state.zone1Contact);_setEl("zone1-desc",state.zone1Desc);_setEl("zone2-resp",state.zone2Resp);_setEl("zone2-contact",state.zone2Contact);_setEl("zone2-desc",state.zone2Desc);
+  if(state.zones&&state.zones.length)ZONES=state.zones;function _setEl(id,v){var e=document.getElementById(id);if(e&&v)e.value=v;}_setEl("zone1-resp",state.zone1Resp);_setEl("zone1-contact",state.zone1Contact);_setEl("zone1-desc",state.zone1Desc);_setEl("zone2-resp",state.zone2Resp);_setEl("zone2-contact",state.zone2Contact);_setEl("zone2-desc",state.zone2Desc);_setEl("zone1-long",state.zone1Long);_setEl("zone1-larg",state.zone1Larg);_setEl("zone1-rack",state.zone1Rack);_setEl("zone1-rackdist",state.zone1RackDist);_setEl("zone2-long",state.zone2Long);_setEl("zone2-larg",state.zone2Larg);_setEl("zone2-rack",state.zone2Rack);_setEl("zone2-rackdist",state.zone2RackDist);
   if(state.wods&&state.wods.length){WODS=state.wods;WODS.forEach(ensureWodTiming);WODS.forEach(purgeOrphanTbCfg);}
 
   if(state.presence)PRESENCE=state.presence;
