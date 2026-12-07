@@ -104,10 +104,10 @@ const path = require('path');
       ['Power clean','reps','60kg',0,'','bar'],
       ['Hang snatch','reps','50kg',0,'','bar'],
       ['Good morning','reps','40kg',0,'','bar'],
-      // --- BARBELL movement, NO charge -> mat (technique) ---
-      ['Snatch','reps',null,0,'','station:mat'],
-      ['Thruster','reps',null,0,'','station:mat'],
-      ['Overhead squat','reps',null,0,'','station:mat'],
+      // --- BARBELL movement, NO charge -> TOUJOURS une barre (charge à définir) ---
+      ['Snatch','reps',null,0,'','bar'],
+      ['Thruster','reps',null,0,'','bar'],
+      ['Overhead squat','reps',null,0,'','bar'],
       // --- BODYWEIGHT -> mat ---
       ['Burpee','reps',null,0,'','station:mat'],
       ['Burpee over bar','reps',null,0,'','station:mat'],
