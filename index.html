@@ -5288,30 +5288,44 @@ function _buildMiniPlates(kg){
 // parse "40kg" / "40 kg" / "2x15" → {num, unit, raw}
 function _buildParseWeight(val){
   var raw=String(val||'').trim(); if(!raw) return null;
-  var num=parseFloat(raw.replace(',','.').replace(/[^0-9.]/g,''))||0;
-  var unit=raw.replace(/[0-9.,\s]/g,'').trim()||'kg';
+  // prend le PREMIER nombre (ex "60kg / 42kg" → 60 ; "20/15kg" → 20)
+  var mnum=raw.replace(',','.').match(/\d+(?:\.\d+)?/);
+  var num=mnum?parseFloat(mnum[0]):0;
+  var unit=(raw.match(/[a-zA-Z]+/)||['kg'])[0];
   return {num:num, unit:unit, raw:raw};
 }
 // À partir des mouvements d'un WOD + une catégorie → équipement principal + flags
 // Lit la charge d'un mouvement pour une catégorie : d'abord le poids par catégorie,
 //   sinon le poids global, sinon le champ poidsGlobal. Chaîne libre ("40kg","24kg KB"…).
-function _buildMoveCharge(m, catId){
-  if(!m) return '';
-  var p=m.poids;
-  // poids peut être une CHAÎNE (ancien format) ou un OBJET { cat_<id>:…, global:… }
-  if(typeof p==='string'){ return String(p||'').trim() || String(m.poidsGlobal||'').trim(); }
-  p = p || {};
-  var v = p['cat_'+catId];
-  if(v==null||v==='') v = p['cat_'+String(catId)];
-  if(v==null||v==='') v = p['global'];
-  if(v==null||v==='') v = p['cat_global'];
-  if(v==null||v==='') v = m.poidsGlobal;
-  // dernier recours : s'il n'y a qu'UNE seule valeur de poids renseignée, on la prend
-  if((v==null||v==='') && p && typeof p==='object'){
-    var vals=Object.keys(p).map(function(k){return p[k];}).filter(function(x){return x!=null && String(x).trim()!=='';});
-    if(vals.length===1) v=vals[0];
+// Lit une valeur de poids dans un objet "parCat" en essayant les vraies clés
+// utilisées par l'app : l'ID de catégorie BRUT (ex "hf"), le nom de cat, et
+// l'ancienne forme "cat_<id>". Renvoie '' si rien.
+function _pickCatVal(obj, catId, catNom){
+  if(obj==null) return '';
+  if(typeof obj==='string') return String(obj).trim();
+  if(typeof obj!=='object') return '';
+  var keys=[String(catId), catId, 'cat_'+catId, catNom, String(catNom), 'global', 'cat_global'];
+  for(var i=0;i<keys.length;i++){
+    var kk=keys[i]; if(kk==null) continue;
+    var v=obj[kk];
+    if(v!=null && String(v).trim()!=='') return String(v).trim();
   }
-  return String(v||'').trim();
+  // dernier recours : une seule valeur renseignée
+  var vals=Object.keys(obj).map(function(k){return obj[k];}).filter(function(x){return x!=null && String(x).trim()!=='';});
+  if(vals.length===1) return String(vals[0]).trim();
+  return '';
+}
+
+function _buildMoveCharge(m, catId, catNom){
+  if(!m) return '';
+  // poids principal (Homme / barre 1 en mixte, ou poids unique sinon)
+  var vH = _pickCatVal(m.poids, catId, catNom);
+  if(!vH && typeof m.poids==='string') vH=String(m.poids).trim();
+  if(!vH) vH = String(m.poidsGlobal||'').trim();
+  // poids Femme (barre 2) en catégorie mixte H-F / F-F
+  var vF = _pickCatVal(m.poidsF, catId, catNom);
+  if(vH && vF && vH!==vF) return vH+' / '+vF;   // ex "60kg / 40kg"
+  return vH || vF || '';
 }
 // Unité d'un ergo/run : cal ou m, selon le champ saisi.
 function _buildMoveUnit(m){
@@ -5339,7 +5353,7 @@ function _buildMoveQty(m, catId){
 //   · gymnastique / poids de corps → marqueur de station (rig, anneaux, corde, box,
 //     GHD, tapis…) — jamais une barre
 // Retourne des LISTES : un WOD peut avoir barre + KB + ergo + gymnastique à la fois.
-function _buildEquipForCat(wod, catId){
+function _buildEquipForCat(wod, catId, catNom){
   var moves=(wod&&wod.mouvements)||[];
   var res={ergos:[], gear:[], corridors:[], stations:[], wall:false, moveLabels:[]};
   var seenStation={};
@@ -5370,7 +5384,7 @@ function _buildEquipForCat(wod, catId){
   moves.forEach(function(m){
     var nom=(m.nom||'').trim();
     var nomL=nom.toLowerCase();
-    var charge=_buildMoveCharge(m, catId);
+    var charge=_buildMoveCharge(m, catId, catNom);
     var chargeL=charge.toLowerCase();
     var unit=_buildMoveUnit(m);
     var qty=_buildMoveQty(m, catId);
@@ -5606,6 +5620,7 @@ function renderBuildPlan(){
 
   var wod = (h.wodInfo && h.wodInfo.mouvements) ? h.wodInfo : ((WODS||[]).find(function(w){return String(w.id)===String(h.wodId);})|| h.wodInfo || {});
   var catId = h.catId;
+  var catNomForWod = h.catName||h.catNom||'';
 
   // Les lanes publiées sont un OBJET keyé par le VRAI numéro de ligne {"2":{teamName},"3":{...}} ;
   // les heats locaux un tableau. On ne garde que les lignes RÉELLEMENT occupées (on ignore les
@@ -5623,18 +5638,18 @@ function renderBuildPlan(){
     Object.keys(LH).sort(function(a,b){return (parseInt(a,10)||0)-(parseInt(b,10)||0);}).forEach(function(k){
       var l=LH[k]; if(!l) return;
       var t=_realTeam(l); if(!t) return;          // ignore lignes vides / placeholders
-      lanes.push({ ln:(parseInt(k,10)|| (l.ligne!=null?l.ligne:lanes.length+1)), team:t, eq:_buildEquipForCat(wod, catId) });
+      lanes.push({ ln:(parseInt(k,10)|| (l.ligne!=null?l.ligne:lanes.length+1)), team:t, eq:_buildEquipForCat(wod, catId, catNomForWod) });
     });
   } else if(Array.isArray(LH)){
     LH.forEach(function(l, i){
       if(!l) return; var t=_realTeam(l); if(!t) return;
-      lanes.push({ ln:(l.ligne!=null?l.ligne:(l.ln||i+1)), team:t, eq:_buildEquipForCat(wod, catId) });
+      lanes.push({ ln:(l.ligne!=null?l.ligne:(l.ln||i+1)), team:t, eq:_buildEquipForCat(wod, catId, catNomForWod) });
     });
   }
   // Fallback : aucune ligne occupée connue → nb de lignes de la catégorie (numérotation 1..n)
   if(!lanes.length){
     var nbL=6; var cat=(CATEGORIES||[]).find(function(c){return String(c.id)===String(catId);}); if(cat) nbL=parseInt(cat.nbLignes||cat.lignes||6,10)||6;
-    for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'Ligne '+i, eq:_buildEquipForCat(wod, catId)}); }
+    for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'Ligne '+i, eq:_buildEquipForCat(wod, catId, catNomForWod)}); }
   }
 
   // ===== PLAN STYLE "FLOOR PLAN OFFICIEL" (fond blanc, 1 colonne par lane) =====
