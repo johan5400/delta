@@ -5706,9 +5706,6 @@ function renderBuildPlan(){
     // MUR (trait noir épais) en haut
     fp+='<rect x="'+(lx+4)+'" y="'+wallY+'" width="'+(laneW-8)+'" height="6" fill="#111"/>';
     fp+='<text x="'+(lx+8)+'" y="'+(wallY-3)+'" font-size="8" fill="#111">MUR</text>';
-    // cote distance mur -> rack (flèche rouge)
-    fp+='<line x1="'+(lx+12)+'" y1="'+(wallY+6)+'" x2="'+(lx+12)+'" y2="'+rackLineY+'" stroke="#d32f2f" stroke-width="1.4" marker-start="url(#fp-a)" marker-end="url(#fp-a)"/>';
-    fp+='<text x="'+(lx+16)+'" y="'+((wallY+6+rackLineY)/2)+'" font-size="8.5" fill="#d32f2f" font-weight="700">'+rackDist+' m</text>';
     // ATHLETE START (fanion vert) en bas
     var sy=PLAN_H-34;
     fp+='<g><rect x="'+(cx-34)+'" y="'+sy+'" width="68" height="20" rx="3" fill="#2e7d32"/>'
@@ -5719,22 +5716,27 @@ function renderBuildPlan(){
       fp+='<text x="'+(PLAN_W-8)+'" y="'+(PLAN_H-8)+'" text-anchor="end" font-size="8" fill="#9aa4b0">Zone '+zone+' · '+zLong+'×'+zLarg+' m</text>';
     }
   });
-  // ===== RACK À SUSPENSION : UNE SEULE structure continue sur TOUTE la largeur =====
+  // ===== Cote distance mur -> rack : UNE SEULE fois, sur le côté gauche =====
+  (function(){
+    var dxl=padX-6; if(dxl<4) dxl=4;
+    fp+='<line x1="'+dxl+'" y1="'+(wallY+6)+'" x2="'+dxl+'" y2="'+rackLineY+'" stroke="#d32f2f" stroke-width="1.4" marker-start="url(#fp-a)" marker-end="url(#fp-a)"/>';
+    fp+='<text x="'+(dxl-3)+'" y="'+((wallY+6+rackLineY)/2)+'" font-size="9" fill="#d32f2f" font-weight="800" text-anchor="end" transform="rotate(-90 '+(dxl-3)+' '+((wallY+6+rackLineY)/2)+')">'+rackDist+' m</text>';
+  })();
+  // ===== RACK À SUSPENSION (NOIR) : UNE SEULE structure continue sur TOUTE la largeur =====
   (function(){
     var rx0=padX+2, rx1=PLAN_W-padX-2, ry=rackLineY;
-    // barre haute continue (structure) + ombre
-    fp+='<rect x="'+rx0+'" y="'+(ry-3)+'" width="'+(rx1-rx0)+'" height="6" rx="2" fill="#b8860b" stroke="#8a6a00" stroke-width="1"/>';
+    // barre haute continue (structure)
+    fp+='<rect x="'+rx0+'" y="'+(ry-3)+'" width="'+(rx1-rx0)+'" height="6" rx="2" fill="#111" stroke="#000" stroke-width="1"/>';
     // montants/poteaux réguliers du portique (tous les ~90px)
     var span=rx1-rx0, step=90, n=Math.max(2,Math.round(span/step));
     for(var k=0;k<=n;k++){
       var px=rx0+ (span*k/n);
-      fp+='<rect x="'+(px-1.5)+'" y="'+(ry-3)+'" width="3" height="16" rx="1" fill="#8a6a00"/>';
-      // petites sangles/anneaux suspendus
-      fp+='<line x1="'+px+'" y1="'+(ry+3)+'" x2="'+px+'" y2="'+(ry+11)+'" stroke="#b8860b" stroke-width="1.2"/>';
+      fp+='<rect x="'+(px-1.5)+'" y="'+(ry-3)+'" width="3" height="16" rx="1" fill="#111"/>';
+      fp+='<line x1="'+px+'" y1="'+(ry+3)+'" x2="'+px+'" y2="'+(ry+11)+'" stroke="#333" stroke-width="1.2"/>';
     }
     // label unique
-    fp+='<rect x="'+(rx0)+'" y="'+(ry-16)+'" width="118" height="12" rx="2" fill="#fff6d8" stroke="#b8860b" stroke-width="1"/>';
-    fp+='<text x="'+(rx0+6)+'" y="'+(ry-7)+'" font-size="8" fill="#8a6a00" font-weight="800">RACK (SUSPENSION)</text>';
+    fp+='<rect x="'+(rx0)+'" y="'+(ry-16)+'" width="118" height="12" rx="2" fill="#f0f0f0" stroke="#111" stroke-width="1"/>';
+    fp+='<text x="'+(rx0+6)+'" y="'+(ry-7)+'" font-size="8" fill="#111" font-weight="800">RACK (SUSPENSION)</text>';
   })();
   // caméras dans 2 coins (comme les plans officiels)
   fp+='<g font-size="7.5" fill="#1565c0" font-weight="700">'
