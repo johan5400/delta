@@ -5446,6 +5446,16 @@ function renderBuildPlan(){
   // appliquer positions sauvegardées
   items.forEach(function(it){ if(savedPos[it.id]){ it.x=savedPos[it.id].x; it.y=savedPos[it.id].y; } });
 
+  // contexte pour le placement auto (IA) — mêmes repères que le rendu
+  window.__BUILD_CTX = {
+    hKey:hKey, PLAN_W:PLAN_W, PLAN_H:PLAN_H, padX:padX, laneW:laneW, gap:gap,
+    pxPerMX:pxPerMX, pxPerMY:pxPerMY, rackPos:rackPos, rackDist:rackDist, rackTh:rackTh, rackW:rackW, pad:pad,
+    zLong:zLong, zLarg:zLarg,
+    hasRun: lanes.some(function(l){return (l.eq.corridors||[]).length>0 || (l.eq.moveLabels||[]).some(function(x){return /shuttle|run|course/i.test(x);});}),
+    hasWall: lanes.some(function(l){return l.eq.wall;}),
+    lanes: lanes.map(function(l,i){ return { ln:l.ln, i:i, nErgo:(l.eq.ergos||[]).length, nGear:(l.eq.gear||[]).length, wall:!!l.eq.wall, run:(l.eq.corridors||[]).length>0 }; })
+  };
+
   var itemsHTML=items.map(function(it){
     var wstyle = it.w ? ('width:'+it.w+'px;') : '';
     return '<div class="bld-it" data-id="'+it.id+'" style="left:'+it.x+'px;top:'+it.y+'px;'+wstyle+'">'+it.html+'</div>';
@@ -5497,7 +5507,8 @@ function renderBuildPlan(){
   }).join('');
 
   var toolbar='<div style="display:flex;gap:7px;flex-wrap:wrap;margin:12px 0">'
-    + '<button class="bld-btn g" onclick="buildResetLayout()">↻ Replacer auto</button>'
+    + '<button class="bld-btn ia" onclick="buildAutoPlaceIA()">🤖 Placement auto (IA)</button>'
+    + '<button class="bld-btn g" onclick="buildResetLayout()">↻ Replacer manuel</button>'
     + '<button class="bld-btn y" id="bld-line-btn" onclick="buildDrawLine()">✏️ Tracer une ligne (A→B)</button>'
     + '<button class="bld-btn y" onclick="buildAddExtra(\'note\')">➕ Repère</button>'
     + '<button class="bld-btn y" onclick="buildAddExtra(\'target\')">➕ Cible</button>'
@@ -5519,6 +5530,7 @@ function renderBuildPlan(){
     + '.bld-note{background:rgba(159,208,255,.12);border:1px solid #9fd0ff;border-radius:6px;color:#9fd0ff;font-size:10px;font-weight:700;padding:5px 8px}'
     + '.bld-btn{font-size:11px;padding:7px 11px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#cdd9e8;cursor:pointer}'
     + '.bld-btn.g{background:rgba(6,229,160,.12);border-color:#06E5A0;color:#6ff0c4}.bld-btn.y{background:rgba(231,181,59,.14);border-color:#E7B53B;color:#E7B53B}.bld-btn.active{background:#06E5A0;color:#07101c}'
+    + '.bld-btn.ia{background:linear-gradient(90deg,#8a5cff,#06E5A0);border-color:transparent;color:#07101c;font-weight:800}'
     + '</style>'
     + '<div style="font-size:12px;color:#6ff0c4;margin-bottom:6px">✋ Glisse les éléments. ✏️ « Tracer une ligne » puis clique DÉPART → ARRIVÉE (shuttle run, paliers…), dans n\'importe quel sens. 💾 Enregistre par heat.</div>'
     + toolbar
@@ -5601,6 +5613,80 @@ function buildDrawLine(){
   var btn=document.getElementById('bld-line-btn'); var hint=document.getElementById('bld-draw-hint');
   if(window.__BUILD_DRAWING){ if(btn)btn.classList.add('active'); if(hint){hint.style.display='flex';} toast&&toast('Clique le départ de la ligne'); }
   else { if(btn)btn.classList.remove('active'); if(hint)hint.style.display='none'; }
+}
+
+// ---- Mini IA : placement du matériel selon la COMBINAISON de mouvements du WOD ----
+// Règle clé : si le WOD contient du run/shuttle, on réserve un couloir central dégagé
+// (sens de la longueur) et on pousse ergos + barres sur les côtés — jamais dans le passage.
+function buildAutoPlaceIA(){
+  var ctx=window.__BUILD_CTX; if(!ctx){ toast&&toast('Ouvre un heat d\'abord','#E65100'); return; }
+  var heats=window.__BUILD_HEATS||[]; var sel=document.getElementById('build-heat-select');
+  var h=heats[sel?parseInt(sel.value||0,10):0]; if(!h) return;
+  var hKey=ctx.hKey;
+  var W=ctx.PLAN_W, H=ctx.PLAN_H, lanes=ctx.lanes, N=lanes.length||1;
+  window.__BUILD_POS=window.__BUILD_POS||{}; var pos={};
+
+  // Bandes selon le mur du rack (le rack occupe un bord ; on travaille sur l'axe perpendiculaire)
+  var rackOnSide = (ctx.rackPos==='gauche'||ctx.rackPos==='droite'); // rack vertical
+  // zone utile (on garde de la marge pour les étiquettes de lane en haut)
+  var topBand=10, laneLblH=70;             // bandeau noms de lane en haut
+  var usableTop=topBand+laneLblH, usableBot=H-14;
+  var colW=(W-ctx.padX*2)/N;               // largeur réelle d'une lane sur le plan
+
+  // Pour chaque lane, 3 ancrages verticaux : près-mur-haut (ergo), milieu (couloir run), près-rack (barres)
+  var hasRun=ctx.hasRun;
+  // Position Y du "côté rack" (là où on pose les barres, au plus près des disques)
+  var rackSideY, wallSideY, midY;
+  if(ctx.rackPos==='haut'){ rackSideY=usableTop+6; wallSideY=usableBot-70; }
+  else { rackSideY=usableBot-70; wallSideY=usableTop+6; } // bas par défaut + gauche/droite → barres en bas
+  midY=(usableTop+usableBot)/2-20;
+
+  var ERGO_W=86, GEAR_W=60;
+  lanes.forEach(function(l){
+    var laneL=ctx.padX + l.i*colW;            // bord gauche de la lane
+    var laneR=laneL+colW;                     // bord droit
+    var cx=laneL + colW/2;                     // centre horizontal de la lane
+    function clamp(x,w){ return Math.round(Math.min(Math.max(x, laneL+3), laneR-w-3)); }
+    // étiquette de lane : en haut, centrée
+    pos['lane_'+l.ln]={x:clamp(cx-ctx.laneW/2, ctx.laneW), y:topBand};
+
+    // Position X des ergos et des barres : si RUN -> couloir au centre, ergos à gauche, barres à droite
+    // (les deux restent DANS la lane) ; sinon -> centrés.
+    var ergoX = hasRun ? clamp(laneL + colW*0.12, ERGO_W) : clamp(cx-ERGO_W/2, ERGO_W);
+    var gearX = hasRun ? clamp(laneR - colW*0.12 - GEAR_W, GEAR_W) : clamp(cx-GEAR_W/2, GEAR_W);
+
+    for(var e=0;e<l.nErgo;e++){
+      pos['ergo_'+l.ln+'_'+e]={x:ergoX, y:Math.round(wallSideY - e*54)};
+    }
+    for(var g=0;g<l.nGear;g++){
+      pos['gear_'+l.ln+'_'+g]={x:gearX, y:Math.round(rackSideY - g*64)};
+    }
+    // Cible mur : coin haut de la lane
+    if(l.wall){ pos['target_'+l.ln]={x:clamp(laneR-32, 24), y:usableTop+2}; }
+  });
+
+  window.__BUILD_POS[hKey]=pos;
+
+  // Couloir(s) de run : si le WOD en a et que l'utilisateur n'a pas déjà tracé ses lignes,
+  // on trace un couloir par lane dans le sens de la LONGUEUR (haut → bas), au centre, dégagé.
+  window.__BUILD_LINES=window.__BUILD_LINES||{};
+  var existing=window.__BUILD_LINES[hKey]||[];
+  var autoOnly = existing.every(function(l){return l._auto;});
+  if(hasRun && (!existing.length || autoOnly)){
+    var runLines=[];
+    lanes.forEach(function(l){
+      if(!l.run) return;
+      var cx=ctx.padX + l.i*colW + colW/2;
+      runLines.push({x1:Math.round(cx), y1:usableTop+4, x2:Math.round(cx), y2:usableBot-4, label:'Shuttle / run', _auto:true});
+    });
+    if(runLines.length) window.__BUILD_LINES[hKey]=runLines;
+  }
+
+  renderBuildPlan();
+  var msg = hasRun
+    ? '🤖 Placé : couloir de run dégagé au centre, ergos et barres sur les côtés.'
+    : '🤖 Placé : ergos alignés, barres côté rack.';
+  toast&&toast(msg);
 }
 
 function buildResetLayout(){
