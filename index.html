@@ -5310,14 +5310,16 @@ function _buildEquipForCat(wod, catId){
   // prime sur la charge (ex. un tractions lesté reste sur la barre de traction, pas
   // une barre au sol). La barre chargée ne concerne que les vrais mouvements d'haltéro.
   function rx(s){ return new RegExp(s,'i'); }
+  // Ordre important : anneaux & corde AVANT la barre de traction (ex. "ring muscle-up"
+  // doit tomber sur anneaux, pas sur le rig).
   var GYM = [
-    { re:rx('muscle.?up|pull.?up|pull up|traction|chin.?up|toes.?to.?bar|t2b|chest.?to.?bar|c2b|knee.?to.?elbow|k2e|bar\\s*hang|kipping|butterfly|cftb|ctb'), ico:'rig', key:'rig', label:'Barre de traction (rig)' },
-    { re:rx('\\bring\\b|rings|anneau'), ico:'rings', key:'rings', label:'Anneaux' },
+    { re:rx('\\bring\\b|\\brings\\b|anneau'), ico:'rings', key:'rings', label:'Anneaux' },
     { re:rx('rope\\s*climb|mont[ée]e?\\s*(de\\s*)?corde|corde.*grimp|legless'), ico:'rope', key:'rope', label:'Corde à grimper' },
     { re:rx('wall\\s*walk|handstand\\s*walk|hs\\s*walk|marche.*(sur|les)\\s*main|hspu|handstand\\s*push|handstand\\s*hold|pied.*mur|poirier'), ico:'wall', key:'wall_mur', label:'Mur (gymnastique)', wall:true },
+    { re:rx('muscle.?up|pull.?up|pull up|traction|chin.?up|toes.?to.?bar|t2b|chest.?to.?bar|c2b|knee.?to.?elbow|k2e|bar\\s*hang|kipping|butterfly|cftb|ctb'), ico:'rig', key:'rig', label:'Barre de traction (rig)' },
     { re:rx('\\bghd\\b|back\\s*ext|hip\\s*ext|ghd\\s*sit'), ico:'ghd', key:'ghd', label:'GHD' },
     { re:rx('box\\s*jump|box\\s*step|step.?up|jump\\s*over|saut.*box|\\bbox\\b'), ico:'box', key:'box', label:'Box' },
-    { re:rx('double.?under|single.?under|\\bdu\\b|corde.*saut|jump\\s*rope|skipping'), ico:'skip', key:'rope_skip', label:'Corde à sauter' },
+    { re:rx('double.?under|single.?under|\\bdu\\b|corde.*saut|jump\\s*rope|skipping|\\bskip\\b|saut.*corde'), ico:'skip', key:'rope_skip', label:'Corde à sauter' },
     { re:rx('battle\\s*rope'), ico:'battle', key:'battle', label:'Battle rope' }
   ];
   // Mouvements d'haltéro (barre) : si chargés -> barre ; si à vide -> sol/technique
@@ -5358,17 +5360,12 @@ function _buildEquipForCat(wod, catId){
       addStation('sled_'+nomL, icoS, nom+(charge?(' '+charge):''));
       return;
     }
-    // 3) ERGO → machine (unité cal/m)
-    if(m.type==='ergo' || rx('\\bbike\\b|bikeerg|echo|assault|rameur|\\brow(er)?\\b|\\bski(erg)?\\b|\\berg\\b|concept\\s*2|\\bc2\\b').test(nomL)){
-      res.ergos.push({ico:_bldErgoIcon(nomL), n:nom||'Ergo', unit:unit});
-      return;
-    }
-    // 4) WALL BALL → mur + ballon (charge éventuelle)
+    // 3) WALL BALL → mur + ballon (charge éventuelle)
     if(rx('wall\\s*ball|wall-?ball|wallball|m[ée]decine.*mur|\\bwb\\b').test(nomL) || rx('wall\\s*ball').test(chargeL)){
       res.wall=true; res.gear.push({type:'wb', label:nom||'Wall ball', kg:charge||''}); return;
     }
-    // 5) GYMNASTIQUE par nature (AVANT la charge) : tractions, anneaux, corde, mur, GHD, box…
-    //    → même lesté, la traction reste sur la barre de traction.
+    // 4) GYMNASTIQUE par nature (AVANT ergo et charge) : anneaux, corde, mur, rig, GHD, box…
+    //    → ainsi "ring row" va aux anneaux (et pas au rameur), un tractions lesté reste au rig.
     for(var gi=0; gi<GYM.length; gi++){
       if(GYM[gi].re.test(nomL)){
         if(GYM[gi].wall) res.wall=true;
@@ -5376,6 +5373,16 @@ function _buildEquipForCat(wod, catId){
         addStation(GYM[gi].key, GYM[gi].ico, GYM[gi].label+extra);
         return;
       }
+    }
+    // 5) ERGO → machine (unité cal/m). Le type 'ergo' fait foi ; sinon détection par nom
+    //    STRICTE : "row/rower/rameur" seulement s'il ne s'agit pas d'un tirage haltéro
+    //    (bent-over row, upright row, db row…), déjà écarté plus haut pour "ring row".
+    var ergoByName = rx('\\bbike\\b|bikeerg|\\becho\\b|assault|rameur|\\brower\\b|\\bski\\s*erg\\b|\\bskierg\\b|\\berg\\b|concept\\s*2|\\bc2\\b').test(nomL)
+      || (rx('\\brow\\b').test(nomL) && !rx('bent|pendlay|upright|\\bdb\\b|dumbbell|barbell|\\bbb\\b|strict|seal|\\bt\\s*bar\\b|invert').test(nomL))
+      || (rx('\\bski\\b').test(nomL) && !rx('skip').test(nomL));
+    if(m.type==='ergo' || ergoByName){
+      res.ergos.push({ico:_bldErgoIcon(nomL), n:nom||'Ergo', unit:unit});
+      return;
     }
     // 6) KB / DB (charge ou nom) — avant la barre
     if(rx('\\bkb\\b|kettlebell|kettle').test(chargeL) || rx('\\bkb\\b|kettlebell|kettle|russian\\s*swing|goblet').test(nomL)){
@@ -5393,9 +5400,9 @@ function _buildEquipForCat(wod, catId){
     if(BARBELL.test(nomL) || BODYW.test(nomL)){
       addStation('mat','mat','Tapis / sol (poids de corps)'); return;
     }
-    // 10) charge non-kg (ex "rouge", "niveau 2") ou inconnu → repère générique
+    // 10) charge non-kg (ex "rouge", "niveau 2") ou inconnu → repère à vérifier (filet de sécurité)
     if(charge){ res.gear.push({type:'other', label:nom, kg:charge}); }
-    else { addStation('autre','autre', nom||'Mouvement'); }
+    else { addStation('verif_'+nomL, 'autre', '⚠️ '+(nom||'Mouvement')+' — à placer'); }
   });
   return res;
 }
