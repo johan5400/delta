@@ -5530,6 +5530,33 @@ function _buildGearHTML(g){
   return '<div style="font-size:9px;color:#cdd9e8;text-align:center;border:1px dashed #9fb3c8;border-radius:6px;padding:4px">'+_buildEscape(g.label||'')+(g.kg?('<br>'+_buildEscape(g.kg)):'')+'</div>';
 }
 
+// échappe le texte pour un <text> SVG
+function _fpEsc(s){ return _buildEscape(s); }
+
+// matériel VU DE DESSUS pour le floor plan (fond blanc) :
+// barre = tige horizontale + disques ronds ; KB/DB/WB = vue du dessus.
+function _fpGearHTML(g){
+  if(!g) return '';
+  if(g.type==='bar'){
+    // barre vue de dessus : disques (ronds) de chaque côté d'une tige
+    var kg=g.kg||0;
+    return '<svg width="88" height="30" viewBox="0 0 88 30" style="display:block"><line x1="6" y1="15" x2="82" y2="15" stroke="#333" stroke-width="3"/>'
+      + '<circle cx="18" cy="15" r="9" fill="#1565c0" stroke="#0a1322" stroke-width="1.5"/><circle cx="70" cy="15" r="9" fill="#1565c0" stroke="#0a1322" stroke-width="1.5"/>'
+      + '<circle cx="26" cy="15" r="6" fill="#2e7d32" stroke="#0a1322" stroke-width="1"/><circle cx="62" cy="15" r="6" fill="#2e7d32" stroke="#0a1322" stroke-width="1"/></svg>'
+      + '<span>Barre '+_buildEscape(g.raw||(kg+'kg'))+'</span>';
+  }
+  if(g.type==='kb'){
+    return '<svg width="34" height="30" viewBox="0 0 34 30" style="display:block;margin:0 auto"><path d="M12 7 a5 5 0 0 1 10 0" fill="none" stroke="#111" stroke-width="2"/><circle cx="17" cy="18" r="9" fill="#333" stroke="#111" stroke-width="1.5"/></svg><span>KB '+_buildEscape(g.kg)+'</span>';
+  }
+  if(g.type==='db'){
+    return '<svg width="46" height="24" viewBox="0 0 46 24" style="display:block;margin:0 auto"><line x1="14" y1="12" x2="32" y2="12" stroke="#333" stroke-width="3"/><rect x="6" y="4" width="8" height="16" rx="2" fill="#333"/><rect x="32" y="4" width="8" height="16" rx="2" fill="#333"/></svg><span>DB '+_buildEscape(g.kg)+'</span>';
+  }
+  if(g.type==='wb'){
+    return '<svg width="30" height="30" viewBox="0 0 30 30" style="display:block;margin:0 auto"><circle cx="15" cy="15" r="11" fill="#b23" stroke="#111" stroke-width="1.5"/><path d="M15 4v22M4 15h22" stroke="#fff" stroke-width="1" opacity=".5"/></svg><span>WB '+_buildEscape(g.kg)+'</span>';
+  }
+  return '<div style="font-size:8.5px;border:1px dashed #888;border-radius:6px;padding:3px 4px">'+_buildEscape(g.label||'')+(g.kg?('<br>'+_buildEscape(g.kg)):'')+'</div>';
+}
+
 function renderBuildPlan(){
   var body=document.getElementById('build-body'); if(!body) return;
   var heats=window.__BUILD_HEATS||[];
@@ -5574,116 +5601,123 @@ function renderBuildPlan(){
     for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'Ligne '+i, eq:_buildEquipForCat(wod, catId)}); }
   }
 
-  var PLAN_W=760, PLAN_H=540, padX=14, laneW=118, gap=10;
-  var items=[];
+  // ===== PLAN STYLE "FLOOR PLAN OFFICIEL" (fond blanc, 1 colonne par lane) =====
+  var padX=14, gap=14, laneW=150, LANE_H=520, HEAD=26;
+  var PLAN_W=Math.max(520, padX*2 + lanes.length*laneW + (lanes.length-1)*gap);
+  var PLAN_H=HEAD + LANE_H + 12;
+  var pxPerMX=PLAN_W/(zLong||20), pxPerMY=LANE_H/(zLarg||12);
+  // position du mur + cote : le mur est en haut de chaque lane ; le rack à rackDist du mur.
+  var wallY=HEAD+6;                 // ligne de mur (haut de lane)
+  var rackOffPx=Math.min(Math.max(rackDist*pxPerMY,0), LANE_H-60);
+  var rackLineY=wallY+rackOffPx;    // ligne du rack dans la lane
+
+  var items=[];           // éléments déplaçables (matériel), coords ABSOLUES dans le canvas
   lanes.forEach(function(l,i){
     var eq=l.eq;
-    var dx=padX+i*(laneW+gap), dy=10;
-    items.push({id:'lane_'+l.ln, html:'<div class="bld-lane"><div style="font-size:12px;font-weight:800;color:#cdd9e8">L'+l.ln+'</div><div style="font-size:9px;color:#8fa6c2;line-height:1.1;text-align:center;padding:0 2px">'+_buildEscape(l.team)+'</div></div>', x:dx, y:dy, w:laneW});
-    // ergos empilés en haut
+    var lx=padX+i*(laneW+gap);      // bord gauche de la lane
+    var cx=lx+laneW/2;
+    // ergos (vue de dessus) — près du mur
     (eq.ergos||[]).forEach(function(er,ei){
-      var usuf = er.unit==='cal' ? '<div style="font-size:8px;color:#9fb3c8">cal</div>' : (er.unit==='m' ? '<div style="font-size:8px;color:#9fb3c8">m</div>' : '');
-      items.push({id:'ergo_'+l.ln+'_'+ei, html:'<div class="bld-ergo">'+_bldIcon(er.ico||'row',22)+_buildEscape(er.n)+usuf+'</div>', x:dx+16, y:dy+52+ei*54, w:86});
+      var u = er.unit==='cal'?'cal':(er.unit==='m'?'m':'');
+      items.push({id:'ergo_'+l.ln+'_'+ei, cls:'fp-erg', html:_bldIcon(er.ico||'row',26)+'<span>'+_buildEscape(er.n)+(u?(' · '+u):'')+'</span>', x:cx-44, y:wallY+40+ei*52, w:88});
     });
-    // gear empilé plus bas
+    // barres / KB / DB (vue de dessus) — plus bas, côté rack
     (eq.gear||[]).forEach(function(g,gi){
-      items.push({id:'gear_'+l.ln+'_'+gi, html:_buildGearHTML(g), x:dx+18, y:dy+300+gi*8, w:0});
+      items.push({id:'gear_'+l.ln+'_'+gi, cls:'fp-gear', html:_fpGearHTML(g), x:cx-46, y:wallY+170+gi*46, w:92});
     });
-    // stations gymnastique / poids de corps (rig, anneaux, corde, box, GHD, tapis…)
+    // stations : plafond en haut (tag), sol au milieu
+    var cN=0, fN=0;
     (eq.stations||[]).forEach(function(st,si){
       if(st.ceil){
-        // élément suspendu au plafond : en haut de la lane, style distinct
-        items.push({id:'stat_'+l.ln+'_'+si, html:'<div class="bld-ceil">'+_bldIcon(st.ico||'autre',22)+_buildEscape(st.label)+'</div>', x:dx+16, y:dy+44+si*46, w:86});
+        items.push({id:'stat_'+l.ln+'_'+si, cls:'fp-ceil', html:_bldIcon(st.ico||'autre',24)+'<span>'+_buildEscape(st.label)+'</span>', x:cx-44, y:wallY+6+cN*44, w:88});
+        cN++;
       } else {
-        items.push({id:'stat_'+l.ln+'_'+si, html:'<div class="bld-stat">'+_bldIcon(st.ico||'autre',22)+_buildEscape(st.label)+'</div>', x:dx+16, y:dy+200+si*48, w:86});
+        items.push({id:'stat_'+l.ln+'_'+si, cls:'fp-stat', html:_bldIcon(st.ico||'autre',24)+'<span>'+_buildEscape(st.label)+'</span>', x:cx-44, y:wallY+300+fN*46, w:88});
+        fN++;
       }
     });
-    // cible mur si wall
-    if(eq.wall){ items.push({id:'target_'+l.ln, html:'<div class="bld-target" title="mur / cible"></div>', x:dx+laneW-30, y:dy+6, w:0}); }
   });
-  // mur commun si un wall détecté
-  if(lanes.some(function(l){return l.eq.wall;})){ items.push({id:'wall_main', html:'<div class="bld-wall">MUR (wall ball / wall walk)</div>', x:PLAN_W-44, y:20, w:0}); }
-  // RACK (SUSPENSION) : court sur TOUTE la longueur de la zone, orienté selon le mur,
-  // placé à la distance définie (peut être au milieu de la zone). ≠ stock de disques.
-  var pxPerMX=PLAN_W/(zLong||20), pxPerMY=PLAN_H/(zLarg||12);
-  var rackTh=34, pad=4;
-  var rackLbl='<span style="display:inline-flex;align-items:center;gap:5px;vertical-align:middle">'+_bldIcon('rack',16)+'RACK (SUSPENSION)'+(rackDist>0?(' · '+rackDist+' m du mur'):'')+'</span>';
-  var rx, ry, rackStyle;
-  if(rackPos==='haut' || rackPos==='bas'){
-    // horizontal, pleine largeur
-    var offY=Math.min(Math.max(rackDist*pxPerMY,0), PLAN_H-rackTh-pad);
-    ry = rackPos==='haut' ? (pad+offY) : (PLAN_H-rackTh-pad-offY);
-    rx = pad;
-    rackStyle='width:'+(PLAN_W-pad*2)+'px;height:'+rackTh+'px;';
-  } else {
-    // vertical, pleine hauteur
-    var offX=Math.min(Math.max(rackDist*pxPerMX,0), PLAN_W-rackTh-pad);
-    rx = rackPos==='gauche' ? (pad+offX) : (PLAN_W-rackTh-pad-offX);
-    ry = pad;
-    rackStyle='width:'+rackTh+'px;height:'+(PLAN_H-pad*2)+'px;writing-mode:vertical-rl;';
-  }
-  items.push({id:'rack', html:'<div class="bld-rack" style="'+rackStyle+'">'+rackLbl+'</div>', x:rx, y:ry, w:0});
-  // STOCK DE DISQUES : élément distinct, posé près du rack (déplaçable librement).
-  var stockLbl='<span style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle">'+_bldIcon('bar',14)+'STOCK DISQUES</span>';
-  var sx, sy;
-  if(rackPos==='haut'){ sx=PLAN_W/2-70; sy=ry+rackTh+6; }
-  else if(rackPos==='bas'){ sx=PLAN_W/2-70; sy=ry-34; }
-  else if(rackPos==='gauche'){ sx=rx+rackTh+6; sy=PLAN_H/2-16; }
-  else { sx=rx-150; sy=PLAN_H/2-16; }
-  items.push({id:'stock', html:'<div class="bld-stock">'+stockLbl+'</div>', x:Math.max(pad,Math.min(sx,PLAN_W-150)), y:Math.max(pad,Math.min(sy,PLAN_H-34)), w:140});
-  // extras (repères texte / cibles ajoutés main)
+  // STOCK DISQUES (déplaçable) posé près du rack
+  items.push({id:'stock', cls:'fp-stock', html:_bldIcon('bar',16)+'<span>STOCK DISQUES</span>', x:PLAN_W/2-70, y:rackLineY+6, w:140});
+  // extras (repères / cibles)
   extras.forEach(function(ex){
-    var html='';
-    if(ex.kind==='target') html='<div class="bld-target"></div><div style="font-size:9px;color:#cdd9e8;text-align:center">'+_buildEscape(ex.label||'cible')+'</div>';
-    else html='<div class="bld-note">'+_buildEscape(ex.label)+'</div>';
-    items.push({id:ex.id, html:html, x:ex.x, y:ex.y, w:ex.w||0, isExtra:true});
+    if(ex.kind==='target') items.push({id:ex.id, cls:'fp-target', html:'<span>'+_buildEscape(ex.label||'cible')+'</span>', x:ex.x, y:ex.y, w:0, isExtra:true});
+    else items.push({id:ex.id, cls:'fp-note', html:_buildEscape(ex.label), x:ex.x, y:ex.y, w:0, isExtra:true});
   });
   // appliquer positions sauvegardées
   items.forEach(function(it){ if(savedPos[it.id]){ it.x=savedPos[it.id].x; it.y=savedPos[it.id].y; } });
 
-  // contexte pour le placement auto (IA) — mêmes repères que le rendu
+  // contexte IA
   window.__BUILD_CTX = {
     hKey:hKey, PLAN_W:PLAN_W, PLAN_H:PLAN_H, padX:padX, laneW:laneW, gap:gap,
-    pxPerMX:pxPerMX, pxPerMY:pxPerMY, rackPos:rackPos, rackDist:rackDist, rackTh:rackTh, pad:pad,
-    zLong:zLong, zLarg:zLarg,
-    hasRun: lanes.some(function(l){return (l.eq.corridors||[]).length>0 || (l.eq.moveLabels||[]).some(function(x){return /shuttle|run|course/i.test(x);});}),
+    pxPerMX:pxPerMX, pxPerMY:pxPerMY, rackPos:rackPos, rackDist:rackDist, rackTh:34, pad:4,
+    zLong:zLong, zLarg:zLarg, wallY:wallY, LANE_H:LANE_H, HEAD:HEAD, rackLineY:rackLineY,
+    hasRun: lanes.some(function(l){return (l.eq.corridors||[]).length>0;}),
     hasWall: lanes.some(function(l){return l.eq.wall;}),
     lanes: lanes.map(function(l,i){ return { ln:l.ln, i:i, nErgo:(l.eq.ergos||[]).length, nGear:(l.eq.gear||[]).length, nStat:(l.eq.stations||[]).length, stationCeil:(l.eq.stations||[]).map(function(s){return !!s.ceil;}), wall:!!l.eq.wall, run:(l.eq.corridors||[]).length>0 }; })
   };
+  // couloirs auto à l'ouverture
+  if(!lines.length && window.__BUILD_CTX.hasRun){ _buildAutoCorridors(hKey, window.__BUILD_CTX); lines=(window.__BUILD_LINES[hKey])||[]; }
 
-  // Couloirs auto dès l'ouverture : si le WOD a du run et qu'aucune ligne n'est encore
-  // tracée pour ce heat, on crée un couloir par lane (sens de la longueur). L'utilisateur
-  // peut les déplacer/supprimer ou en ajouter d'autres ; on ne réécrit jamais ses lignes.
-  if(!lines.length && window.__BUILD_CTX.hasRun){
-    _buildAutoCorridors(hKey, window.__BUILD_CTX);
-    lines = (window.__BUILD_LINES[hKey])||[];
-  }
+  // ---- fond du plan (SVG) : murs, lanes, cotes, athlete start, caméras ----
+  var fp='';
+  // cadre extérieur
+  fp+='<rect x="2" y="2" width="'+(PLAN_W-4)+'" height="'+(PLAN_H-4)+'" fill="#ffffff" stroke="#111" stroke-width="2"/>';
+  lanes.forEach(function(l,i){
+    var lx=padX+i*(laneW+gap), cx=lx+laneW/2, rightX=lx+laneW;
+    // séparateur de lane
+    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+HEAD+'" x2="'+(lx-gap/2)+'" y2="'+(PLAN_H-6)+'" stroke="#d8dee6" stroke-width="1" stroke-dasharray="3 4"/>';
+    // en-tête lane
+    fp+='<text x="'+cx+'" y="16" text-anchor="middle" font-size="12" font-weight="800" fill="#111">L'+l.ln+' · '+_fpEsc(l.team)+'</text>';
+    // MUR (trait noir épais) en haut
+    fp+='<rect x="'+(lx+4)+'" y="'+wallY+'" width="'+(laneW-8)+'" height="6" fill="#111"/>';
+    fp+='<text x="'+(lx+8)+'" y="'+(wallY-3)+'" font-size="8" fill="#111">MUR</text>';
+    // cote distance mur -> rack (flèche rouge)
+    fp+='<line x1="'+(lx+12)+'" y1="'+(wallY+6)+'" x2="'+(lx+12)+'" y2="'+rackLineY+'" stroke="#d32f2f" stroke-width="1.4" marker-start="url(#fp-a)" marker-end="url(#fp-a)"/>';
+    fp+='<text x="'+(lx+16)+'" y="'+((wallY+6+rackLineY)/2)+'" font-size="8.5" fill="#d32f2f" font-weight="700">'+rackDist+' m</text>';
+    // ligne du RACK (suspension) en pointillés dorés
+    fp+='<line x1="'+(lx+4)+'" y1="'+rackLineY+'" x2="'+(rightX-4)+'" y2="'+rackLineY+'" stroke="#b8860b" stroke-width="2" stroke-dasharray="7 4"/>';
+    fp+='<text x="'+(rightX-6)+'" y="'+(rackLineY-3)+'" text-anchor="end" font-size="7.5" fill="#b8860b" font-weight="700">RACK</text>';
+    // ATHLETE START (fanion vert) en bas
+    var sy=PLAN_H-34;
+    fp+='<g><rect x="'+(cx-34)+'" y="'+sy+'" width="68" height="20" rx="3" fill="#2e7d32"/>'
+      + '<path d="M'+(cx-34)+' '+sy+' L'+(cx-42)+' '+(sy+10)+' L'+(cx-34)+' '+(sy+20)+' Z" fill="#2e7d32"/>'
+      + '<text x="'+cx+'" y="'+(sy+13)+'" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff">ATHLETE START</text></g>';
+    // cote largeur (8 ft / 2.44 m repère) à droite de la 1re lane seulement
+    if(i===lanes.length-1){
+      fp+='<text x="'+(PLAN_W-8)+'" y="'+(PLAN_H-8)+'" text-anchor="end" font-size="8" fill="#9aa4b0">Zone '+zone+' · '+zLong+'×'+zLarg+' m</text>';
+    }
+  });
+  // caméras dans 2 coins (comme les plans officiels)
+  fp+='<g font-size="7.5" fill="#1565c0" font-weight="700">'
+    + '<rect x="6" y="'+(PLAN_H-20)+'" width="40" height="13" rx="2" fill="#dbeafe"/><text x="10" y="'+(PLAN_H-10)+'">CAMÉRA</text>'
+    + '</g>';
+
+  // lignes / tape lines A->B (style officiel gris épais + poignées)
+  var svgLines=lines.map(function(ln,i){
+    var midx=(ln.x1+ln.x2)/2, midy=(ln.y1+ln.y2)/2;
+    return '<line x1="'+ln.x1+'" y1="'+ln.y1+'" x2="'+ln.x2+'" y2="'+ln.y2+'" stroke="#9aa4b0" stroke-width="5" stroke-linecap="round"/>'
+      + '<line x1="'+ln.x1+'" y1="'+ln.y1+'" x2="'+ln.x2+'" y2="'+ln.y2+'" stroke="#d32f2f" stroke-width="1.4" stroke-dasharray="6 5"/>'
+      + '<circle class="bld-lh" data-line="'+i+'" data-end="1" cx="'+ln.x1+'" cy="'+ln.y1+'" r="7" fill="#d32f2f" style="cursor:grab"/>'
+      + '<circle class="bld-lh" data-line="'+i+'" data-end="2" cx="'+ln.x2+'" cy="'+ln.y2+'" r="7" fill="#d32f2f" style="cursor:grab"/>'
+      + '<text x="'+(ln.x1+14)+'" y="'+(ln.y1+Math.max(16,(ln.y2-ln.y1)*0.18))+'" fill="#d32f2f" font-size="9.5" font-weight="800" text-anchor="start" style="paint-order:stroke;stroke:#fff;stroke-width:3.5px">'+_fpEsc(ln.label||'TAPE LINE')+'</text>';
+  }).join('');
+
+  var svg='<svg id="bld-svg" width="'+PLAN_W+'" height="'+PLAN_H+'" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">'
+    + '<defs><marker id="fp-a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#d32f2f" stroke-width="1.6"/></marker></defs>'
+    + fp + svgLines + '</svg>';
 
   var itemsHTML=items.map(function(it){
     var wstyle = it.w ? ('width:'+it.w+'px;') : '';
-    return '<div class="bld-it" data-id="'+it.id+'" style="left:'+it.x+'px;top:'+it.y+'px;'+wstyle+'">'+it.html+'</div>';
+    return '<div class="bld-it '+(it.cls||'')+'" data-id="'+it.id+'" style="left:'+it.x+'px;top:'+it.y+'px;'+wstyle+'">'+it.html+'</div>';
   }).join('');
 
-  // SVG pour les lignes/couloirs A→B
-  var svgLines=lines.map(function(ln,i){
-    var midx=(ln.x1+ln.x2)/2, midy=(ln.y1+ln.y2)/2;
-    return '<line x1="'+ln.x1+'" y1="'+ln.y1+'" x2="'+ln.x2+'" y2="'+ln.y2+'" stroke="#6ff0c4" stroke-width="3" stroke-dasharray="8 5" marker-end="url(#bld-arrow)" marker-start="url(#bld-dot)" />'
-      + '<circle class="bld-lh" data-line="'+i+'" data-end="1" cx="'+ln.x1+'" cy="'+ln.y1+'" r="8" fill="#06E5A0" style="cursor:grab"/>'
-      + '<circle class="bld-lh" data-line="'+i+'" data-end="2" cx="'+ln.x2+'" cy="'+ln.y2+'" r="8" fill="#06E5A0" style="cursor:grab"/>'
-      + '<text x="'+midx+'" y="'+(midy-10)+'" fill="#6ff0c4" font-size="12" font-weight="700" text-anchor="middle" style="paint-order:stroke;stroke:#0a1322;stroke-width:4px">'+_buildEscape(ln.label||'')+'</text>';
-  }).join('');
-  var svg='<svg id="bld-svg" width="'+PLAN_W+'" height="'+PLAN_H+'" style="position:absolute;left:0;top:0;pointer-events:none;overflow:visible">'
-    + '<defs><marker id="bld-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#6ff0c4"/></marker>'
-    + '<marker id="bld-dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5"><circle cx="5" cy="5" r="4" fill="#6ff0c4"/></marker></defs>'
-    + svgLines + '</svg>';
-
-  var plan='<div id="bld-canvas" style="position:relative;width:'+PLAN_W+'px;max-width:100%;height:'+PLAN_H+'px;background:#0a1322;border:2px dashed rgba(143,166,194,.35);border-radius:10px;overflow:hidden">'
-    + '<div style="position:absolute;top:6px;right:10px;font-size:11px;color:#6a84a0;pointer-events:none">Zone '+zone+' · '+zLong+'×'+zLarg+' m</div>'
+  var plan='<div id="bld-canvas" style="position:relative;width:'+PLAN_W+'px;max-width:100%;height:'+PLAN_H+'px;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.25)">'
     + svg + itemsHTML
-    + '<div id="bld-draw-hint" style="display:none;position:absolute;left:0;right:0;top:0;bottom:0;background:rgba(6,229,160,.06);border:2px solid #06E5A0;border-radius:10px;align-items:center;justify-content:center;color:#6ff0c4;font-weight:800;font-size:14px;pointer-events:none">Clique le DÉPART puis l\'ARRIVÉE de la ligne</div>'
+    + '<div id="bld-draw-hint" style="display:none;position:absolute;inset:0;background:rgba(211,47,47,.06);border:2px solid #d32f2f;border-radius:8px;align-items:center;justify-content:center;color:#d32f2f;font-weight:800;font-size:14px;pointer-events:none">Clique le DÉPART puis l\'ARRIVÉE de la ligne</div>'
     + '</div>';
 
-  // montage par lane
+  // ===== montage par lane (inchangé, lisible) =====
   var catName=h.catName||h.catNom||'';
   var mount=lanes.map(function(l){
     var eq=l.eq, chips='';
@@ -5697,11 +5731,9 @@ function renderBuildPlan(){
     (eq.stations||[]).forEach(function(st){ chips+=chip(st.ico||'autre', st.label); });
     if(eq.wall) chips+=chip('wall','mur requis');
     (eq.corridors||[]).forEach(function(c){ chips+='<span class="bchip"><span style="font-weight:800">⟷</span><span>'+_buildEscape(c.label)+'</span></span>'; });
-    // disques pour chaque barre
     var disq='';
     (eq.gear||[]).forEach(function(g){ if(g.type==='bar'){ disq+='<div style="font-size:11px;color:#9fb3c8;margin-top:5px">Barre 20kg + '+_buildMiniPlates(g.kg)+' <b style="color:#fff">(total '+g.kg+'kg)</b></div>'; } });
     if(!chips) chips='<span class="bchip" style="opacity:.6">Poids de corps / pas de matériel</span>';
-    // lecture du WOD : TOUS les mouvements lus (même sans charge) pour vérifier la détection
     var wodLine='';
     if(eq.moveLabels && eq.moveLabels.length){
       wodLine='<div style="font-size:10px;color:#7d93af;margin-bottom:6px;line-height:1.4">📋 '+eq.moveLabels.map(function(x){return _buildEscape(x);}).join(' · ')+'</div>';
@@ -5724,26 +5756,22 @@ function renderBuildPlan(){
   body.innerHTML =
     '<style>'
     + '.bchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:4px 8px;margin:3px 4px 0 0;color:#cdd9e8}'
-    + '.bld-it{position:absolute;cursor:grab;touch-action:none;z-index:3}.bld-it:active{cursor:grabbing}.bld-it.sel{outline:2px solid #E7B53B;outline-offset:2px;border-radius:6px}'
-    + '.bld-lane{height:420px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);padding-top:8px;text-align:center}'
-    + '.bld-ergo{height:46px;background:linear-gradient(180deg,#123b2e,#0e2a22);border:1px solid #06E5A0;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#6ff0c4;text-align:center}'
-    + '.bld-stat{width:86px;min-height:42px;background:linear-gradient(180deg,#1a2740,#121c30);border:1px solid #6aa0ff;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#9fd0ff;text-align:center;padding:4px 2px}'
-    + '.bld-ceil{width:86px;min-height:42px;background:linear-gradient(180deg,#2a2040,#191230);border:1px solid #b98cff;border-top:3px solid #b98cff;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#d9c3ff;text-align:center;padding:4px 2px}'
-    + '.bld-kb{width:36px;height:36px;margin:0 auto;background:radial-gradient(circle at 50% 60%,#3a3a3a,#161616);border:1px solid #000;border-radius:50% 50% 45% 45%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#E7B53B}'
-    + '.bld-wb{width:34px;height:34px;margin:0 auto;background:radial-gradient(circle at 40% 35%,#b23,#7a1020);border:1px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff}'
-    + '.bld-target{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,#E7B53B 0 30%,#0a1322 30% 55%,#E7B53B 55% 70%,#0a1322 70%);border:1px solid #E7B53B}'
-    + '.bld-wall{height:130px;width:30px;background:repeating-linear-gradient(0deg,#5a4426,#5a4426 9px,#44341d 9px,#44341d 18px);border:1px solid #E7B53B;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#E7B53B;font-size:10px;font-weight:800;writing-mode:vertical-rl;letter-spacing:1px;text-align:center}'
-    + '.bld-rack{background:linear-gradient(180deg,rgba(231,181,59,.14),rgba(231,181,59,.04));border:2px dashed #E7B53B;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#E7B53B;letter-spacing:.5px;text-align:center}'
-    + '.bld-stock{background:linear-gradient(180deg,#2a2016,#1a140d);border:2px solid #E7B53B;border-radius:8px;height:30px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#E7B53B;letter-spacing:.3px;padding:0 8px}'
-    + '.bld-note{background:rgba(159,208,255,.12);border:1px solid #9fd0ff;border-radius:6px;color:#9fd0ff;font-size:10px;font-weight:700;padding:5px 8px}'
+    + '.bld-it{position:absolute;cursor:grab;touch-action:none;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.bld-it:active{cursor:grabbing}.bld-it.sel{outline:2px solid #d32f2f;outline-offset:2px;border-radius:6px}'
+    + '.fp-erg{font-size:8.5px;font-weight:700;color:#0a1322;background:#eef6ff;border:1.5px solid #1565c0;border-radius:7px;padding:4px 2px;line-height:1.1}'
+    + '.fp-gear{font-size:8.5px;font-weight:700;color:#0a1322;background:#fff;line-height:1.05}'
+    + '.fp-stat{font-size:8.5px;font-weight:700;color:#0a1322;background:#f3f5f8;border:1.5px solid #555;border-radius:7px;padding:4px 2px;line-height:1.1}'
+    + '.fp-ceil{font-size:8.5px;font-weight:700;color:#5a3fb0;background:#f3eeff;border:1.5px solid #8a5cff;border-top:3px solid #8a5cff;border-radius:7px;padding:4px 2px;line-height:1.1}'
+    + '.fp-stock{font-size:9px;font-weight:800;color:#8a6a00;background:#fff6d8;border:1.5px solid #b8860b;border-radius:7px;padding:4px 6px;display:flex;flex-direction:row;gap:4px;align-items:center}'
+    + '.fp-note{background:#eef6ff;border:1px solid #1565c0;border-radius:6px;color:#0a1322;font-size:9px;font-weight:700;padding:4px 7px}'
+    + '.fp-target{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,#d32f2f 0 30%,#fff 30% 55%,#d32f2f 55% 70%,#fff 70%);border:1px solid #d32f2f}'
     + '.bld-btn{font-size:11px;padding:7px 11px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#cdd9e8;cursor:pointer}'
-    + '.bld-btn.g{background:rgba(6,229,160,.12);border-color:#06E5A0;color:#6ff0c4}.bld-btn.y{background:rgba(231,181,59,.14);border-color:#E7B53B;color:#E7B53B}.bld-btn.active{background:#06E5A0;color:#07101c}'
+    + '.bld-btn.g{background:rgba(6,229,160,.12);border-color:#06E5A0;color:#6ff0c4}.bld-btn.y{background:rgba(231,181,59,.14);border-color:#E7B53B;color:#E7B53B}.bld-btn.active{background:#d32f2f;color:#fff}'
     + '.bld-btn.ia{background:linear-gradient(90deg,#8a5cff,#06E5A0);border-color:transparent;color:#07101c;font-weight:800}'
     + '</style>'
-    + '<div style="font-size:12px;color:#6ff0c4;margin-bottom:6px">✋ Glisse les éléments. ✏️ « Tracer une ligne » puis clique DÉPART → ARRIVÉE (shuttle run, paliers…), dans n\'importe quel sens. 💾 Enregistre par heat.</div>'
+    + '<div style="font-size:12px;color:#6ff0c4;margin-bottom:6px">✋ Glisse le matériel. ✏️ « Tracer une ligne » = tape line au sol, DÉPART → ARRIVÉE (shuttle, paliers…), dans n\'importe quel sens. 💾 Enregistre par heat.</div>'
     + toolbar
-    + '<div style="display:grid;grid-template-columns:1.35fr .85fr;gap:18px" class="build-grid">'
-    + '<div><div style="font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#E7B53B;margin-bottom:10px">Plan de la zone — éditable</div>'+plan+'</div>'
+    + '<div style="display:grid;grid-template-columns:1.5fr .8fr;gap:18px" class="build-grid">'
+    + '<div><div style="font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#E7B53B;margin-bottom:10px">Plan de la zone — éditable</div><div style="overflow:auto">'+plan+'</div></div>'
     + '<div><div style="font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#E7B53B;margin-bottom:10px">Montage par lane</div>'+mount+'</div>'
     + '</div>';
 
@@ -5829,12 +5857,12 @@ function _buildAutoCorridors(hKey, ctx){
   var existing=window.__BUILD_LINES[hKey]||[];
   var autoOnly = existing.every(function(l){return l._auto;});
   if(existing.length && !autoOnly) return; // l'utilisateur a tracé ses propres lignes : on ne touche pas
-  var N=ctx.lanes.length||1, colW=(ctx.PLAN_W-ctx.padX*2)/N;
-  var top=86, bot=ctx.PLAN_H-14;
+  var colW=(ctx.laneW||150)+(ctx.gap||14);
+  var top=(ctx.wallY||32)+12, bot=(ctx.HEAD||26)+(ctx.LANE_H||520)-6;
   var runLines=[];
   ctx.lanes.forEach(function(l){
     if(!l.run) return;
-    var cx=ctx.padX + l.i*colW + colW/2;
+    var cx=ctx.padX + l.i*colW + (ctx.laneW||150)/2;
     runLines.push({x1:Math.round(cx), y1:top, x2:Math.round(cx), y2:bot, label:'Shuttle / run', _auto:true});
   });
   // Si run détecté mais aucune lane ne le porte individuellement (ex. run global), un couloir central
@@ -5855,51 +5883,33 @@ function buildAutoPlaceIA(){
   var W=ctx.PLAN_W, H=ctx.PLAN_H, lanes=ctx.lanes, N=lanes.length||1;
   window.__BUILD_POS=window.__BUILD_POS||{}; var pos={};
 
-  // Bandes selon le mur du rack (le rack occupe un bord ; on travaille sur l'axe perpendiculaire)
-  var rackOnSide = (ctx.rackPos==='gauche'||ctx.rackPos==='droite'); // rack vertical
-  // zone utile (on garde de la marge pour les étiquettes de lane en haut)
-  var topBand=10, laneLblH=70;             // bandeau noms de lane en haut
-  var usableTop=topBand+laneLblH, usableBot=H-14;
-  var colW=(W-ctx.padX*2)/N;               // largeur réelle d'une lane sur le plan
-
-  // Pour chaque lane, 3 ancrages verticaux : près-mur-haut (ergo), milieu (couloir run), près-rack (barres)
+  // Géométrie floor plan : mur en haut (ctx.wallY), sol jusqu'en bas, ATHLETE START tout en bas.
+  var colW=ctx.laneW+ctx.gap;              // pas entre lanes
   var hasRun=ctx.hasRun;
-  // Position Y du "côté rack" (là où on pose les barres, au plus près des disques)
-  var rackSideY, wallSideY, midY;
-  if(ctx.rackPos==='haut'){ rackSideY=usableTop+6; wallSideY=usableBot-70; }
-  else { rackSideY=usableBot-70; wallSideY=usableTop+6; } // bas par défaut + gauche/droite → barres en bas
-  midY=(usableTop+usableBot)/2-20;
+  var wallY=ctx.wallY||32;
+  var startY=ctx.HEAD+ctx.LANE_H;          // bas de la lane (athlete start)
+  var ceilTop=wallY+6;                     // plafond : tout en haut sous le mur
+  var ergoTop=wallY+40;                    // ergos : près du mur
+  var midFloor=wallY+Math.max(60,(startY-wallY)*0.42); // zone sol au milieu
+  var gearTop=wallY+Math.max(150,(startY-wallY)*0.58); // barres : côté rack
 
-  var ERGO_W=86, GEAR_W=60;
   lanes.forEach(function(l){
-    var laneL=ctx.padX + l.i*colW;            // bord gauche de la lane
-    var laneR=laneL+colW;                     // bord droit
-    var cx=laneL + colW/2;                     // centre horizontal de la lane
-    function clamp(x,w){ return Math.round(Math.min(Math.max(x, laneL+3), laneR-w-3)); }
-    // étiquette de lane : en haut, centrée
-    pos['lane_'+l.ln]={x:clamp(cx-ctx.laneW/2, ctx.laneW), y:topBand};
+    var laneL=ctx.padX + l.i*colW;           // bord gauche de la lane
+    var laneR=laneL+ctx.laneW;               // bord droit
+    var cx=laneL + ctx.laneW/2;              // centre horizontal
+    function clamp(x,w){ return Math.round(Math.min(Math.max(x, laneL+4), laneR-w-4)); }
 
-    // Position X des ergos et des barres : si RUN -> couloir au centre, ergos à gauche, barres à droite
-    // (les deux restent DANS la lane) ; sinon -> centrés.
-    var ergoX = hasRun ? clamp(laneL + colW*0.12, ERGO_W) : clamp(cx-ERGO_W/2, ERGO_W);
-    var gearX = hasRun ? clamp(laneR - colW*0.12 - GEAR_W, GEAR_W) : clamp(cx-GEAR_W/2, GEAR_W);
+    // Si RUN → on dégage le centre (couloir) : ergos/stations à gauche, barres à droite.
+    var leftX  = hasRun ? clamp(laneL+6, 88) : clamp(cx-44, 88);
+    var rightX = hasRun ? clamp(laneR-94, 92) : clamp(cx-46, 92);
 
-    for(var e=0;e<l.nErgo;e++){
-      pos['ergo_'+l.ln+'_'+e]={x:ergoX, y:Math.round(wallSideY - e*54)};
-    }
-    for(var g=0;g<l.nGear;g++){
-      pos['gear_'+l.ln+'_'+g]={x:gearX, y:Math.round(rackSideY - g*64)};
-    }
-    // Stations : plafond (anneaux, corde) en HAUT de la lane ; sol (rig, box, tapis…)
-    // empilées au milieu, côté ergos, dégagées du couloir central.
-    var statX = hasRun ? clamp(laneL + colW*0.12, 86) : clamp(cx-86-6, 86);
+    for(var e=0;e<l.nErgo;e++){ pos['ergo_'+l.ln+'_'+e]={x:leftX, y:Math.round(ergoTop+e*52)}; }
+    for(var g=0;g<l.nGear;g++){ pos['gear_'+l.ln+'_'+g]={x:rightX, y:Math.round(gearTop+g*46)}; }
     var ceilN=0, floorN=0, cf=l.stationCeil||[];
     for(var s=0;s<(l.nStat||0);s++){
-      if(cf[s]){ pos['stat_'+l.ln+'_'+s]={x:statX, y:Math.round(usableTop+2 + ceilN*46)}; ceilN++; }
-      else { pos['stat_'+l.ln+'_'+s]={x:statX, y:Math.round(midY - 24 + floorN*48)}; floorN++; }
+      if(cf[s]){ pos['stat_'+l.ln+'_'+s]={x:leftX, y:Math.round(ceilTop+ceilN*44)}; ceilN++; }
+      else { pos['stat_'+l.ln+'_'+s]={x:leftX, y:Math.round(midFloor+floorN*46)}; floorN++; }
     }
-    // Cible mur : coin haut de la lane
-    if(l.wall){ pos['target_'+l.ln]={x:clamp(laneR-32, 24), y:usableTop+2}; }
   });
 
   window.__BUILD_POS[hKey]=pos;
@@ -5948,18 +5958,18 @@ function buildExportPDF(){
   var mountHTML=mountCol?mountCol.innerHTML:'';
   var title='Build — '+(h.wodNom||(h.wodInfo&&h.wodInfo.nom)||'WOD')+' · Heat '+(h.catHeatNum||1)+' · '+(h.catName||'');
   var header=(typeof _printHeaderHtml==='function')?_printHeaderHtml({sub:'Plan de zone · montage'}):'<h2>'+title+'</h2>';
-  var css='<style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;color:#0F1A2B}'
-    + '.bld-it{position:absolute}.bld-lane{height:400px;border:1px solid #cfd6e0;border-radius:10px;text-align:center;padding-top:8px}'
-    + '.bld-ergo{border:1px solid #2e7d32;border-radius:8px;text-align:center;font-size:9px;padding:4px;color:#2e7d32}'
-    + '.bld-stat{border:1px solid #1565c0;border-radius:8px;text-align:center;font-size:9px;padding:4px;color:#1565c0}'
-    + '.bld-ceil{border:1px solid #6a3fb0;border-top:3px solid #6a3fb0;border-radius:8px;text-align:center;font-size:9px;padding:4px;color:#6a3fb0}'
-    + '.bld-rack{border:2px dashed #b8860b;border-radius:8px;text-align:center;font-size:10px;padding:6px;color:#b8860b;font-weight:700}'
-    + '.bld-stock{border:2px solid #b8860b;border-radius:8px;text-align:center;font-size:10px;padding:6px;color:#b8860b;font-weight:700}'
-    + '.bld-wall{border:1px solid #b8860b;color:#b8860b;font-size:9px;text-align:center}'
-    + '.bld-target{width:24px;height:24px;border-radius:50%;border:2px solid #b8860b}'
+  var css='<style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#0F1A2B}'
+    + '.bld-it{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}'
+    + '.fp-erg{font-size:8px;font-weight:700;color:#0a1322;background:#eef6ff;border:1px solid #1565c0;border-radius:6px;padding:3px 2px}'
+    + '.fp-gear{font-size:8px;font-weight:700;color:#0a1322}'
+    + '.fp-stat{font-size:8px;font-weight:700;color:#0a1322;background:#f3f5f8;border:1px solid #555;border-radius:6px;padding:3px 2px}'
+    + '.fp-ceil{font-size:8px;font-weight:700;color:#5a3fb0;background:#f3eeff;border:1px solid #8a5cff;border-top:2px solid #8a5cff;border-radius:6px;padding:3px 2px}'
+    + '.fp-stock{font-size:8px;font-weight:800;color:#8a6a00;background:#fff6d8;border:1px solid #b8860b;border-radius:6px;padding:3px 5px;display:flex;flex-direction:row;gap:3px;align-items:center}'
+    + '.fp-note{background:#eef6ff;border:1px solid #1565c0;border-radius:6px;color:#0a1322;font-size:8px;font-weight:700;padding:3px 5px}'
+    + '.fp-target{width:20px;height:20px;border-radius:50%;border:2px solid #d32f2f}'
     + '.bchip{display:inline-block;font-size:10px;border:1px solid #cfd6e0;border-radius:6px;padding:3px 7px;margin:2px}'
-    + '#bld-canvas{position:relative;border:2px dashed #cfd6e0;border-radius:10px;background:#fff}'
-    + '.cols{display:grid;grid-template-columns:1.4fr .8fr;gap:16px;margin-top:10px}</style>';
+    + '#bld-canvas{position:relative;background:#fff;border:1px solid #cfd6e0;border-radius:6px}'
+    + '.cols{display:grid;grid-template-columns:1.5fr .7fr;gap:14px;margin-top:10px}</style>';
   var html='<!doctype html><html><head><meta charset="utf-8"><title>'+title+'</title>'+css+'</head><body>'
     + header + '<div style="font-size:14px;font-weight:800;margin:4px 0 10px">'+title+'</div>'
     + '<div class="cols"><div>'+planHTML+'</div><div><div style="font-size:12px;font-weight:800;color:#b8860b;margin-bottom:8px">MONTAGE PAR LANE</div>'+mountHTML+'</div></div>'
