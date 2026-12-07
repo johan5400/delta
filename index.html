@@ -5304,11 +5304,25 @@ function _pickCatVal(obj, catId, catNom){
   if(obj==null) return '';
   if(typeof obj==='string') return String(obj).trim();
   if(typeof obj!=='object') return '';
-  var keys=[String(catId), catId, 'cat_'+catId, catNom, String(catNom), 'global', 'cat_global'];
+  var keys=[String(catId), catId, 'cat_'+catId, catNom, String(catNom), 'cat_'+catNom, 'global', 'cat_global'];
   for(var i=0;i<keys.length;i++){
     var kk=keys[i]; if(kk==null) continue;
     var v=obj[kk];
     if(v!=null && String(v).trim()!=='') return String(v).trim();
+  }
+  // Correspondance NORMALISÉE : on compare les clés sans casse/espaces/tirets/préfixe "cat_"
+  //   (couvre "cat_Rx H-H", "RxHH", "rx-h-h"… quelle que soit la saisie).
+  function norm(s){ return String(s==null?'':s).toLowerCase().replace(/^cat_/,'').replace(/[\s_\-]+/g,''); }
+  var targets=[norm(catId), norm(catNom)].filter(Boolean);
+  if(targets.length){
+    var ks=Object.keys(obj);
+    for(var j=0;j<ks.length;j++){
+      var nk=norm(ks[j]);
+      if(targets.indexOf(nk)>=0){
+        var vv=obj[ks[j]];
+        if(vv!=null && String(vv).trim()!=='') return String(vv).trim();
+      }
+    }
   }
   // dernier recours : une seule valeur renseignée
   var vals=Object.keys(obj).map(function(k){return obj[k];}).filter(function(x){return x!=null && String(x).trim()!=='';});
@@ -5364,6 +5378,10 @@ function _buildEquipForCat(wod, catId, catNom){
   var moves=(wod&&wod.mouvements)||[];
   var res={ergos:[], gear:[], corridors:[], stations:[], wall:false, moveLabels:[]};
   var seenStation={};
+  // Format du WOD : un "clean ladder" (ou maxload) = charge PROGRESSIVE, décidée par
+  //   l'athlète (on charge de plus en plus lourd), donc pas de poids fixe par catégorie.
+  var wfmt=String((wod&&(wod.wodFormat||wod.type))||'').toLowerCase();
+  var isLadder = wfmt==='cleanladder' || wfmt==='maxload' || (wod&&wod.scoreType==='load');
   function addStation(key, ico, label, ceil){ if(seenStation[key]) return; seenStation[key]=1; res.stations.push({key:key, ico:ico, label:label, ceil:!!ceil}); }
 
   // Dictionnaire ordonné : la 1re règle qui matche gagne. La NATURE du mouvement
@@ -5458,9 +5476,11 @@ function _buildEquipForCat(wod, catId, catNom){
       res.gear.push({type:'bar', label:nom, kg:pw.num, raw:charge}); return;
     }
     // 8) Mouvement d'HALTÉRO (snatch, clean, thruster, deadlift, squat barre…) → TOUJOURS une barre.
-    //    Si une charge texte existe sans kg clairs (ex. "BW","au choix"), on la montre ; sinon "à définir".
+    //    Clean ladder / maxload → charge PROGRESSIVE (l'athlète charge de plus en plus).
+    //    Sinon, charge texte si présente, sinon "à définir".
     if(BARBELL.test(nomL)){
-      res.gear.push({type:'bar', label:nom, kg:0, raw:(charge||'à définir')}); return;
+      var rawLbl = charge || (isLadder ? 'charge progressive' : 'à définir');
+      res.gear.push({type:'bar', label:nom, kg:0, raw:rawLbl, ladder:isLadder}); return;
     }
     // 9) Poids de corps PUR (burpee, air squat, sit-up…) → tapis / sol
     if(BODYW.test(nomL)){
@@ -5587,10 +5607,18 @@ function _fpGearHTML(g){
         + '<circle cx="26" cy="15" r="6" fill="#2e7d32" stroke="#0a1322" stroke-width="1"/><circle cx="62" cy="15" r="6" fill="#2e7d32" stroke="#0a1322" stroke-width="1"/></svg>'
         + '<span>'+nm+' · '+sub+'</span>';
     }
+    // Clean ladder / maxload : charge progressive → barre AVEC disques + mention.
+    if(g.ladder){
+      return '<svg width="88" height="30" viewBox="0 0 88 30" style="display:block"><line x1="6" y1="15" x2="82" y2="15" stroke="#333" stroke-width="3"/>'
+        + '<circle cx="18" cy="15" r="9" fill="#1565c0" stroke="#0a1322" stroke-width="1.5"/><circle cx="70" cy="15" r="9" fill="#1565c0" stroke="#0a1322" stroke-width="1.5"/>'
+        + '<circle cx="26" cy="15" r="6" fill="#2e7d32" stroke="#0a1322" stroke-width="1"/><circle cx="62" cy="15" r="6" fill="#2e7d32" stroke="#0a1322" stroke-width="1"/>'
+        + '<text x="44" y="8" text-anchor="middle" font-size="10" fill="#b8860b">▲</text></svg>'
+        + '<span>'+nm+' · <span style="color:#b8860b">charge progressive</span></span>';
+    }
     // barre sans charge connue : tige + petits embouts, mention "à définir"
     return '<svg width="88" height="26" viewBox="0 0 88 26" style="display:block"><line x1="8" y1="13" x2="80" y2="13" stroke="#333" stroke-width="3"/>'
       + '<rect x="12" y="7" width="4" height="12" rx="1.5" fill="#777"/><rect x="72" y="7" width="4" height="12" rx="1.5" fill="#777"/></svg>'
-      + '<span>'+nm+' · <span style="color:#b8860b">charge à définir</span></span>';
+      + '<span>'+nm+' · <span style="color:#b8860b">'+_buildEscape(g.raw||'charge à définir')+'</span></span>';
   }
   if(g.type==='kb'){
     return '<svg width="34" height="30" viewBox="0 0 34 30" style="display:block;margin:0 auto"><path d="M12 7 a5 5 0 0 1 10 0" fill="none" stroke="#111" stroke-width="2"/><circle cx="17" cy="18" r="9" fill="#333" stroke="#111" stroke-width="1.5"/></svg><span>KB '+_buildEscape(g.kg)+'</span>';
@@ -5625,7 +5653,15 @@ function renderBuildPlan(){
   var zinfo=document.getElementById('build-zone-info');
   if(zinfo) zinfo.textContent='Zone '+zone+' · '+zLong+' m × '+zLarg+' m · rack: '+rackPos+' à '+rackDist+' m du mur';
 
-  var wod = (h.wodInfo && h.wodInfo.mouvements) ? h.wodInfo : ((WODS||[]).find(function(w){return String(w.id)===String(h.wodId);})|| h.wodInfo || {});
+  // Préférer le WOD MAÎTRE (WODS, toujours à jour avec les adaptations) ; le wodInfo
+  //   figé du heat peut dater d'avant un ajout de poids/poidsF. Repli sur wodInfo.
+  var masterWod = (WODS||[]).find(function(w){return String(w.id)===String(h.wodId);});
+  var wod = (masterWod && (masterWod.mouvements||masterWod.toursPerso)) ? masterWod
+          : ((h.wodInfo && h.wodInfo.mouvements) ? h.wodInfo : (masterWod || h.wodInfo || {}));
+  // Si on utilise le WOD maître en tours perso, aplatir comme l'app le fait.
+  if(wod && wod.toursMode==='custom' && Array.isArray(wod.toursPerso) && (!wod.mouvements||!wod.mouvements.length) && typeof _wodEffMovs==='function'){
+    wod = Object.assign({}, wod, {mouvements:_wodEffMovs(wod)});
+  }
   var catId = h.catId;
   var catNomForWod = h.catName||h.catNom||'';
 
