@@ -5335,12 +5335,19 @@ function _buildMoveUnit(m){
   if(u==='m'||u==='metre'||u==='metres'||u==='meter'||u==='meters') return 'm';
   return u||'';
 }
-// Quantité effective pour une catégorie (qtyParCat prioritaire).
-function _buildMoveQty(m, catId){
+// Quantité effective pour une catégorie (qtyParCat/distParCat prioritaire).
+function _buildMoveQty(m, catId, catNom){
   if(!m) return 0;
-  var q=m.qtyParCat&&(m.qtyParCat['cat_'+catId]!=null?m.qtyParCat['cat_'+catId]:m.qtyParCat[catId]);
-  if(q==null||q==='') q=m.qty||m.reps||0;
+  var q=_pickCatVal(m.qtyParCat, catId, catNom);
+  if(q==='') q=_pickCatVal(m.distParCat, catId, catNom);
+  if(q==='') q=m.qty||m.reps||0;
   return parseInt(q,10)||0;
+}
+// Nom effectif d'un mouvement pour une catégorie (nomParCat prioritaire).
+function _buildMoveNom(m, catId, catNom){
+  if(!m) return '';
+  var n=_pickCatVal(m.nomParCat, catId, catNom);
+  return n || (m.nom||'');
 }
 
 // Détecte l'équipement d'un WOD pour une catégorie — couvre TOUS les mouvements.
@@ -5382,12 +5389,12 @@ function _buildEquipForCat(wod, catId, catNom){
   var BODYW = rx('burpee|push.?up|pompe|sit.?up|abdo|air\\s*squat|\\bsquat\\b|lunge|fente|plank|gainage|mountain\\s*climb|v.?up|hollow|crunch|jumping\\s*jack|pistol|sit\\s*out|bear\\s*crawl|broad\\s*jump|tuck');
 
   moves.forEach(function(m){
-    var nom=(m.nom||'').trim();
+    var nom=_buildMoveNom(m, catId, catNom).trim();
     var nomL=nom.toLowerCase();
     var charge=_buildMoveCharge(m, catId, catNom);
     var chargeL=charge.toLowerCase();
     var unit=_buildMoveUnit(m);
-    var qty=_buildMoveQty(m, catId);
+    var qty=_buildMoveQty(m, catId, catNom);
     var tgt=parseInt(m.ergoTarget,10)||0;
     var pw=_buildParseWeight(charge);
     var hasKg = !!(pw && pw.num>0);
