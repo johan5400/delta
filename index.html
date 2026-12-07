@@ -925,6 +925,7 @@ function checkPassword(){
     <button class="tab" onclick="show('config',this)">⚙️ Config</button>
     <button class="tab" onclick="show('programme',this)">⏱ WODs</button>
     <button class="tab" onclick="show('categories',this)">🏆 Catégories</button>
+    <button class="tab" onclick="show('build',this)">🏗️ Build</button>
     <button class="tab" onclick="show('benevoles',this)">👥 Bénévoles</button>
     <button class="tab" onclick="show('planning',this)">📋 Planning</button>
     <button class="tab" onclick="show('planning-juge',this)">🧑‍⚖️ Planning juge</button>
@@ -1055,7 +1056,14 @@ function checkPassword(){
           <div class="form-group" style="margin:0;flex:1"><label>Responsable</label><input id="zone1-resp" value="" oninput="reactiveUpdate()" placeholder="Nom"></div>
           <div class="form-group" style="margin:0;flex:1"><label>Contact</label><input id="zone1-contact" value="zone1@zonek.fr" oninput="reactiveUpdate()" placeholder="Email / Tél."></div>
         </div>
-        <div class="form-group" style="margin:0"><label>Description</label><input id="zone1-desc" value="" oninput="reactiveUpdate()" placeholder="Ex : Lignes 1-3, côté entrée"></div>
+        <div class="form-group" style="margin:0 0 8px"><label>Description</label><input id="zone1-desc" value="" oninput="reactiveUpdate()" placeholder="Ex : Lignes 1-3, côté entrée"></div>
+        <div class="form-row" style="margin:0">
+          <div class="form-group" style="margin:0;flex:1"><label>Longueur (m) <span style="color:var(--ink3)">🏗️ Build</span></label><input id="zone1-long" type="number" min="1" value="20" oninput="reactiveUpdate()" placeholder="20"></div>
+          <div class="form-group" style="margin:0;flex:1"><label>Largeur (m)</label><input id="zone1-larg" type="number" min="1" value="12" oninput="reactiveUpdate()" placeholder="12"></div>
+          <div class="form-group" style="margin:0;flex:1"><label>Position du rack</label>
+            <select id="zone1-rack" oninput="reactiveUpdate()"><option value="bas">En bas</option><option value="haut">En haut</option><option value="gauche">À gauche</option><option value="droite">À droite</option></select>
+          </div>
+        </div>
       </div>
       <div class="cfg-zone">
         <div class="cfg-zone-h">Zone 2</div>
@@ -1063,7 +1071,14 @@ function checkPassword(){
           <div class="form-group" style="margin:0;flex:1"><label>Responsable</label><input id="zone2-resp" value="Marie Martin" oninput="reactiveUpdate()" placeholder="Nom"></div>
           <div class="form-group" style="margin:0;flex:1"><label>Contact</label><input id="zone2-contact" value="zone2@zonek.fr" oninput="reactiveUpdate()" placeholder="Email / Tél."></div>
         </div>
-        <div class="form-group" style="margin:0"><label>Description</label><input id="zone2-desc" value="" oninput="reactiveUpdate()" placeholder="Ex : Lignes 4-6, côté podium"></div>
+        <div class="form-group" style="margin:0 0 8px"><label>Description</label><input id="zone2-desc" value="" oninput="reactiveUpdate()" placeholder="Ex : Lignes 4-6, côté podium"></div>
+        <div class="form-row" style="margin:0">
+          <div class="form-group" style="margin:0;flex:1"><label>Longueur (m) <span style="color:var(--ink3)">🏗️ Build</span></label><input id="zone2-long" type="number" min="1" value="20" oninput="reactiveUpdate()" placeholder="20"></div>
+          <div class="form-group" style="margin:0;flex:1"><label>Largeur (m)</label><input id="zone2-larg" type="number" min="1" value="12" oninput="reactiveUpdate()" placeholder="12"></div>
+          <div class="form-group" style="margin:0;flex:1"><label>Position du rack</label>
+            <select id="zone2-rack" oninput="reactiveUpdate()"><option value="bas">En bas</option><option value="haut">En haut</option><option value="gauche">À gauche</option><option value="droite">À droite</option></select>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2271,6 +2286,24 @@ function checkPassword(){
       <button class="btn btn-dark" onclick="closeModal('team-modal')">Fermer</button>
     </div>
   </div>
+</div>
+
+<!-- BUILD : plan de zone par heat -->
+<div id="build" class="sheet">
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid var(--brd2)">
+    <div style="font-size:26px">🏗️</div>
+    <div>
+      <div style="font-size:20px;font-weight:800">Build — Plan de zone par heat</div>
+      <div style="font-size:12px;color:var(--ink3)">Pour chaque heat : où placer ergos, barres (disques couleur IWF), matériel, murs et couloirs. Imprimable pour les bénévoles.</div>
+    </div>
+  </div>
+  <div id="build-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
+    <label style="font-size:12px;color:var(--ink3)">Heat :
+      <select id="build-heat-select" onchange="renderBuildPlan()" style="margin-left:6px;padding:7px 10px;border-radius:8px;background:var(--bg2,#0f1a2e);color:var(--ink);border:1px solid var(--brd2)"></select>
+    </label>
+    <span id="build-zone-info" style="font-size:12px;color:var(--ink3)"></span>
+  </div>
+  <div id="build-body"></div>
 </div>
 
 <!-- JOUR J -->
@@ -4916,6 +4949,7 @@ function show(id,btn){
   if(id==='classement-tk'){ setTimeout(function(){ if(typeof startClassementAutoRefresh==='function') startClassementAutoRefresh(); },50); }
   if(id==="config"){ setTimeout(function(){ if(typeof loadCountdownDuration==='function') loadCountdownDuration(); }, 100); }
   if(id==="categories"){setTimeout(function(){renderCategories();},80);}
+  if(id==="build"){setTimeout(function(){if(typeof renderBuild==="function")renderBuild();},80);}
   if(id==="benevoles"){setTimeout(function(){if(typeof renderBenView==="function")renderBenView();},60);}
   if(id==="planning"){generateHeatsSilent();computeHorairesOnly();syncHeatsToFirebase();setPlanDay(activePlanDay);setTimeout(function(){if(typeof syncJudgeAssignmentsNow==='function')syncJudgeAssignmentsNow();},2000);setTimeout(renderPlanningCF,50);}
   if(id==="planning-juge"){generateHeatsSilent();computeHorairesOnly();setTimeout(function(){if(typeof syncJudgeAssignmentsNow==='function')syncJudgeAssignmentsNow();},1200);setTimeout(renderJudgePlanningTab,60);setTimeout(function(){try{if(typeof loadJudgeOverrides==='function')loadJudgeOverrides();}catch(e){}},140);}
@@ -5139,6 +5173,188 @@ function pushItem(arr, name, detail, qty, unit, ico, key, extra){
   } else {
     arr.push({name:name, detail:detail, qty:qty, unit:unit, ico:ico, key:key, extra:extra||{}});
   }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   🏗️ BUILD — Plan de zone par heat
+   ──────────────────────────────────────────────────────────────────────────
+   Pour chaque heat : affiche un PLAN de la zone (vue de dessus) + la LISTE de
+   MONTAGE par lane (ergo, barre avec disques couleur IWF, matériel, mur/couloir
+   détectés depuis les mouvements du WOD). Lecture seule pour l'instant
+   (drag&drop + PDF = étape 2). Se branche sur les vrais heats (HEATS_RESULT).
+   ══════════════════════════════════════════════════════════════════════════ */
+var BUILD_PLATE   = {25:'#d32f2f',20:'#1565c0',15:'#f9a825',10:'#2e7d32',5:'#f5f5f5',2.5:'#111',1.25:'#c0c0c0'};
+var BUILD_PLATE_H = {25:50,20:48,15:44,10:40,5:32,2.5:26,1.25:20};
+
+// disques par CÔTÉ (pour le dessin de la barre) — barre olympique 20kg
+function _buildPlatesPerSide(totalKg){
+  var reste=(totalKg-20)/2; if(reste<=0) return [];
+  var out=[], w=[25,20,15,10,5,2.5,1.25];
+  w.forEach(function(d){ var n=Math.floor(reste/d); if(n>0){ out.push({poids:d,nb:n}); reste=Math.round((reste-n*d)*100)/100; } });
+  return out;
+}
+function _buildBarbellHTML(kg){
+  var ps=_buildPlatesPerSide(kg);
+  function side(){ return ps.map(function(p){ return ('<span style="display:inline-block;width:8px;height:'+BUILD_PLATE_H[p.poids]+'px;background:'+BUILD_PLATE[p.poids]+';border:1px solid rgba(0,0,0,.45);border-radius:2px;vertical-align:middle;margin:0 .5px"></span>').repeat(p.nb); }).join(''); }
+  return '<div style="display:inline-flex;align-items:center">'+side()+'<span style="display:inline-block;width:46px;height:5px;background:#c9ccd1;border-radius:3px"></span>'+side()+'</div><div style="font-size:10px;font-weight:700;color:#cdd9e8;text-align:center;margin-top:2px">'+kg+' kg</div>';
+}
+function _buildMiniPlates(kg){
+  return _buildPlatesPerSide(kg).map(function(p){ return '<span style="display:inline-block;width:11px;height:11px;border-radius:2px;border:1px solid rgba(0,0,0,.5);background:'+BUILD_PLATE[p.poids]+';vertical-align:middle"></span> '+(p.nb*2)+'×'+p.poids+'kg'; }).join(' + ');
+}
+// parse "40kg" / "40 kg" / "2x15" → {num, unit, raw}
+function _buildParseWeight(val){
+  var raw=String(val||'').trim(); if(!raw) return null;
+  var num=parseFloat(raw.replace(',','.').replace(/[^0-9.]/g,''))||0;
+  var unit=raw.replace(/[0-9.,\s]/g,'').trim()||'kg';
+  return {num:num, unit:unit, raw:raw};
+}
+// À partir des mouvements d'un WOD + une catégorie → équipement principal + flags
+function _buildEquipForCat(wod, catId){
+  var moves=(wod&&wod.mouvements)||[];
+  var res={ergo:null, bar:null, kb:null, db:null, wb:null, wall:false, corridors:[], moveLabels:[]};
+  moves.forEach(function(m){
+    var nom=(m.nom||'').trim();
+    var nomL=nom.toLowerCase();
+    if(nom) res.moveLabels.push(nom + (m.qty? ' ×'+m.qty : ''));
+    // ergo
+    if(m.type==='ergo' || /bike|row|rameur|ski|echo|assault/i.test(nomL)){
+      var em='🚣'; if(/bike|echo|assault/i.test(nomL))em='🚴'; else if(/ski/i.test(nomL))em='🎿'; else if(/row|rameur/i.test(nomL))em='🚣';
+      res.ergo={em:em, n:nom||'Ergo'};
+    }
+    // mur / wall
+    if(/wall\s*ball|wall-ball|wallball/i.test(nomL)){ res.wall=true; var pw=_buildParseWeight((m.poids&&m.poids['cat_'+catId])||''); res.wb={kg:(pw?pw.raw:(m.poids?'?':'')) }; }
+    if(/wall\s*walk|handstand\s*walk|marche.*main|hspu\s*walk/i.test(nomL)){ res.wall=true; }
+    // couloir (run / handstand walk / sprint)
+    if(/shuttle|run|sprint|course|navette/i.test(nomL)){ res.corridors.push({label:nom||'Run'}); }
+    if(/handstand\s*walk|marche.*main|hs\s*walk/i.test(nomL)){ res.corridors.push({label:'Marche sur les mains'}); }
+    // kettlebell
+    if(/kettlebell|\bkb\b|swing/i.test(nomL)){ var pk=_buildParseWeight((m.poids&&m.poids['cat_'+catId])||''); if(pk) res.kb={kg:pk.raw}; }
+    // dumbbell / haltère
+    if(/dumbbell|\bdb\b|halt/i.test(nomL)){ var pd=_buildParseWeight((m.poids&&m.poids['cat_'+catId])||''); if(pd) res.db={kg:pd.raw}; }
+    // barre (reps/load avec poids kg, hors KB/DB/WB déjà traités)
+    if((m.type==='reps'||m.type==='load') && !/kettlebell|\bkb\b|dumbbell|\bdb\b|wall/i.test(nomL)){
+      var pb=_buildParseWeight((m.poids&&m.poids['cat_'+catId])||'');
+      if(pb && pb.num>0 && pb.unit.indexOf('kg')>=0){ res.bar={kg:pb.num, raw:pb.raw}; }
+    }
+  });
+  return res;
+}
+function _buildEscape(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// Remplit le sélecteur de heats + rend le 1er
+function renderBuild(){
+  var sel=document.getElementById('build-heat-select'); if(!sel) return;
+  try{ if(typeof generateHeatsSilent==='function') generateHeatsSilent(); }catch(e){}
+  var heats = (window.HEATS_RESULT||[]).filter(Boolean);
+  if(!heats.length){
+    sel.innerHTML='';
+    var body=document.getElementById('build-body');
+    if(body) body.innerHTML='<div style="padding:30px;text-align:center;color:var(--ink3)">Aucun heat à afficher.<br>Crée des catégories, des équipes et des WODs, puis reviens ici.</div>';
+    return;
+  }
+  // mémoriser pour renderBuildPlan
+  window.__BUILD_HEATS = heats;
+  var cur=sel.value;
+  sel.innerHTML = heats.map(function(h,i){
+    var label = 'Z'+(h.zone||h.catZone||1)+' · '+(h.wodNom||h.wodInfo&&h.wodInfo.nom||'WOD')+' · Heat '+(h.catHeatNum||h.wodHeatNum||(i+1))+' · '+(h.catName||h.catNom||'');
+    return '<option value="'+i+'">'+_buildEscape(label.trim())+'</option>';
+  }).join('');
+  if(cur && heats[cur]) sel.value=cur;
+  renderBuildPlan();
+}
+
+function renderBuildPlan(){
+  var body=document.getElementById('build-body'); if(!body) return;
+  var heats=window.__BUILD_HEATS||[];
+  var sel=document.getElementById('build-heat-select');
+  var idx=sel?parseInt(sel.value||0,10):0;
+  var h=heats[idx]; if(!h){ body.innerHTML=''; return; }
+
+  var zone=parseInt(h.zone||h.catZone||1,10)||1;
+  var zLong=parseFloat((document.getElementById('zone'+zone+'-long')||{}).value)||20;
+  var zLarg=parseFloat((document.getElementById('zone'+zone+'-larg')||{}).value)||12;
+  var rackPos=((document.getElementById('zone'+zone+'-rack')||{}).value)||'bas';
+  var zinfo=document.getElementById('build-zone-info');
+  if(zinfo) zinfo.textContent='Zone '+zone+' · '+zLong+' m × '+zLarg+' m · rack: '+rackPos;
+
+  // WOD de ce heat
+  var wod = (h.wodInfo) ? h.wodInfo : ((WODS||[]).find(function(w){return String(w.id)===String(h.wodId);})||{});
+  var catId = h.catId;
+
+  // lanes depuis le heat (h.lanes a souvent un index 0 = null)
+  var laneArr = Array.isArray(h.lanes) ? h.lanes : [];
+  var lanes=[];
+  laneArr.forEach(function(l, i){
+    if(!l || !l.teamName) return;
+    var eq=_buildEquipForCat(wod, catId);
+    lanes.push({ ln:i, team:l.teamName, eq:eq });
+  });
+  if(!lanes.length){
+    // fallback : construire depuis le nb de lignes de la catégorie
+    var nbL=6; var cat=(CATEGORIES||[]).find(function(c){return String(c.id)===String(catId);}); if(cat) nbL=cat.nbLignes||6;
+    for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'Ligne '+i, eq:_buildEquipForCat(wod, catId)}); }
+  }
+
+  // ---- PLAN (vue de dessus) ----
+  var N=lanes.length;
+  var planH=440;
+  var laneHTML=lanes.map(function(l,i){
+    var eq=l.eq;
+    var ergo = eq.ergo ? '<div style="margin:8px auto 0;width:86px;height:46px;background:linear-gradient(180deg,#123b2e,#0e2a22);border:1px solid #06E5A0;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#6ff0c4;text-align:center"><div style="font-size:16px">'+eq.ergo.em+'</div>'+_buildEscape(eq.ergo.n)+'</div>' : '';
+    var gear='';
+    if(eq.bar) gear='<div style="margin-top:auto">'+_buildBarbellHTML(eq.bar.kg)+'</div>';
+    else if(eq.kb) gear='<div style="margin-top:auto"><div style="width:36px;height:36px;margin:0 auto;background:radial-gradient(circle at 50% 60%,#3a3a3a,#161616);border:1px solid #000;border-radius:50% 50% 45% 45%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#E7B53B">'+_buildEscape(eq.kb.kg).replace('kg','')+'</div><div style="font-size:9px;color:#cdd9e8;text-align:center;margin-top:2px">KB '+_buildEscape(eq.kb.kg)+'</div></div>';
+    else if(eq.db) gear='<div style="margin-top:auto"><div style="font-size:22px;text-align:center">🏋️</div><div style="font-size:9px;color:#cdd9e8;text-align:center">DB '+_buildEscape(eq.db.kg)+'</div></div>';
+    else if(eq.wb) gear='<div style="margin-top:auto"><div style="width:34px;height:34px;margin:0 auto;background:radial-gradient(circle at 40% 35%,#b23,#7a1020);border:1px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff">'+_buildEscape(eq.wb.kg).replace('kg','')+'</div><div style="font-size:9px;color:#cdd9e8;text-align:center">WB '+_buildEscape(eq.wb.kg)+'</div></div>';
+    var target = eq.wall ? '<div style="position:absolute;top:4px;right:6px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,#E7B53B 0 30%,#0a1322 30% 55%,#E7B53B 55% 70%,#0a1322 70%);border:1px solid #E7B53B" title="mur / cible"></div>' : '';
+    return '<div style="position:relative;flex:1;min-width:92px;max-width:150px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);padding:8px 4px 10px;display:flex;flex-direction:column;align-items:center;min-height:'+planH+'px">'
+      + target
+      + '<div style="font-size:12px;font-weight:800;color:#cdd9e8">L'+l.ln+'</div>'
+      + '<div style="font-size:9px;color:#8fa6c2;line-height:1.1;text-align:center;padding:0 2px">'+_buildEscape(l.team)+'</div>'
+      + ergo + gear
+      + '</div>';
+  }).join('');
+
+  var rackBar='<div style="background:linear-gradient(180deg,#2a2016,#1a140d);border:2px solid #E7B53B;border-radius:8px;height:40px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#E7B53B;letter-spacing:1px">🏋️ RACK / STOCK DISQUES</div>';
+  // couloirs détectés (union sur les lanes)
+  var corridorSet={};
+  lanes.forEach(function(l){ (l.eq.corridors||[]).forEach(function(c){ corridorSet[c.label]=1; }); });
+  var corridorBars=Object.keys(corridorSet).map(function(lbl){
+    return '<div style="margin-top:8px;border:2px dashed #6ff0c4;border-radius:8px;background:rgba(6,229,160,.06);color:#6ff0c4;font-size:11px;font-weight:700;text-align:center;padding:8px">⟷ Couloir '+_buildEscape(lbl)+'</div>';
+  }).join('');
+  var anyWall=lanes.some(function(l){return l.eq.wall;});
+  var wallNote=anyWall?'<div style="margin-top:8px;font-size:11px;color:#E7B53B">🧱 Mur requis (wall ball / wall walk) — prévoir un mur libre sur un bord de la zone.</div>':'';
+
+  var plan='<div style="background:#0a1322;border:2px dashed rgba(143,166,194,.35);border-radius:10px;padding:12px">'
+    + (rackPos==='haut'?rackBar+'<div style="height:8px"></div>':'')
+    + '<div style="display:flex;gap:8px;align-items:stretch;overflow-x:auto">'+laneHTML+'</div>'
+    + corridorBars + wallNote
+    + (rackPos!=='haut'?'<div style="height:8px"></div>'+rackBar:'')
+    + '</div>';
+
+  // ---- MONTAGE par lane ----
+  var catName=h.catName||h.catNom||'';
+  var mount=lanes.map(function(l){
+    var eq=l.eq, chips='';
+    if(eq.ergo) chips+='<span class="bchip">'+eq.ergo.em+' '+_buildEscape(eq.ergo.n)+'</span>';
+    if(eq.bar) chips+='<span class="bchip">🏋️ Barre '+eq.bar.raw+'</span>';
+    if(eq.kb) chips+='<span class="bchip">🔔 KB '+_buildEscape(eq.kb.kg)+'</span>';
+    if(eq.db) chips+='<span class="bchip">🏋️ DB '+_buildEscape(eq.db.kg)+'</span>';
+    if(eq.wb) chips+='<span class="bchip">⚽ WB '+_buildEscape(eq.wb.kg)+'</span>';
+    if(eq.wall) chips+='<span class="bchip">🧱 mur requis</span>';
+    (eq.moveLabels||[]).slice(0,6).forEach(function(m){ chips+='<span class="bchip" style="opacity:.8">'+_buildEscape(m)+'</span>'; });
+    var disq = eq.bar ? '<div style="font-size:11px;color:#9fb3c8;margin-top:5px">Barre 20kg + '+_buildMiniPlates(eq.bar.kg)+' <b style="color:#fff">(total '+eq.bar.kg+'kg)</b></div>' : '';
+    return '<div style="border-bottom:1px solid rgba(255,255,255,.06);padding:11px 0">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px"><b style="font-size:13px">Lane '+l.ln+' — '+_buildEscape(l.team)+'</b><span style="font-size:10px;padding:3px 8px;border-radius:6px;background:rgba(231,181,59,.15);color:#E7B53B;font-weight:700">'+_buildEscape(catName)+'</span></div>'
+      + chips + disq + '</div>';
+  }).join('');
+
+  body.innerHTML =
+    '<style>.bchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:4px 8px;margin:3px 4px 0 0;color:#cdd9e8}</style>'
+    + '<div style="display:grid;grid-template-columns:1.35fr .85fr;gap:18px" class="build-grid">'
+    + '<div><div style="font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#E7B53B;margin-bottom:10px">Plan de la zone (vue de dessus)</div>'+plan+'</div>'
+    + '<div><div style="font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#E7B53B;margin-bottom:10px">Montage par lane</div>'+mount+'</div>'
+    + '</div>';
 }
 
 function renderMatSummary(mat){
