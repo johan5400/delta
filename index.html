@@ -925,7 +925,7 @@ function checkPassword(){
     <button class="tab" onclick="show('config',this)">⚙️ Config</button>
     <button class="tab" onclick="show('programme',this)">⏱ WODs</button>
     <button class="tab" onclick="show('categories',this)">🏆 Catégories</button>
-    <button class="tab" onclick="show('build',this)">🏗️ Build</button>
+    <button class="tab" onclick="show('build',this)"><svg width="16" height="16" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:4px" xmlns="http://www.w3.org/2000/svg"><g><path d="M24 5 L45 42 H3 Z" fill="#E7B53B" stroke="#1a140d" stroke-width="2.5" stroke-linejoin="round"/><rect x="21.5" y="18" width="5" height="12" rx="1.5" fill="#1a140d"/><rect x="21.5" y="33" width="5" height="4.5" rx="1.5" fill="#1a140d"/></g><g transform="translate(34 33)"><g><path d="M0 -5 L1.4 -4.2 L2.6 -5 L3.3 -3.3 L5 -3 L4.2 -1.4 L5 0 L3.3 .8 L3 2.5 L1.4 2 L0 3 L-1.4 2 L-3 2.5 L-3.3 .8 L-5 0 L-4.2 -1.4 L-5 -3 L-3.3 -3.3 L-2.6 -5 L-1.4 -4.2 Z" fill="#2e7d32" stroke="#0a1322" stroke-width=".8"/><circle r="1.6" fill="#0a1322"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="4s" repeatCount="indefinite"/></g></g></svg>Build (en construction)</button>
     <button class="tab" onclick="show('benevoles',this)">👥 Bénévoles</button>
     <button class="tab" onclick="show('planning',this)">📋 Planning</button>
     <button class="tab" onclick="show('planning-juge',this)">🧑‍⚖️ Planning juge</button>
@@ -2293,10 +2293,37 @@ function checkPassword(){
 <!-- BUILD : plan de zone par heat -->
 <div id="build" class="sheet">
   <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid var(--brd2)">
-    <div style="font-size:26px">🏗️</div>
+    <svg width="54" height="54" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" style="flex:0 0 auto">
+      <!-- sol -->
+      <rect x="2" y="52" width="60" height="4" rx="2" fill="#5a4426"/>
+      <!-- ouvrier qui creuse -->
+      <g>
+        <!-- corps -->
+        <circle cx="22" cy="24" r="5" fill="#f1c27d" stroke="#1a140d" stroke-width="1.5"/>
+        <path d="M16 20 a6 6 0 0 1 12 0 Z" fill="#E7B53B" stroke="#1a140d" stroke-width="1.2"/><!-- casque -->
+        <rect x="19" y="29" width="6" height="14" rx="2.5" fill="#2e7d32"/>
+        <!-- jambes -->
+        <path d="M20 43 L17 52 M24 43 L27 52" stroke="#1a140d" stroke-width="2.6" stroke-linecap="round"/>
+        <!-- bras + pelle qui bougent -->
+        <g>
+          <path d="M24 32 L34 30" stroke="#f1c27d" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="34" y1="30" x2="44" y2="44" stroke="#8a6a3a" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M42 41 L49 45 L46 50 L40 46 Z" fill="#c9d2dc" stroke="#1a140d" stroke-width="1"/>
+          <animateTransform attributeName="transform" type="rotate" values="0 24 32; -16 24 32; 0 24 32" dur="1.4s" repeatCount="indefinite"/>
+        </g>
+      </g>
+      <!-- engrenage qui tourne -->
+      <g transform="translate(54 16)">
+        <g>
+          <path d="M0 -7 L2 -6 L3.6 -7 L4.6 -4.6 L7 -4 L6 -2 L7 0 L4.6 1.2 L4 3.6 L2 3 L0 4.2 L-2 3 L-4 3.6 L-4.6 1.2 L-7 0 L-6 -2 L-7 -4 L-4.6 -4.6 L-3.6 -7 L-2 -6 Z" fill="#E7B53B" stroke="#1a140d" stroke-width="1"/>
+          <circle r="2.2" fill="#0a1322"/>
+          <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="3.5s" repeatCount="indefinite"/>
+        </g>
+      </g>
+    </svg>
     <div>
-      <div style="font-size:20px;font-weight:800">Build — Plan de zone par heat</div>
-      <div style="font-size:12px;color:var(--ink3)">Pour chaque heat : où placer ergos, barres (disques couleur IWF), matériel, murs et couloirs. Imprimable pour les bénévoles.</div>
+      <div style="font-size:20px;font-weight:800;display:flex;align-items:center;gap:8px">Build <span style="font-size:11px;font-weight:800;letter-spacing:.5px;padding:3px 9px;border-radius:20px;background:repeating-linear-gradient(45deg,#E7B53B,#E7B53B 8px,#1a140d 8px,#1a140d 16px);color:#fff;text-shadow:0 1px 2px #000">EN CONSTRUCTION</span></div>
+      <div style="font-size:12px;color:var(--ink3)">Fonctionnalité en cours de mise au point — plan de zone par heat (ergos, barres, matériel, couloirs). Imprimable pour les bénévoles.</div>
     </div>
   </div>
   <div id="build-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
