@@ -5217,10 +5217,10 @@ function _bldIcon(key, size){
       return o+'<circle cx="21" cy="27" r="9"/><path d="M21 18v18M12 27h18" opacity="0.5"/><path d="M38 8v32"/>'+c;
     case 'rig': // barre de traction / rig
       return o+'<path d="M8 10v30M40 10v30M8 14h32"/><path d="M18 14v6a6 6 0 0 0 12 0v-6"/>'+c;
-    case 'rings': // anneaux
-      return o+'<path d="M17 8v8M31 8v8"/><circle cx="17" cy="28" r="8"/><circle cx="31" cy="28" r="8"/>'+c;
-    case 'rope': // corde à grimper
-      return o+'<path d="M24 6c-3 3 3 5 0 8s3 5 0 8 3 5 0 8 3 5 0 8"/><path d="M24 6v36" opacity="0.25"/>'+c;
+    case 'rings': // anneaux suspendus au plafond
+      return o+'<path d="M4 7h40"/><path d="M17 7v9M31 7v9"/><circle cx="17" cy="29" r="8"/><circle cx="31" cy="29" r="8"/>'+c;
+    case 'rope': // corde à grimper au plafond
+      return o+'<path d="M4 7h40"/><path d="M24 7c-3 3 3 5 0 8s3 5 0 8 3 5 0 8 3 5 0 7"/>'+c;
     case 'ghd': // GHD
       return o+'<path d="M8 36v-6h10l6-10"/><circle cx="26" cy="18" r="3"/><path d="M24 20l10 6v10"/><path d="M8 36h8M30 36h8"/>'+c;
     case 'box': // box jump
@@ -5304,7 +5304,7 @@ function _buildEquipForCat(wod, catId){
   var moves=(wod&&wod.mouvements)||[];
   var res={ergos:[], gear:[], corridors:[], stations:[], wall:false, moveLabels:[]};
   var seenStation={};
-  function addStation(key, ico, label){ if(seenStation[key]) return; seenStation[key]=1; res.stations.push({key:key, ico:ico, label:label}); }
+  function addStation(key, ico, label, ceil){ if(seenStation[key]) return; seenStation[key]=1; res.stations.push({key:key, ico:ico, label:label, ceil:!!ceil}); }
 
   // Dictionnaire ordonné : la 1re règle qui matche gagne. La NATURE du mouvement
   // prime sur la charge (ex. un tractions lesté reste sur la barre de traction, pas
@@ -5313,8 +5313,8 @@ function _buildEquipForCat(wod, catId){
   // Ordre important : anneaux & corde AVANT la barre de traction (ex. "ring muscle-up"
   // doit tomber sur anneaux, pas sur le rig).
   var GYM = [
-    { re:rx('\\bring\\b|\\brings\\b|anneau'), ico:'rings', key:'rings', label:'Anneaux' },
-    { re:rx('rope\\s*climb|mont[ée]e?\\s*(de\\s*)?corde|corde.*grimp|legless'), ico:'rope', key:'rope', label:'Corde à grimper' },
+    { re:rx('\\bring\\b|\\brings\\b|anneau'), ico:'rings', key:'rings', label:'Anneaux (plafond)', ceil:true },
+    { re:rx('rope\\s*climb|mont[ée]e?\\s*(de\\s*)?corde|corde.*grimp|legless'), ico:'rope', key:'rope', label:'Corde (plafond)', ceil:true },
     { re:rx('wall\\s*walk|handstand\\s*walk|hs\\s*walk|marche.*(sur|les)\\s*main|hspu|handstand\\s*push|handstand\\s*hold|pied.*mur|poirier'), ico:'wall', key:'wall_mur', label:'Mur (gymnastique)', wall:true },
     { re:rx('muscle.?up|pull.?up|pull up|traction|chin.?up|toes.?to.?bar|t2b|chest.?to.?bar|c2b|knee.?to.?elbow|k2e|bar\\s*hang|kipping|butterfly|cftb|ctb'), ico:'rig', key:'rig', label:'Barre de traction (rig)' },
     { re:rx('\\bghd\\b|back\\s*ext|hip\\s*ext|ghd\\s*sit'), ico:'ghd', key:'ghd', label:'GHD' },
@@ -5370,7 +5370,7 @@ function _buildEquipForCat(wod, catId){
       if(GYM[gi].re.test(nomL)){
         if(GYM[gi].wall) res.wall=true;
         var extra = hasKg ? (' (lesté '+charge+')') : '';
-        addStation(GYM[gi].key, GYM[gi].ico, GYM[gi].label+extra);
+        addStation(GYM[gi].key, GYM[gi].ico, GYM[gi].label+extra, GYM[gi].ceil);
         return;
       }
     }
@@ -5564,7 +5564,12 @@ function renderBuildPlan(){
     });
     // stations gymnastique / poids de corps (rig, anneaux, corde, box, GHD, tapis…)
     (eq.stations||[]).forEach(function(st,si){
-      items.push({id:'stat_'+l.ln+'_'+si, html:'<div class="bld-stat">'+_bldIcon(st.ico||'autre',22)+_buildEscape(st.label)+'</div>', x:dx+16, y:dy+200+si*48, w:86});
+      if(st.ceil){
+        // élément suspendu au plafond : en haut de la lane, style distinct
+        items.push({id:'stat_'+l.ln+'_'+si, html:'<div class="bld-ceil">'+_bldIcon(st.ico||'autre',22)+_buildEscape(st.label)+'</div>', x:dx+16, y:dy+44+si*46, w:86});
+      } else {
+        items.push({id:'stat_'+l.ln+'_'+si, html:'<div class="bld-stat">'+_bldIcon(st.ico||'autre',22)+_buildEscape(st.label)+'</div>', x:dx+16, y:dy+200+si*48, w:86});
+      }
     });
     // cible mur si wall
     if(eq.wall){ items.push({id:'target_'+l.ln, html:'<div class="bld-target" title="mur / cible"></div>', x:dx+laneW-30, y:dy+6, w:0}); }
@@ -5616,7 +5621,7 @@ function renderBuildPlan(){
     zLong:zLong, zLarg:zLarg,
     hasRun: lanes.some(function(l){return (l.eq.corridors||[]).length>0 || (l.eq.moveLabels||[]).some(function(x){return /shuttle|run|course/i.test(x);});}),
     hasWall: lanes.some(function(l){return l.eq.wall;}),
-    lanes: lanes.map(function(l,i){ return { ln:l.ln, i:i, nErgo:(l.eq.ergos||[]).length, nGear:(l.eq.gear||[]).length, nStat:(l.eq.stations||[]).length, wall:!!l.eq.wall, run:(l.eq.corridors||[]).length>0 }; })
+    lanes: lanes.map(function(l,i){ return { ln:l.ln, i:i, nErgo:(l.eq.ergos||[]).length, nGear:(l.eq.gear||[]).length, nStat:(l.eq.stations||[]).length, stationCeil:(l.eq.stations||[]).map(function(s){return !!s.ceil;}), wall:!!l.eq.wall, run:(l.eq.corridors||[]).length>0 }; })
   };
 
   // Couloirs auto dès l'ouverture : si le WOD a du run et qu'aucune ligne n'est encore
@@ -5696,6 +5701,7 @@ function renderBuildPlan(){
     + '.bld-lane{height:420px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);padding-top:8px;text-align:center}'
     + '.bld-ergo{height:46px;background:linear-gradient(180deg,#123b2e,#0e2a22);border:1px solid #06E5A0;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#6ff0c4;text-align:center}'
     + '.bld-stat{width:86px;min-height:42px;background:linear-gradient(180deg,#1a2740,#121c30);border:1px solid #6aa0ff;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#9fd0ff;text-align:center;padding:4px 2px}'
+    + '.bld-ceil{width:86px;min-height:42px;background:linear-gradient(180deg,#2a2040,#191230);border:1px solid #b98cff;border-top:3px solid #b98cff;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#d9c3ff;text-align:center;padding:4px 2px}'
     + '.bld-kb{width:36px;height:36px;margin:0 auto;background:radial-gradient(circle at 50% 60%,#3a3a3a,#161616);border:1px solid #000;border-radius:50% 50% 45% 45%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#E7B53B}'
     + '.bld-wb{width:34px;height:34px;margin:0 auto;background:radial-gradient(circle at 40% 35%,#b23,#7a1020);border:1px solid #000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff}'
     + '.bld-target{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,#E7B53B 0 30%,#0a1322 30% 55%,#E7B53B 55% 70%,#0a1322 70%);border:1px solid #E7B53B}'
@@ -5857,11 +5863,13 @@ function buildAutoPlaceIA(){
     for(var g=0;g<l.nGear;g++){
       pos['gear_'+l.ln+'_'+g]={x:gearX, y:Math.round(rackSideY - g*64)};
     }
-    // Stations gymnastique / poids de corps : côté ergos (gauche si run), empilées au milieu,
-    // dégagées du couloir central.
+    // Stations : plafond (anneaux, corde) en HAUT de la lane ; sol (rig, box, tapis…)
+    // empilées au milieu, côté ergos, dégagées du couloir central.
     var statX = hasRun ? clamp(laneL + colW*0.12, 86) : clamp(cx-86-6, 86);
+    var ceilN=0, floorN=0, cf=l.stationCeil||[];
     for(var s=0;s<(l.nStat||0);s++){
-      pos['stat_'+l.ln+'_'+s]={x:statX, y:Math.round(midY - 24 + s*48)};
+      if(cf[s]){ pos['stat_'+l.ln+'_'+s]={x:statX, y:Math.round(usableTop+2 + ceilN*46)}; ceilN++; }
+      else { pos['stat_'+l.ln+'_'+s]={x:statX, y:Math.round(midY - 24 + floorN*48)}; floorN++; }
     }
     // Cible mur : coin haut de la lane
     if(l.wall){ pos['target_'+l.ln]={x:clamp(laneR-32, 24), y:usableTop+2}; }
@@ -5917,6 +5925,7 @@ function buildExportPDF(){
     + '.bld-it{position:absolute}.bld-lane{height:400px;border:1px solid #cfd6e0;border-radius:10px;text-align:center;padding-top:8px}'
     + '.bld-ergo{border:1px solid #2e7d32;border-radius:8px;text-align:center;font-size:9px;padding:4px;color:#2e7d32}'
     + '.bld-stat{border:1px solid #1565c0;border-radius:8px;text-align:center;font-size:9px;padding:4px;color:#1565c0}'
+    + '.bld-ceil{border:1px solid #6a3fb0;border-top:3px solid #6a3fb0;border-radius:8px;text-align:center;font-size:9px;padding:4px;color:#6a3fb0}'
     + '.bld-rack{border:2px dashed #b8860b;border-radius:8px;text-align:center;font-size:10px;padding:6px;color:#b8860b;font-weight:700}'
     + '.bld-stock{border:2px solid #b8860b;border-radius:8px;text-align:center;font-size:10px;padding:6px;color:#b8860b;font-weight:700}'
     + '.bld-wall{border:1px solid #b8860b;color:#b8860b;font-size:9px;text-align:center}'
