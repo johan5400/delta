@@ -5250,16 +5250,45 @@ function renderBuild(){
     _buildPosLoaded=true;
     _buildLoadPositions(function(){ renderBuild(); });
   }
+  // 1) tenter de générer les heats localement (comme l'onglet Planning)
   try{ if(typeof generateHeatsSilent==='function') generateHeatsSilent(); }catch(e){}
   var heats = (window.HEATS_RESULT||[]).filter(Boolean);
+  // 2) FALLBACK : si rien en local (ex. équipes seulement dans les heats publiés),
+  //    lire les heats PUBLIÉS dans Firebase — exactement ce que le live affiche.
   if(!heats.length){
-    sel.innerHTML='';
-    var body=document.getElementById('build-body');
-    if(body) body.innerHTML='<div style="padding:30px;text-align:center;color:var(--ink3)">Aucun heat à afficher.<br>Crée des catégories, des équipes et des WODs, puis reviens ici.</div>';
+    _buildLoadPublishedHeats(function(fbHeats){
+      if(fbHeats && fbHeats.length){
+        window.__BUILD_HEATS = fbHeats;
+        _buildFillSelectAndRender(fbHeats);
+      } else {
+        sel.innerHTML='';
+        var body=document.getElementById('build-body');
+        if(body) body.innerHTML='<div style="padding:30px;text-align:center;color:var(--ink3)">Aucun heat à afficher.<br>Génère le planning (onglet Planning ou « Générer &amp; Publier »), puis reviens ici.</div>';
+      }
+    });
     return;
   }
   // mémoriser pour renderBuildPlan
   window.__BUILD_HEATS = heats;
+  _buildFillSelectAndRender(heats);
+}
+
+// lit les heats publiés sur Firebase (system node 'heats') et les normalise
+function _buildLoadPublishedHeats(cb){
+  try{
+    var db=getDb(); if(!db||typeof db.ref!=='function'){ cb&&cb([]); return; }
+    db.ref('heats').once('value').then(function(s){
+      var v=s.val()||{};
+      var arr=Array.isArray(v)?v.filter(Boolean):Object.values(v).filter(Boolean);
+      // tri par zone puis numéro global pour un ordre stable
+      arr.sort(function(a,b){ var za=(a.zone||a.catZone||1),zb=(b.zone||b.catZone||1); if(za!==zb)return za-zb; return (a.globalNum||0)-(b.globalNum||0); });
+      cb&&cb(arr);
+    }).catch(function(){ cb&&cb([]); });
+  }catch(e){ cb&&cb([]); }
+}
+
+function _buildFillSelectAndRender(heats){
+  var sel=document.getElementById('build-heat-select'); if(!sel) return;
   var cur=sel.value;
   sel.innerHTML = heats.map(function(h,i){
     var label = 'Z'+(h.zone||h.catZone||1)+' · '+(h.wodNom||h.wodInfo&&h.wodInfo.nom||'WOD')+' · Heat '+(h.catHeatNum||h.wodHeatNum||(i+1))+' · '+(h.catName||h.catNom||'');
