@@ -5195,6 +5195,61 @@ function _buildPlatesPerSide(totalKg){
   w.forEach(function(d){ var n=Math.floor(reste/d); if(n>0){ out.push({poids:d,nb:n}); reste=Math.round((reste-n*d)*100)/100; } });
   return out;
 }
+// Bibliothèque d'icônes SVG (1 couleur, hérite de currentColor) — remplace les emojis.
+function _bldIcon(key, size){
+  var s=size||26;
+  var o='<svg width="'+s+'" height="'+s+'" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;flex:0 0 auto">';
+  var c='</svg>';
+  switch(key){
+    case 'row': // rameur
+      return o+'<path d="M6 30h30l6-6"/><circle cx="40" cy="26" r="3"/><path d="M8 30l6 8M20 30l4 8"/><path d="M6 30v4"/>'+c;
+    case 'bike': // assault bike
+      return o+'<circle cx="16" cy="32" r="8"/><path d="M16 32V14h8l6 10"/><path d="M16 14h-5M16 32l8-6"/><path d="M24 14v-4"/>'+c;
+    case 'ski': // ski erg
+      return o+'<path d="M24 8v10"/><circle cx="24" cy="7" r="2.5"/><path d="M18 18h12l-2 10a4 4 0 0 1-8 0z"/><path d="M14 40l8-6M34 40l-8-6"/>'+c;
+    case 'bar': // barre
+      return o+'<path d="M6 24h36"/><rect x="8" y="18" width="4" height="12" rx="1"/><rect x="14" y="20" width="3" height="8" rx="1"/><rect x="31" y="20" width="3" height="8" rx="1"/><rect x="36" y="18" width="4" height="12" rx="1"/>'+c;
+    case 'kb': // kettlebell
+      return o+'<path d="M18 16a6 6 0 0 1 12 0"/><path d="M16 20c-2 2-3 6-3 10 0 6 5 10 11 10s11-4 11-10c0-4-1-8-3-10z" fill="currentColor" stroke="none" opacity="0.18"/><path d="M16 20c-2 2-3 6-3 10 0 6 5 10 11 10s11-4 11-10c0-4-1-8-3-10"/><path d="M19 18h10"/>'+c;
+    case 'db': // haltère
+      return o+'<path d="M12 24h24"/><rect x="6" y="16" width="5" height="16" rx="1.5"/><rect x="37" y="16" width="5" height="16" rx="1.5"/><rect x="12" y="20" width="3" height="8" rx="1"/><rect x="33" y="20" width="3" height="8" rx="1"/>'+c;
+    case 'wb': // wall ball (ballon + mur)
+      return o+'<circle cx="21" cy="27" r="9"/><path d="M21 18v18M12 27h18" opacity="0.5"/><path d="M38 8v32"/>'+c;
+    case 'rig': // barre de traction / rig
+      return o+'<path d="M8 10v30M40 10v30M8 14h32"/><path d="M18 14v6a6 6 0 0 0 12 0v-6"/>'+c;
+    case 'rings': // anneaux
+      return o+'<path d="M17 8v8M31 8v8"/><circle cx="17" cy="28" r="8"/><circle cx="31" cy="28" r="8"/>'+c;
+    case 'rope': // corde à grimper
+      return o+'<path d="M24 6c-3 3 3 5 0 8s3 5 0 8 3 5 0 8 3 5 0 8"/><path d="M24 6v36" opacity="0.25"/>'+c;
+    case 'ghd': // GHD
+      return o+'<path d="M8 36v-6h10l6-10"/><circle cx="26" cy="18" r="3"/><path d="M24 20l10 6v10"/><path d="M8 36h8M30 36h8"/>'+c;
+    case 'box': // box jump
+      return o+'<path d="M10 20h20v18H10z"/><path d="M10 20l6-6h20v18l-6 6M30 20l6-6"/>'+c;
+    case 'skip': // corde à sauter
+      return o+'<path d="M12 10v14a12 12 0 0 0 24 0V10"/><circle cx="12" cy="8" r="2.5" fill="currentColor" stroke="none"/><circle cx="36" cy="8" r="2.5" fill="currentColor" stroke="none"/>'+c;
+    case 'battle': // battle rope
+      return o+'<path d="M6 16c4 0 4 8 8 8s4-8 8-8 4 8 8 8 4-8 8-8"/><path d="M6 30c4 0 4 8 8 8s4-8 8-8 4 8 8 8 4-8 8-8"/>'+c;
+    case 'mat': // tapis / sol
+      return o+'<rect x="7" y="16" width="34" height="16" rx="3"/><path d="M14 16v16M34 16v16" opacity="0.4"/>'+c;
+    case 'wall': // mur
+      return o+'<path d="M6 12h36M6 20h36M6 28h36M6 36h36"/><path d="M18 12v8M30 20v8M18 28v8M12 12v8" opacity="0.6"/>'+c;
+    case 'sled': // traîneau
+      return o+'<path d="M8 32h26l6-8"/><path d="M8 32v6M14 32v6" /><path d="M20 24v8M28 24v8"/><path d="M20 24h8"/>'+c;
+    case 'carry': // farmer carry / sac
+      return o+'<path d="M16 14h16l3 26H13z"/><path d="M20 14v-4h8v4"/>'+c;
+    case 'rack': // rack
+      return o+'<path d="M8 10v30M40 10v30"/><path d="M8 20h8M32 20h8M8 28h8M32 28h8"/><path d="M14 24h20"/>'+c;
+    default:
+      return o+'<circle cx="24" cy="24" r="14"/><path d="M24 16v10M24 30v.5"/>'+c;
+  }
+}
+// Icône d'ergo depuis le nom
+function _bldErgoIcon(nom){
+  var n=(nom||'').toLowerCase();
+  if(/bike|echo|assault/.test(n)) return 'bike';
+  if(/ski/.test(n)) return 'ski';
+  return 'row';
+}
 function _buildBarbellHTML(kg){
   var ps=_buildPlatesPerSide(kg);
   function side(){ return ps.map(function(p){ return ('<span style="display:inline-block;width:8px;height:'+BUILD_PLATE_H[p.poids]+'px;background:'+BUILD_PLATE[p.poids]+';border:1px solid rgba(0,0,0,.45);border-radius:2px;vertical-align:middle;margin:0 .5px"></span>').repeat(p.nb); }).join(''); }
@@ -5249,7 +5304,7 @@ function _buildEquipForCat(wod, catId){
   var moves=(wod&&wod.mouvements)||[];
   var res={ergos:[], gear:[], corridors:[], stations:[], wall:false, moveLabels:[]};
   var seenStation={};
-  function addStation(key, em, label){ if(seenStation[key]) return; seenStation[key]=1; res.stations.push({key:key, em:em, label:label}); }
+  function addStation(key, ico, label){ if(seenStation[key]) return; seenStation[key]=1; res.stations.push({key:key, ico:ico, label:label}); }
 
   moves.forEach(function(m){
     var nom=(m.nom||'').trim();
@@ -5279,17 +5334,13 @@ function _buildEquipForCat(wod, catId){
     if(/sled|prowler|traîneau|traineau|yoke|farmer|carry|sandbag|sac de sable|porté|porte.*lourd|lunge.*walk|walking lunge/i.test(nomL)){
       var d2=tgt||qty||0;
       res.corridors.push({label:(nom||'Déplacement')+(d2?(' · '+d2+' '+(unit||'m')):'')});
-      var emS='🛷'; if(/farmer|carry|porté|sandbag|sac/i.test(nomL))emS='🎒'; if(/yoke/i.test(nomL))emS='🏗️';
-      addStation('sled_'+nomL, emS, nom+(charge?(' '+charge):''));
+      var icoS='sled'; if(/farmer|carry|porté|sandbag|sac/i.test(nomL))icoS='carry'; if(/yoke/i.test(nomL))icoS='rack';
+      addStation('sled_'+nomL, icoS, nom+(charge?(' '+charge):''));
       return;
     }
     // 3) ERGO → machine (unité cal/m respectée)
     if(m.type==='ergo' || /\bbike\b|\bbikeerg\b|echo|assault|rameur|\brow(er)?\b|\bski(erg)?\b|\berg\b|concept\s*2|c2/i.test(nomL)){
-      var em='🚣', nm=nom||'Ergo';
-      if(/bike|echo|assault|\bc2\b.*bike/i.test(nomL)) em='🚴';
-      else if(/ski/i.test(nomL)) em='🎿';
-      else if(/row|rameur/i.test(nomL)) em='🚣';
-      res.ergos.push({em:em, n:nm, unit:unit});
+      res.ergos.push({ico:_bldErgoIcon(nomL), n:nom||'Ergo', unit:unit});
       return;
     }
     // 4) WALL BALL / WALL WALK → mur requis
@@ -5297,7 +5348,7 @@ function _buildEquipForCat(wod, catId){
       res.wall=true; res.gear.push({type:'wb', label:nom||'Wall ball', kg:charge||''}); return;
     }
     if(/wall\s*walk|handstand\s*walk|hs\s*walk|marche.*main|hspu|handstand\s*push|pied.*mur|poirier/i.test(nomL)){
-      res.wall=true; addStation('wall_mur','🧱', nom||'Mur (gymnastique)'); return;
+      res.wall=true; addStation('wall_mur','wall', nom||'Mur (gymnastique)'); return;
     }
     // 5) KB / DB (charge ou nom) — AVANT la barre
     if(/\bkb\b|kettlebell|kettle/i.test(chargeL) || /\bkb\b|kettlebell|kettle|russian\s*swing|goblet/i.test(nomL)){
@@ -5313,24 +5364,24 @@ function _buildEquipForCat(wod, catId){
     }
     // 7) GYMNASTIQUE / POIDS DE CORPS → marqueur de station (jamais une barre)
     if(/muscle.?up|pull.?up|traction|chin.?up|toes.?to.?bar|t2b|chest.?to.?bar|c2b|knee.?to|k2e|bar\s*hang|kipping/i.test(nomL)){
-      addStation('rig','🏗️','Rig / barre de traction'); return;
+      addStation('rig','rig','Rig / barre de traction'); return;
     }
-    if(/ring|anneau/i.test(nomL)){ addStation('rings','⭕','Anneaux'); return; }
-    if(/rope\s*climb|montée.*corde|corde.*grimp|legless/i.test(nomL)){ addStation('rope','🪢','Corde à grimper'); return; }
-    if(/\bghd\b|back\s*ext|hip\s*ext|sit.?up.*ghd/i.test(nomL)){ addStation('ghd','🪑','GHD'); return; }
-    if(/box\s*jump|box\s*step|step.?up|jump\s*over|saut.*box|box\b/i.test(nomL)){ addStation('box','📦','Box'); return; }
-    if(/double.?under|single.?under|du\b|corde.*saut|jump\s*rope|skip/i.test(nomL)){ addStation('rope_skip','➰','Corde à sauter'); return; }
-    if(/rope\b|battle/i.test(nomL)){ addStation('battle','🪢','Battle rope'); return; }
+    if(/ring|anneau/i.test(nomL)){ addStation('rings','rings','Anneaux'); return; }
+    if(/rope\s*climb|montée.*corde|corde.*grimp|legless/i.test(nomL)){ addStation('rope','rope','Corde à grimper'); return; }
+    if(/\bghd\b|back\s*ext|hip\s*ext|sit.?up.*ghd/i.test(nomL)){ addStation('ghd','ghd','GHD'); return; }
+    if(/box\s*jump|box\s*step|step.?up|jump\s*over|saut.*box|box\b/i.test(nomL)){ addStation('box','box','Box'); return; }
+    if(/double.?under|single.?under|du\b|corde.*saut|jump\s*rope|skip/i.test(nomL)){ addStation('rope_skip','skip','Corde à sauter'); return; }
+    if(/rope\b|battle/i.test(nomL)){ addStation('battle','battle','Battle rope'); return; }
     if(/burpee|push.?up|pompe|sit.?up|abdo|air\s*squat|squat\b|lunge|fente|plank|gainage|mountain|v.?up|hollow|crunch|jumping/i.test(nomL)){
-      addStation('mat','🟦','Tapis / sol (poids de corps)'); return;
+      addStation('mat','mat','Tapis / sol (poids de corps)'); return;
     }
     // Mouvement d'haltéro SANS charge (ex. Snatch à vide / technique) → sol, pas de barre
     if(/snatch|clean|jerk|thruster|press|épaulé|epaule|arraché|arrache|overhead|ohs|push\s*press|deadlift|soulevé/i.test(nomL)){
-      addStation('mat','🟦','Sol (mouvement sans charge)'); return;
+      addStation('mat','mat','Sol (mouvement sans charge)'); return;
     }
     // 8) charge non-kg (ex "rouge", "niveau 2") ou mouvement inconnu → repère générique
     if(charge){ res.gear.push({type:'other', label:nom, kg:charge}); }
-    else { addStation('autre','❓', nom||'Mouvement'); }
+    else { addStation('autre','autre', nom||'Mouvement'); }
   });
   return res;
 }
@@ -5426,7 +5477,7 @@ function _buildGearHTML(g){
   if(!g) return '';
   if(g.type==='bar'){ return _buildBarbellHTML(g.kg); }
   if(g.type==='kb'){ return '<div class="bld-kb">'+_buildEscape(String(g.kg).replace(/kg.*/i,'').trim())+'</div><div style="font-size:9px;color:#cdd9e8;text-align:center">KB '+_buildEscape(g.kg)+'</div>'; }
-  if(g.type==='db'){ return '<div style="font-size:22px;text-align:center">🏋️</div><div style="font-size:9px;color:#cdd9e8;text-align:center">DB '+_buildEscape(g.kg)+'</div>'; }
+  if(g.type==='db'){ return '<div style="color:#E7B53B;display:flex;justify-content:center">'+_bldIcon('db',26)+'</div><div style="font-size:9px;color:#cdd9e8;text-align:center">DB '+_buildEscape(g.kg)+'</div>'; }
   if(g.type==='wb'){ return '<div class="bld-wb">'+_buildEscape(String(g.kg).replace(/kg.*/i,'').trim())+'</div><div style="font-size:9px;color:#cdd9e8;text-align:center">WB '+_buildEscape(g.kg)+'</div>'; }
   return '<div style="font-size:9px;color:#cdd9e8;text-align:center;border:1px dashed #9fb3c8;border-radius:6px;padding:4px">'+_buildEscape(g.label||'')+(g.kg?('<br>'+_buildEscape(g.kg)):'')+'</div>';
 }
@@ -5484,7 +5535,7 @@ function renderBuildPlan(){
     // ergos empilés en haut
     (eq.ergos||[]).forEach(function(er,ei){
       var usuf = er.unit==='cal' ? '<div style="font-size:8px;color:#9fb3c8">cal</div>' : (er.unit==='m' ? '<div style="font-size:8px;color:#9fb3c8">m</div>' : '');
-      items.push({id:'ergo_'+l.ln+'_'+ei, html:'<div class="bld-ergo"><div style="font-size:16px">'+er.em+'</div>'+_buildEscape(er.n)+usuf+'</div>', x:dx+16, y:dy+52+ei*54, w:86});
+      items.push({id:'ergo_'+l.ln+'_'+ei, html:'<div class="bld-ergo">'+_bldIcon(er.ico||'row',22)+_buildEscape(er.n)+usuf+'</div>', x:dx+16, y:dy+52+ei*54, w:86});
     });
     // gear empilé plus bas
     (eq.gear||[]).forEach(function(g,gi){
@@ -5492,7 +5543,7 @@ function renderBuildPlan(){
     });
     // stations gymnastique / poids de corps (rig, anneaux, corde, box, GHD, tapis…)
     (eq.stations||[]).forEach(function(st,si){
-      items.push({id:'stat_'+l.ln+'_'+si, html:'<div class="bld-stat"><div style="font-size:16px">'+st.em+'</div>'+_buildEscape(st.label)+'</div>', x:dx+16, y:dy+200+si*48, w:86});
+      items.push({id:'stat_'+l.ln+'_'+si, html:'<div class="bld-stat">'+_bldIcon(st.ico||'autre',22)+_buildEscape(st.label)+'</div>', x:dx+16, y:dy+200+si*48, w:86});
     });
     // cible mur si wall
     if(eq.wall){ items.push({id:'target_'+l.ln, html:'<div class="bld-target" title="mur / cible"></div>', x:dx+laneW-30, y:dy+6, w:0}); }
@@ -5507,7 +5558,7 @@ function renderBuildPlan(){
   else if(rackPos==='bas'){ var off=Math.min(Math.max(rackDist*pxPerMY,0), PLAN_H-rackTh-40); rx=PLAN_W/2-rackW/2; ry=PLAN_H-rackTh-pad-off; }
   else if(rackPos==='gauche'){ horiz=false; var off=Math.min(Math.max(rackDist*pxPerMX,0), PLAN_W-rackTh-40); rx=pad+off; ry=PLAN_H/2-rackW/2; }
   else { horiz=false; var off=Math.min(Math.max(rackDist*pxPerMX,0), PLAN_W-rackTh-40); rx=PLAN_W-rackTh-pad-off; ry=PLAN_H/2-rackW/2; }
-  var rackLbl='🏋️ RACK / STOCK DISQUES'+(rackDist>0?(' · '+rackDist+' m du mur'):'');
+  var rackLbl='<span style="display:inline-flex;align-items:center;gap:5px;vertical-align:middle">'+_bldIcon('rack',18)+'RACK / STOCK DISQUES'+(rackDist>0?(' · '+rackDist+' m du mur'):'')+'</span>';
   var rackStyle = horiz ? ('width:'+rackW+'px;') : ('width:'+rackTh+'px;height:'+rackW+'px;writing-mode:vertical-rl;');
   items.push({id:'rack', html:'<div class="bld-rack" style="'+rackStyle+'">'+rackLbl+'</div>', x:rx, y:ry, w:0});
   // extras (repères texte / cibles ajoutés main)
@@ -5566,15 +5617,16 @@ function renderBuildPlan(){
   var catName=h.catName||h.catNom||'';
   var mount=lanes.map(function(l){
     var eq=l.eq, chips='';
-    (eq.ergos||[]).forEach(function(er){ chips+='<span class="bchip">'+er.em+' '+_buildEscape(er.n)+'</span>'; });
+    function chip(icoKey, txt){ return '<span class="bchip">'+_bldIcon(icoKey,14)+'<span>'+_buildEscape(txt)+'</span></span>'; }
+    (eq.ergos||[]).forEach(function(er){ chips+=chip(er.ico||'row', er.n); });
     (eq.gear||[]).forEach(function(g){
-      var ic = g.type==='bar'?'🏋️':(g.type==='kb'?'🔔':(g.type==='db'?'🏋️':(g.type==='wb'?'⚽':'🔩')));
-      var nm = g.type==='bar'?('Barre '+(g.raw||g.kg)):(g.type==='kb'?('KB '+g.kg):(g.type==='db'?('DB '+g.kg):(g.type==='wb'?('WB '+g.kg):(_buildEscape(g.label)+' '+_buildEscape(g.kg)))));
-      chips+='<span class="bchip">'+ic+' '+_buildEscape(nm)+'</span>';
+      var ic = g.type==='bar'?'bar':(g.type==='kb'?'kb':(g.type==='db'?'db':(g.type==='wb'?'wb':'autre')));
+      var nm = g.type==='bar'?('Barre '+(g.raw||g.kg)):(g.type==='kb'?('KB '+g.kg):(g.type==='db'?('DB '+g.kg):(g.type==='wb'?('WB '+g.kg):(g.label+' '+g.kg))));
+      chips+=chip(ic, nm);
     });
-    (eq.stations||[]).forEach(function(st){ chips+='<span class="bchip">'+st.em+' '+_buildEscape(st.label)+'</span>'; });
-    if(eq.wall) chips+='<span class="bchip">🧱 mur requis</span>';
-    (eq.corridors||[]).forEach(function(c){ chips+='<span class="bchip">⟷ '+_buildEscape(c.label)+'</span>'; });
+    (eq.stations||[]).forEach(function(st){ chips+=chip(st.ico||'autre', st.label); });
+    if(eq.wall) chips+=chip('wall','mur requis');
+    (eq.corridors||[]).forEach(function(c){ chips+='<span class="bchip"><span style="font-weight:800">⟷</span><span>'+_buildEscape(c.label)+'</span></span>'; });
     // disques pour chaque barre
     var disq='';
     (eq.gear||[]).forEach(function(g){ if(g.type==='bar'){ disq+='<div style="font-size:11px;color:#9fb3c8;margin-top:5px">Barre 20kg + '+_buildMiniPlates(g.kg)+' <b style="color:#fff">(total '+g.kg+'kg)</b></div>'; } });
