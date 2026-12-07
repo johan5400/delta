@@ -5384,7 +5384,7 @@ function renderBuildPlan(){
   var lines=(window.__BUILD_LINES[hKey])||[];
   var extras=(window.__BUILD_EXTRA&&window.__BUILD_EXTRA[hKey])||[];
 
-  var zone=parseInt(h.zone||h.catZone||1,10)||1;
+  var zone=parseInt(h.zone||h.catZone||(h.wodInfo&&h.wodInfo.zone)||1,10)||1;
   var zLong=parseFloat((document.getElementById('zone'+zone+'-long')||{}).value)||20;
   var zLarg=parseFloat((document.getElementById('zone'+zone+'-larg')||{}).value)||12;
   var rackPos=((document.getElementById('zone'+zone+'-rack')||{}).value)||'bas';
@@ -5392,17 +5392,26 @@ function renderBuildPlan(){
   var zinfo=document.getElementById('build-zone-info');
   if(zinfo) zinfo.textContent='Zone '+zone+' · '+zLong+' m × '+zLarg+' m · rack: '+rackPos+' à '+rackDist+' m du mur';
 
-  var wod = (h.wodInfo) ? h.wodInfo : ((WODS||[]).find(function(w){return String(w.id)===String(h.wodId);})||{});
+  var wod = (h.wodInfo && h.wodInfo.mouvements) ? h.wodInfo : ((WODS||[]).find(function(w){return String(w.id)===String(h.wodId);})|| h.wodInfo || {});
   var catId = h.catId;
 
-  var laneArr = Array.isArray(h.lanes) ? h.lanes : [];
+  // Les lanes publiées sont un OBJET {"1":{teamName},"2":{...}} ; les heats locaux un tableau.
   var lanes=[];
-  laneArr.forEach(function(l, i){
-    if(!l || !l.teamName) return;
-    lanes.push({ ln:i, team:l.teamName, eq:_buildEquipForCat(wod, catId) });
-  });
+  var LH = h.lanes;
+  if(LH && !Array.isArray(LH) && typeof LH==='object'){
+    Object.keys(LH).sort(function(a,b){return (parseInt(a,10)||0)-(parseInt(b,10)||0);}).forEach(function(k){
+      var l=LH[k]; if(!l) return;
+      lanes.push({ ln:(parseInt(k,10)||lanes.length+1), team:l.teamName||('Ligne '+k), eq:_buildEquipForCat(wod, catId) });
+    });
+  } else if(Array.isArray(LH)){
+    LH.forEach(function(l, i){
+      if(!l) return;
+      lanes.push({ ln:(l.ln||l.ligne||i+1), team:l.teamName||('Ligne '+(i+1)), eq:_buildEquipForCat(wod, catId) });
+    });
+  }
+  // Fallback : pas de lanes connues → nb de lignes de la catégorie
   if(!lanes.length){
-    var nbL=6; var cat=(CATEGORIES||[]).find(function(c){return String(c.id)===String(catId);}); if(cat) nbL=cat.nbLignes||6;
+    var nbL=6; var cat=(CATEGORIES||[]).find(function(c){return String(c.id)===String(catId);}); if(cat) nbL=parseInt(cat.nbLignes||cat.lignes||6,10)||6;
     for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'Ligne '+i, eq:_buildEquipForCat(wod, catId)}); }
   }
 
@@ -5455,6 +5464,14 @@ function renderBuildPlan(){
     hasWall: lanes.some(function(l){return l.eq.wall;}),
     lanes: lanes.map(function(l,i){ return { ln:l.ln, i:i, nErgo:(l.eq.ergos||[]).length, nGear:(l.eq.gear||[]).length, wall:!!l.eq.wall, run:(l.eq.corridors||[]).length>0 }; })
   };
+
+  // Couloirs auto dès l'ouverture : si le WOD a du run et qu'aucune ligne n'est encore
+  // tracée pour ce heat, on crée un couloir par lane (sens de la longueur). L'utilisateur
+  // peut les déplacer/supprimer ou en ajouter d'autres ; on ne réécrit jamais ses lignes.
+  if(!lines.length && window.__BUILD_CTX.hasRun){
+    _buildAutoCorridors(hKey, window.__BUILD_CTX);
+    lines = (window.__BUILD_LINES[hKey])||[];
+  }
 
   var itemsHTML=items.map(function(it){
     var wstyle = it.w ? ('width:'+it.w+'px;') : '';
@@ -5615,6 +5632,27 @@ function buildDrawLine(){
   else { if(btn)btn.classList.remove('active'); if(hint)hint.style.display='none'; }
 }
 
+// Crée un couloir de run par lane (sens de la longueur), sans écraser les lignes manuelles.
+function _buildAutoCorridors(hKey, ctx){
+  window.__BUILD_LINES=window.__BUILD_LINES||{};
+  var existing=window.__BUILD_LINES[hKey]||[];
+  var autoOnly = existing.every(function(l){return l._auto;});
+  if(existing.length && !autoOnly) return; // l'utilisateur a tracé ses propres lignes : on ne touche pas
+  var N=ctx.lanes.length||1, colW=(ctx.PLAN_W-ctx.padX*2)/N;
+  var top=86, bot=ctx.PLAN_H-14;
+  var runLines=[];
+  ctx.lanes.forEach(function(l){
+    if(!l.run) return;
+    var cx=ctx.padX + l.i*colW + colW/2;
+    runLines.push({x1:Math.round(cx), y1:top, x2:Math.round(cx), y2:bot, label:'Shuttle / run', _auto:true});
+  });
+  // Si run détecté mais aucune lane ne le porte individuellement (ex. run global), un couloir central
+  if(!runLines.length && ctx.hasRun){
+    runLines.push({x1:Math.round(ctx.PLAN_W/2), y1:top, x2:Math.round(ctx.PLAN_W/2), y2:bot, label:'Shuttle / run', _auto:true});
+  }
+  if(runLines.length) window.__BUILD_LINES[hKey]=runLines;
+}
+
 // ---- Mini IA : placement du matériel selon la COMBINAISON de mouvements du WOD ----
 // Règle clé : si le WOD contient du run/shuttle, on réserve un couloir central dégagé
 // (sens de la longueur) et on pousse ergos + barres sur les côtés — jamais dans le passage.
@@ -5667,20 +5705,8 @@ function buildAutoPlaceIA(){
 
   window.__BUILD_POS[hKey]=pos;
 
-  // Couloir(s) de run : si le WOD en a et que l'utilisateur n'a pas déjà tracé ses lignes,
-  // on trace un couloir par lane dans le sens de la LONGUEUR (haut → bas), au centre, dégagé.
-  window.__BUILD_LINES=window.__BUILD_LINES||{};
-  var existing=window.__BUILD_LINES[hKey]||[];
-  var autoOnly = existing.every(function(l){return l._auto;});
-  if(hasRun && (!existing.length || autoOnly)){
-    var runLines=[];
-    lanes.forEach(function(l){
-      if(!l.run) return;
-      var cx=ctx.padX + l.i*colW + colW/2;
-      runLines.push({x1:Math.round(cx), y1:usableTop+4, x2:Math.round(cx), y2:usableBot-4, label:'Shuttle / run', _auto:true});
-    });
-    if(runLines.length) window.__BUILD_LINES[hKey]=runLines;
-  }
+  // Couloir(s) de run via le helper partagé (ne touche pas aux lignes manuelles).
+  if(hasRun) _buildAutoCorridors(hKey, ctx);
 
   renderBuildPlan();
   var msg = hasRun
