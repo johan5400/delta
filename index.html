@@ -5306,6 +5306,24 @@ function _buildEquipForCat(wod, catId){
   var seenStation={};
   function addStation(key, ico, label){ if(seenStation[key]) return; seenStation[key]=1; res.stations.push({key:key, ico:ico, label:label}); }
 
+  // Dictionnaire ordonné : la 1re règle qui matche gagne. La NATURE du mouvement
+  // prime sur la charge (ex. un tractions lesté reste sur la barre de traction, pas
+  // une barre au sol). La barre chargée ne concerne que les vrais mouvements d'haltéro.
+  function rx(s){ return new RegExp(s,'i'); }
+  var GYM = [
+    { re:rx('muscle.?up|pull.?up|pull up|traction|chin.?up|toes.?to.?bar|t2b|chest.?to.?bar|c2b|knee.?to.?elbow|k2e|bar\\s*hang|kipping|butterfly|cftb|ctb'), ico:'rig', key:'rig', label:'Barre de traction (rig)' },
+    { re:rx('\\bring\\b|rings|anneau'), ico:'rings', key:'rings', label:'Anneaux' },
+    { re:rx('rope\\s*climb|mont[ée]e?\\s*(de\\s*)?corde|corde.*grimp|legless'), ico:'rope', key:'rope', label:'Corde à grimper' },
+    { re:rx('wall\\s*walk|handstand\\s*walk|hs\\s*walk|marche.*(sur|les)\\s*main|hspu|handstand\\s*push|handstand\\s*hold|pied.*mur|poirier'), ico:'wall', key:'wall_mur', label:'Mur (gymnastique)', wall:true },
+    { re:rx('\\bghd\\b|back\\s*ext|hip\\s*ext|ghd\\s*sit'), ico:'ghd', key:'ghd', label:'GHD' },
+    { re:rx('box\\s*jump|box\\s*step|step.?up|jump\\s*over|saut.*box|\\bbox\\b'), ico:'box', key:'box', label:'Box' },
+    { re:rx('double.?under|single.?under|\\bdu\\b|corde.*saut|jump\\s*rope|skipping'), ico:'skip', key:'rope_skip', label:'Corde à sauter' },
+    { re:rx('battle\\s*rope'), ico:'battle', key:'battle', label:'Battle rope' }
+  ];
+  // Mouvements d'haltéro (barre) : si chargés -> barre ; si à vide -> sol/technique
+  var BARBELL = rx('snatch|clean|jerk|thruster|deadlift|soulev|squat|back\\s*squat|front\\s*squat|overhead\\s*squat|ohs|press|push\\s*press|push\\s*jerk|strict\\s*press|[ée]paul|arrach|good\\s*morning|bench|hang|power|split');
+  var BODYW = rx('burpee|push.?up|pompe|sit.?up|abdo|air\\s*squat|\\bsquat\\b|lunge|fente|plank|gainage|mountain\\s*climb|v.?up|hollow|crunch|jumping\\s*jack|pistol|sit\\s*out|bear\\s*crawl|broad\\s*jump|tuck');
+
   moves.forEach(function(m){
     var nom=(m.nom||'').trim();
     var nomL=nom.toLowerCase();
@@ -5314,6 +5332,8 @@ function _buildEquipForCat(wod, catId){
     var unit=_buildMoveUnit(m);
     var qty=_buildMoveQty(m, catId);
     var tgt=parseInt(m.ergoTarget,10)||0;
+    var pw=_buildParseWeight(charge);
+    var hasKg = !!(pw && pw.num>0);
 
     // libellé de lecture (toujours, même sans charge)
     if(nom){
@@ -5324,62 +5344,56 @@ function _buildEquipForCat(wod, catId){
       res.moveLabels.push(lab);
     }
 
-    // 1) RUN (type réel) → couloir dégagé
-    if(m.type==='run' || /shuttle|\brun\b|course|sprint/i.test(nomL)){
+    // 1) DÉPLACEMENT : run / shuttle → couloir
+    if(m.type==='run' || rx('shuttle|\\brun\\b|\\bcourse\\b|sprint').test(nomL)){
       var dist=tgt||qty||0;
       res.corridors.push({label:(nom||'Run')+(dist?(' · '+dist+' '+(unit||'m')):'')});
       return;
     }
-    // 2) SLED / PORTÉ (Hyrox) → se déplace : couloir + marqueur matériel
-    if(/sled|prowler|traîneau|traineau|yoke|farmer|carry|sandbag|sac de sable|porté|porte.*lourd|lunge.*walk|walking lunge/i.test(nomL)){
+    // 2) SLED / PORTÉ → couloir + marqueur matériel (peut être chargé)
+    if(rx('sled|prowler|tra[îi]neau|yoke|farmer|carry|sandbag|sac de sable|port[ée]|walking\\s*lunge|lunge\\s*walk').test(nomL)){
       var d2=tgt||qty||0;
       res.corridors.push({label:(nom||'Déplacement')+(d2?(' · '+d2+' '+(unit||'m')):'')});
-      var icoS='sled'; if(/farmer|carry|porté|sandbag|sac/i.test(nomL))icoS='carry'; if(/yoke/i.test(nomL))icoS='rack';
+      var icoS='sled'; if(rx('farmer|carry|port[ée]|sandbag|sac').test(nomL))icoS='carry'; if(rx('yoke').test(nomL))icoS='rack';
       addStation('sled_'+nomL, icoS, nom+(charge?(' '+charge):''));
       return;
     }
-    // 3) ERGO → machine (unité cal/m respectée)
-    if(m.type==='ergo' || /\bbike\b|\bbikeerg\b|echo|assault|rameur|\brow(er)?\b|\bski(erg)?\b|\berg\b|concept\s*2|c2/i.test(nomL)){
+    // 3) ERGO → machine (unité cal/m)
+    if(m.type==='ergo' || rx('\\bbike\\b|bikeerg|echo|assault|rameur|\\brow(er)?\\b|\\bski(erg)?\\b|\\berg\\b|concept\\s*2|\\bc2\\b').test(nomL)){
       res.ergos.push({ico:_bldErgoIcon(nomL), n:nom||'Ergo', unit:unit});
       return;
     }
-    // 4) WALL BALL / WALL WALK → mur requis
-    if(/wall\s*ball|wall-?ball|wallball|médecine.*mur|wb\b/i.test(nomL) || /wall\s*ball/i.test(chargeL)){
+    // 4) WALL BALL → mur + ballon (charge éventuelle)
+    if(rx('wall\\s*ball|wall-?ball|wallball|m[ée]decine.*mur|\\bwb\\b').test(nomL) || rx('wall\\s*ball').test(chargeL)){
       res.wall=true; res.gear.push({type:'wb', label:nom||'Wall ball', kg:charge||''}); return;
     }
-    if(/wall\s*walk|handstand\s*walk|hs\s*walk|marche.*main|hspu|handstand\s*push|pied.*mur|poirier/i.test(nomL)){
-      res.wall=true; addStation('wall_mur','wall', nom||'Mur (gymnastique)'); return;
+    // 5) GYMNASTIQUE par nature (AVANT la charge) : tractions, anneaux, corde, mur, GHD, box…
+    //    → même lesté, la traction reste sur la barre de traction.
+    for(var gi=0; gi<GYM.length; gi++){
+      if(GYM[gi].re.test(nomL)){
+        if(GYM[gi].wall) res.wall=true;
+        var extra = hasKg ? (' (lesté '+charge+')') : '';
+        addStation(GYM[gi].key, GYM[gi].ico, GYM[gi].label+extra);
+        return;
+      }
     }
-    // 5) KB / DB (charge ou nom) — AVANT la barre
-    if(/\bkb\b|kettlebell|kettle/i.test(chargeL) || /\bkb\b|kettlebell|kettle|russian\s*swing|goblet/i.test(nomL)){
+    // 6) KB / DB (charge ou nom) — avant la barre
+    if(rx('\\bkb\\b|kettlebell|kettle').test(chargeL) || rx('\\bkb\\b|kettlebell|kettle|russian\\s*swing|goblet').test(nomL)){
       res.gear.push({type:'kb', label:nom, kg:charge}); return;
     }
-    if(/\bdb\b|dumbbell|dumbell|haltère|haltere|\bhalt\b/i.test(chargeL) || /\bdb\b|dumbbell|dumbell|haltère|haltere/i.test(nomL)){
+    if(rx('\\bdb\\b|dumbbell|dumbell|halt[èe]re|\\bhalt\\b').test(chargeL) || rx('\\bdb\\b|dumbbell|dumbell|halt[èe]re').test(nomL)){
       res.gear.push({type:'db', label:nom, kg:charge}); return;
     }
-    // 6) BARRE : seulement si la charge est en kg (nom de barre sans charge ≠ barre)
-    if(charge){
-      var pb=_buildParseWeight(charge);
-      if(pb && pb.num>0){ res.gear.push({type:'bar', label:nom, kg:pb.num, raw:charge}); return; }
+    // 7) BARRE chargée : charge en kg et pas déjà classé (gym/KB/DB) → barre + disques
+    if(hasKg){
+      res.gear.push({type:'bar', label:nom, kg:pw.num, raw:charge}); return;
     }
-    // 7) GYMNASTIQUE / POIDS DE CORPS → marqueur de station (jamais une barre)
-    if(/muscle.?up|pull.?up|traction|chin.?up|toes.?to.?bar|t2b|chest.?to.?bar|c2b|knee.?to|k2e|bar\s*hang|kipping/i.test(nomL)){
-      addStation('rig','rig','Rig / barre de traction'); return;
-    }
-    if(/ring|anneau/i.test(nomL)){ addStation('rings','rings','Anneaux'); return; }
-    if(/rope\s*climb|montée.*corde|corde.*grimp|legless/i.test(nomL)){ addStation('rope','rope','Corde à grimper'); return; }
-    if(/\bghd\b|back\s*ext|hip\s*ext|sit.?up.*ghd/i.test(nomL)){ addStation('ghd','ghd','GHD'); return; }
-    if(/box\s*jump|box\s*step|step.?up|jump\s*over|saut.*box|box\b/i.test(nomL)){ addStation('box','box','Box'); return; }
-    if(/double.?under|single.?under|du\b|corde.*saut|jump\s*rope|skip/i.test(nomL)){ addStation('rope_skip','skip','Corde à sauter'); return; }
-    if(/rope\b|battle/i.test(nomL)){ addStation('battle','battle','Battle rope'); return; }
-    if(/burpee|push.?up|pompe|sit.?up|abdo|air\s*squat|squat\b|lunge|fente|plank|gainage|mountain|v.?up|hollow|crunch|jumping/i.test(nomL)){
+    // 8) Mouvement d'haltéro SANS charge (thruster/snatch… à vide) → sol/technique, pas de barre
+    // 9) Poids de corps pur → tapis / sol
+    if(BARBELL.test(nomL) || BODYW.test(nomL)){
       addStation('mat','mat','Tapis / sol (poids de corps)'); return;
     }
-    // Mouvement d'haltéro SANS charge (ex. Snatch à vide / technique) → sol, pas de barre
-    if(/snatch|clean|jerk|thruster|press|épaulé|epaule|arraché|arrache|overhead|ohs|push\s*press|deadlift|soulevé/i.test(nomL)){
-      addStation('mat','mat','Sol (mouvement sans charge)'); return;
-    }
-    // 8) charge non-kg (ex "rouge", "niveau 2") ou mouvement inconnu → repère générique
+    // 10) charge non-kg (ex "rouge", "niveau 2") ou inconnu → repère générique
     if(charge){ res.gear.push({type:'other', label:nom, kg:charge}); }
     else { addStation('autre','autre', nom||'Mouvement'); }
   });
