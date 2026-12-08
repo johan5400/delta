@@ -5452,7 +5452,18 @@ function _buildEquipForCat(wod, catId, catNom){
   var BARBELL = rx('snatch|clean|jerk|thruster|deadlift|soulev|back\\s*squat|front\\s*squat|overhead\\s*squat|\\bohs\\b|push\\s*press|push\\s*jerk|strict\\s*press|shoulder\\s*press|\\bpress\\b|[ée]paul|arrach|good\\s*morning|bench|hang\\s*(clean|snatch|power)|power\\s*(clean|snatch)|\\bsdhp\\b|sumo\\s*deadlift');
   var BODYW = rx('burpee|push.?up|pompe|sit.?up|abdo|air\\s*squat|\\bsquat\\b|lunge|fente|plank|gainage|mountain\\s*climb|v.?up|hollow|crunch|jumping\\s*jack|pistol|sit\\s*out|bear\\s*crawl|broad\\s*jump|tuck');
 
-  moves.forEach(function(m){
+  moves.forEach(function(m, _mi){
+    // ★ seq : index de progression du WOD (ordre athlète). On traite le mouvement dans
+    //   _classifyMove, puis on estampille tout item ajouté pendant ce tour avec seq=_mi.
+    var _nE=res.ergos.length, _nG=res.gear.length, _nS=res.stations.length;
+    _classifyMove(m);
+    for(var _k=_nE;_k<res.ergos.length;_k++){ if(res.ergos[_k].seq==null) res.ergos[_k].seq=_mi; }
+    for(var _k2=_nG;_k2<res.gear.length;_k2++){ if(res.gear[_k2].seq==null) res.gear[_k2].seq=_mi; }
+    for(var _k3=_nS;_k3<res.stations.length;_k3++){ if(res.stations[_k3].seq==null) res.stations[_k3].seq=_mi; }
+  });
+  return res;
+
+  function _classifyMove(m){
     var nom=_buildMoveNom(m, catId, catNom).trim();
     var nomL=nom.toLowerCase();
     var hf=_buildMoveChargeHF(m, catId, catNom);
@@ -5563,8 +5574,7 @@ function _buildEquipForCat(wod, catId, catNom){
     if(charge){ res.gear.push({type:'other', label:nom, kg:charge}); return; }
     // 11) INCONNU → on affiche JUSTE LE NOM (propre, pas d'alerte ni "à placer").
     addStation('mv_'+nomL, 'mat', nom||'Mouvement');
-  });
-  return res;
+  }
 }
 function _buildEscape(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
@@ -5848,7 +5858,11 @@ function renderBuildPlan(){
     if(Array.isArray(flat) && flat.length){ wod = Object.assign({}, wod, {mouvements:flat}); }
   }
   var catId = h.catId;
-  var catNomForWod = h.catName||h.catNom||'';
+  // Résoudre la vraie catégorie (CATEGORIES) pour disposer de son id ET de son nom exacts :
+  //   l'adaptation range le poids sous cat.id OU cat.nom OU 'cat_'+cat.id → on fournit les deux.
+  var _catObj = (window.CATEGORIES||[]).find(function(c){ return String(c.id)===String(catId) || String(c.nom)===String(h.catName||h.catNom); });
+  var catNomForWod = (_catObj && _catObj.nom) || h.catName||h.catNom||'';
+  var catIdForWod = (_catObj && _catObj.id!=null) ? _catObj.id : catId;
 
   // Les lanes publiées sont un OBJET keyé par le VRAI numéro de ligne {"2":{teamName},"3":{...}} ;
   // les heats locaux un tableau. On ne garde que les lignes RÉELLEMENT occupées (on ignore les
@@ -5866,18 +5880,18 @@ function renderBuildPlan(){
     Object.keys(LH).sort(function(a,b){return (parseInt(a,10)||0)-(parseInt(b,10)||0);}).forEach(function(k){
       var l=LH[k]; if(!l) return;
       var t=_realTeam(l); if(!t) return;          // ignore lignes vides / placeholders
-      lanes.push({ ln:(parseInt(k,10)|| (l.ligne!=null?l.ligne:lanes.length+1)), team:t, eq:_buildEquipForCat(wod, catId, catNomForWod) });
+      lanes.push({ ln:(parseInt(k,10)|| (l.ligne!=null?l.ligne:lanes.length+1)), team:t, eq:_buildEquipForCat(wod, catIdForWod, catNomForWod) });
     });
   } else if(Array.isArray(LH)){
     LH.forEach(function(l, i){
       if(!l) return; var t=_realTeam(l); if(!t) return;
-      lanes.push({ ln:(l.ligne!=null?l.ligne:(l.ln||i+1)), team:t, eq:_buildEquipForCat(wod, catId, catNomForWod) });
+      lanes.push({ ln:(l.ligne!=null?l.ligne:(l.ln||i+1)), team:t, eq:_buildEquipForCat(wod, catIdForWod, catNomForWod) });
     });
   }
   // Fallback : aucune ligne occupée connue → nb de lignes de la catégorie (numérotation 1..n)
   if(!lanes.length){
     var nbL=6; var cat=(CATEGORIES||[]).find(function(c){return String(c.id)===String(catId);}); if(cat) nbL=parseInt(cat.nbLignes||cat.lignes||6,10)||6;
-    for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'Ligne '+i, eq:_buildEquipForCat(wod, catId, catNomForWod)}); }
+    for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'Ligne '+i, eq:_buildEquipForCat(wod, catIdForWod, catNomForWod)}); }
   }
 
   // ===== PLAN STYLE "FLOOR PLAN OFFICIEL" (fond blanc, 1 colonne par lane) =====
