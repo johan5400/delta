@@ -109,17 +109,17 @@ const path = require('path');
       ['Thruster','reps',null,0,'','bar'],
       ['Overhead squat','reps',null,0,'','bar'],
       // --- BODYWEIGHT -> mat ---
-      ['Burpee','reps',null,0,'','station:mat'],
-      ['Burpee over bar','reps',null,0,'','station:mat'],
-      ['Air squat','reps',null,0,'','station:mat'],
-      ['Push-up','reps',null,0,'','station:mat'],
-      ['Sit-up','reps',null,0,'','station:mat'],
+      ['Burpee','reps',null,0,'','station:bw_burpee'],
+      ['Burpee over bar','reps',null,0,'','station:bw_burpee over bar'],
+      ['Air squat','reps',null,0,'','station:bw_air squat'],
+      ['Push-up','reps',null,0,'','station:bw_push-up'],
+      ['Sit-up','reps',null,0,'','station:bw_sit-up'],
       ['Walking lunge','reps',null,0,'','corridor+sled_walking lunge'], // lunge walk -> moves
-      ['Pistol','reps',null,0,'','station:mat'],
-      ['Mountain climber','reps',null,0,'','station:mat'],
-      ['Plank','reps',null,0,'','station:mat'],
-      ['V-up','reps',null,0,'','station:mat'],
-      ['Hollow hold','reps',null,0,'','station:mat']
+      ['Pistol','reps',null,0,'','station:bw_pistol'],
+      ['Mountain climber','reps',null,0,'','station:bw_mountain climber'],
+      ['Plank','reps',null,0,'','station:bw_plank'],
+      ['V-up','reps',null,0,'','station:bw_v-up'],
+      ['Hollow hold','reps',null,0,'','station:bw_hollow hold']
     ];
     const out=[];
     cases.forEach(c=>{

@@ -5490,7 +5490,7 @@ function _buildEquipForCat(wod, catId, catNom){
         case 'mur':  res.wall=true; if(/wall\s*ball/i.test(nomL)){ res.gear.push({type:'wb', label:nom||'Wall ball', kg:charge||''}); } else { addStation('wall_mur','wall','Mur (gymnastique)'); } return;
         case 'corde_saut': addStation('rope_skip','skip','Corde à sauter'); return;
         case 'ghd':  addStation('ghd','ghd','GHD'); return;
-        case 'tapis': addStation('mat','mat','Tapis / sol (poids de corps)'); return;
+        case 'tapis': addStation('bw_'+nomL,'',nom||'Poids de corps'); return;
         case 'couloir': res.corridors.push({label:(nom||'Déplacement')+(dist0?(' · '+dist0+' '+(unit||'m')):'')}); if(charge){ addStation('carry_'+nomL,'carry',nom+' '+charge); } return;
         case 'aucun': return;
       }
@@ -5554,14 +5554,14 @@ function _buildEquipForCat(wod, catId, catNom){
       var rawLbl = charge || (isLadder ? 'charge progressive' : 'à définir');
       res.gear.push({type:'bar', label:nom, kg:0, raw:rawLbl, ladder:isLadder, barKg:_barWeightForCat(catNom)}); return;
     }
-    // 9) Poids de corps PUR (burpee, air squat, sit-up…) → tapis / sol
+    // 9) Poids de corps PUR (burpee, air squat, sit-up…) → PAS de matériel.
+    //    On affiche juste le nom, en petit (pas d'icône, pas de "tapis").
     if(BODYW.test(nomL)){
-      addStation('mat','mat','Tapis / sol (poids de corps)'); return;
+      addStation('bw_'+nomL, '', nom||'Poids de corps'); return;
     }
     // 10) charge non-kg (ex "au choix") → petit repère avec la charge
     if(charge){ res.gear.push({type:'other', label:nom, kg:charge}); return; }
     // 11) INCONNU → on affiche JUSTE LE NOM (propre, pas d'alerte ni "à placer").
-    //     Au sol par défaut. L'organisateur peut forcer le matériel via le sélecteur.
     addStation('mv_'+nomL, 'mat', nom||'Mouvement');
   });
   return res;
@@ -19219,7 +19219,7 @@ function renderMouvements(w) {
     +   '<div>'
     +     '<label style="'+LBL+'">🏗️ Matériel (plan Build)</label>'
     +     '<select onchange="updateMouvement('+w.id+','+i+',\'materiel\',this.value)" onclick="event.stopPropagation()" style="'+INP+'">'
-    +       [['','Auto (détecté)'],['barre','🏋️ Barre'],['kb','🔔 Kettlebell'],['db','🏋️ Haltère (DB)'],['ergo','🚣 Ergo (row/bike/ski)'],['rig','🏗️ Barre de traction (rig)'],['anneaux','⭕ Anneaux (plafond)'],['corde','🪢 Corde à grimper (plafond)'],['box','📦 Box'],['mur','🧱 Mur (wall ball/HSPU)'],['corde_saut','➰ Corde à sauter'],['ghd','🪑 GHD'],['tapis','🟦 Tapis / sol'],['couloir','⟷ Couloir (run/sled/carry)'],['aucun','∅ Aucun matériel']]
+    +       [['','Auto (détecté)'],['barre','🏋️ Barre'],['kb','🔔 Kettlebell'],['db','🏋️ Haltère (DB)'],['ergo','🚣 Ergo (row/bike/ski)'],['rig','🏗️ Barre de traction (rig)'],['anneaux','⭕ Anneaux (plafond)'],['corde','🪢 Corde à grimper (plafond)'],['box','📦 Box'],['mur','🧱 Mur (wall ball/HSPU)'],['corde_saut','➰ Corde à sauter'],['ghd','🪑 GHD'],['tapis','🤸 Poids de corps (sans matériel)'],['couloir','⟷ Couloir (run/sled/carry)'],['aucun','∅ Aucun matériel']]
              .map(function(o){return '<option value="'+o[0]+'"'+(((m.materiel||'')===o[0])?' selected':'')+'>'+o[1]+'</option>';}).join('')
     +     '</select>'
     +     '<div style="font-size:9px;color:#64748B;margin-top:3px">Laisse « Auto » dans la plupart des cas. Choisis seulement si le plan se trompe.</div>'
