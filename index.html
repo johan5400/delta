@@ -5657,10 +5657,12 @@ function renderBuildPlan(){
   //   figé du heat peut dater d'avant un ajout de poids/poidsF. Repli sur wodInfo.
   var masterWod = (WODS||[]).find(function(w){return String(w.id)===String(h.wodId);});
   var wod = (masterWod && (masterWod.mouvements||masterWod.toursPerso)) ? masterWod
-          : ((h.wodInfo && h.wodInfo.mouvements) ? h.wodInfo : (masterWod || h.wodInfo || {}));
-  // Si on utilise le WOD maître en tours perso, aplatir comme l'app le fait.
-  if(wod && wod.toursMode==='custom' && Array.isArray(wod.toursPerso) && (!wod.mouvements||!wod.mouvements.length) && typeof _wodEffMovs==='function'){
-    wod = Object.assign({}, wod, {mouvements:_wodEffMovs(wod)});
+          : ((h.wodInfo && (h.wodInfo.mouvements||h.wodInfo.toursPerso)) ? h.wodInfo : (masterWod || h.wodInfo || {}));
+  // ★ TOURS PERSO : aplatir les mouvements des tours via la fonction globale de l'app
+  //   (_pfWodEffectiveMoves) — même source de vérité que la publication/validation.
+  if(wod && typeof _pfWodEffectiveMoves==='function'){
+    var flat=_pfWodEffectiveMoves(wod);
+    if(Array.isArray(flat) && flat.length){ wod = Object.assign({}, wod, {mouvements:flat}); }
   }
   var catId = h.catId;
   var catNomForWod = h.catName||h.catNom||'';
