@@ -5426,6 +5426,29 @@ function _buildEquipForCat(wod, catId, catNom){
       res.moveLabels.push(lab);
     }
 
+    // ★ MATÉRIEL FORCÉ PAR L'ORGANISATEUR (sélecteur dans l'éditeur de WOD).
+    //   Prioritaire sur la détection auto → fiable à 100% pour tout WOD.
+    var forced=String(m.materiel||'').toLowerCase();
+    if(forced && forced!=='auto'){
+      var dist0=tgt||qty||0;
+      switch(forced){
+        case 'barre': if(hasKg) res.gear.push({type:'bar', label:nom, kg:pw.num, raw:charge}); else res.gear.push({type:'bar', label:nom, kg:0, raw:(charge||(isLadder?'charge progressive':'à définir')), ladder:isLadder}); return;
+        case 'kb':   res.gear.push({type:'kb', label:nom, kg:charge||''}); return;
+        case 'db':   res.gear.push({type:'db', label:nom, kg:charge||''}); return;
+        case 'ergo': res.ergos.push({ico:_bldErgoIcon(nomL), n:nom||'Ergo', unit:unit}); return;
+        case 'rig':  addStation('rig','rig','Barre de traction (rig)'+(hasKg?(' (lesté '+charge+')'):'')); return;
+        case 'anneaux': addStation('rings','rings','Anneaux (plafond)',true); return;
+        case 'corde':   addStation('rope','rope','Corde (plafond)',true); return;
+        case 'box':  addStation('box','box','Box'); return;
+        case 'mur':  res.wall=true; if(/wall\s*ball/i.test(nomL)){ res.gear.push({type:'wb', label:nom||'Wall ball', kg:charge||''}); } else { addStation('wall_mur','wall','Mur (gymnastique)'); } return;
+        case 'corde_saut': addStation('rope_skip','skip','Corde à sauter'); return;
+        case 'ghd':  addStation('ghd','ghd','GHD'); return;
+        case 'tapis': addStation('mat','mat','Tapis / sol (poids de corps)'); return;
+        case 'couloir': res.corridors.push({label:(nom||'Déplacement')+(dist0?(' · '+dist0+' '+(unit||'m')):'')}); if(charge){ addStation('carry_'+nomL,'carry',nom+' '+charge); } return;
+        case 'aucun': return;
+      }
+    }
+
     // 1) DÉPLACEMENT : run / shuttle → couloir
     if(m.type==='run' || rx('shuttle|\\brun\\b|\\bcourse\\b|sprint').test(nomL)){
       var dist=tgt||qty||0;
@@ -10305,7 +10328,7 @@ if(typeof fbBuildWodInfo !== 'function'){
           qtyParCat: m.qtyParCat||{},
           timeParCat: m.timeParCat||{},
           distParCat: m.distParCat||{},
-          nomParCat: m.nomParCat||{},
+          nomParCat: m.nomParCat||{}, materiel: m.materiel||'',
           qui: m.qui||'',
           comment: m.comment||'',
           note: m.note||''
@@ -11759,7 +11782,7 @@ function syncWodsToFirebase(){
             pas:parseFloat(m.pas)||0, pasParCat:m.pasParCat||{}, pasUnit:m.pasUnit||m.ergoUnit||'m',
             ergoFree:!!m.ergoFree, teamSum:!!m.teamSum, teamCount:parseInt(m.teamCount||2)||2,
             poids: m.poids||{}, poidsF: m.poidsF||{}, qtyParCat: m.qtyParCat||{},
-            timeParCat: m.timeParCat||{}, distParCat: m.distParCat||{}, nomParCat: m.nomParCat||{},
+            timeParCat: m.timeParCat||{}, distParCat: m.distParCat||{}, nomParCat: m.nomParCat||{}, materiel: m.materiel||'',
             qui: m.qui||'', comment: m.comment||'', note: m.note||''
           };
         }) };
@@ -11774,7 +11797,7 @@ function syncWodsToFirebase(){
           qtyParCat: m.qtyParCat||{},
           timeParCat: m.timeParCat||{},
           distParCat: m.distParCat||{},
-          nomParCat: m.nomParCat||{},
+          nomParCat: m.nomParCat||{}, materiel: m.materiel||'',
           qui: m.qui||'', comment: m.comment||'', note: m.note||''
         };
       })
@@ -19030,6 +19053,15 @@ function renderMouvements(w) {
     +   '</div>'
 
     +   '<div>'
+    +     '<label style="'+LBL+'">🏗️ Matériel (plan Build)</label>'
+    +     '<select onchange="updateMouvement('+w.id+','+i+',\'materiel\',this.value)" onclick="event.stopPropagation()" style="'+INP+'">'
+    +       [['','Auto (détecté)'],['barre','🏋️ Barre'],['kb','🔔 Kettlebell'],['db','🏋️ Haltère (DB)'],['ergo','🚣 Ergo (row/bike/ski)'],['rig','🏗️ Barre de traction (rig)'],['anneaux','⭕ Anneaux (plafond)'],['corde','🪢 Corde à grimper (plafond)'],['box','📦 Box'],['mur','🧱 Mur (wall ball/HSPU)'],['corde_saut','➰ Corde à sauter'],['ghd','🪑 GHD'],['tapis','🟦 Tapis / sol'],['couloir','⟷ Couloir (run/sled/carry)'],['aucun','∅ Aucun matériel']]
+             .map(function(o){return '<option value="'+o[0]+'"'+(((m.materiel||'')===o[0])?' selected':'')+'>'+o[1]+'</option>';}).join('')
+    +     '</select>'
+    +     '<div style="font-size:9px;color:#64748B;margin-top:3px">Laisse « Auto » dans la plupart des cas. Choisis seulement si le plan se trompe.</div>'
+    +   '</div>'
+
+    +   '<div>'
     +     '<label style="'+LBL+'">Note libre</label>'
     +     '<input value="'+escHtml(m.note||'')+'" placeholder="Dumper 10, barre partagée…" onchange="updateMouvement('+w.id+','+i+',\'note\',this.value)" onclick="event.stopPropagation()" style="'+INP+';font-weight:400">'
     +   '</div>'
@@ -25258,7 +25290,7 @@ async function generateAndPublishAll(){
             type:m.type||'reps', ergoTarget:m.ergoTarget||0, ergoUnit:m.ergoUnit||'m',
             ergoFree:!!m.ergoFree, teamSum:!!m.teamSum, teamCount:parseInt(m.teamCount||2)||2,
             poids:m.poids||{}, poidsF:m.poidsF||{}, qtyParCat:m.qtyParCat||{},
-            timeParCat:m.timeParCat||{}, distParCat:m.distParCat||{}, nomParCat:m.nomParCat||{},
+            timeParCat:m.timeParCat||{}, distParCat:m.distParCat||{}, nomParCat:m.nomParCat||{}, materiel:m.materiel||'',
             qui:m.qui||'', comment:m.comment||'', note:m.note||''
           };
         }) };
