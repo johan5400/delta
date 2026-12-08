@@ -5215,12 +5215,24 @@ function pushItem(arr, name, detail, qty, unit, ico, key, extra){
 var BUILD_PLATE   = {25:'#d32f2f',20:'#1565c0',15:'#f9a825',10:'#2e7d32',5:'#f5f5f5',2.5:'#111',1.25:'#c0c0c0'};
 var BUILD_PLATE_H = {25:50,20:48,15:44,10:40,5:32,2.5:26,1.25:20};
 
-// disques par CÔTÉ (pour le dessin de la barre) — barre olympique 20kg
-function _buildPlatesPerSide(totalKg){
-  var reste=(totalKg-20)/2; if(reste<=0) return [];
+// disques par CÔTÉ (pour le dessin de la barre). Poids de barre paramétrable :
+//   barre Homme = 20 kg, barre Femme = 15 kg (défaut 20).
+function _buildPlatesPerSide(totalKg, barKg){
+  var bar=(barKg!=null?barKg:20);
+  var reste=(totalKg-bar)/2; if(reste<=0) return [];
   var out=[], w=[25,20,15,10,5,2.5,1.25];
   w.forEach(function(d){ var n=Math.floor(reste/d); if(n>0){ out.push({poids:d,nb:n}); reste=Math.round((reste-n*d)*100)/100; } });
   return out;
+}
+// Poids de barre selon le genre d'une catégorie/lane : F → 15 kg, H → 20 kg.
+// Déduit du nom de catégorie (ex. "Rx F-F", "Femmes", "Women", "F", "H-F"...).
+function _barWeightForCat(catNom, isFemmeExplicit){
+  if(isFemmeExplicit===true) return 15;
+  if(isFemmeExplicit===false) return 20;
+  var n=String(catNom||'').toLowerCase();
+  // 100% féminin → barre 15 ; sinon (homme, mixte, inconnu) → 20 par défaut
+  if(/\bf-?f\b|\bfemme|\bwomen\b|\bdames?\b|\bgirls?\b|\bladies\b/.test(n) && !/h-?f|mixte|mixed|m-?f/.test(n)) return 15;
+  return 20;
 }
 // Bibliothèque d'icônes SVG (1 couleur, hérite de currentColor) — remplace les emojis.
 function _bldIcon(key, size){
@@ -5282,8 +5294,8 @@ function _buildBarbellHTML(kg){
   function side(){ return ps.map(function(p){ return ('<span style="display:inline-block;width:8px;height:'+BUILD_PLATE_H[p.poids]+'px;background:'+BUILD_PLATE[p.poids]+';border:1px solid rgba(0,0,0,.45);border-radius:2px;vertical-align:middle;margin:0 .5px"></span>').repeat(p.nb); }).join(''); }
   return '<div style="display:inline-flex;align-items:center">'+side()+'<span style="display:inline-block;width:46px;height:5px;background:#c9ccd1;border-radius:3px"></span>'+side()+'</div><div style="font-size:10px;font-weight:700;color:#cdd9e8;text-align:center;margin-top:2px">'+kg+' kg</div>';
 }
-function _buildMiniPlates(kg){
-  return _buildPlatesPerSide(kg).map(function(p){ return '<span style="display:inline-block;width:11px;height:11px;border-radius:2px;border:1px solid rgba(0,0,0,.5);background:'+BUILD_PLATE[p.poids]+';vertical-align:middle"></span> '+(p.nb*2)+'×'+p.poids+'kg'; }).join(' + ');
+function _buildMiniPlates(kg, barKg){
+  return _buildPlatesPerSide(kg, barKg).map(function(p){ return '<span style="display:inline-block;width:11px;height:11px;border-radius:2px;border:1px solid rgba(0,0,0,.5);background:'+BUILD_PLATE[p.poids]+';vertical-align:middle"></span> '+(p.nb*2)+'×'+p.poids+'kg'; }).join(' + ');
 }
 // parse "40kg" / "40 kg" / "2x15" → {num, unit, raw}
 function _buildParseWeight(val){
@@ -5330,16 +5342,20 @@ function _pickCatVal(obj, catId, catNom){
   return '';
 }
 
-function _buildMoveCharge(m, catId, catNom){
-  if(!m) return '';
-  // poids principal (Homme / barre 1 en mixte, ou poids unique sinon)
+// Renvoie les charges séparées Homme/Femme d'un mouvement pour une catégorie.
+//   {h:'60kg', f:'42kg'} — f vide si pas de poids Femme distinct.
+function _buildMoveChargeHF(m, catId, catNom){
+  if(!m) return {h:'', f:''};
   var vH = _pickCatVal(m.poids, catId, catNom);
   if(!vH && typeof m.poids==='string') vH=String(m.poids).trim();
   if(!vH) vH = String(m.poidsGlobal||'').trim();
-  // poids Femme (barre 2) en catégorie mixte H-F / F-F
   var vF = _pickCatVal(m.poidsF, catId, catNom);
-  if(vH && vF && vH!==vF) return vH+' / '+vF;   // ex "60kg / 40kg"
-  return vH || vF || '';
+  return {h:vH||'', f:vF||''};
+}
+function _buildMoveCharge(m, catId, catNom){
+  var hf=_buildMoveChargeHF(m, catId, catNom);
+  if(hf.h && hf.f && hf.h!==hf.f) return hf.h+' / '+hf.f;   // ex "60kg / 40kg"
+  return hf.h || hf.f || '';
 }
 // Unité d'un ergo/run : cal ou m, selon le champ saisi.
 function _buildMoveUnit(m){
@@ -5382,7 +5398,36 @@ function _buildEquipForCat(wod, catId, catNom){
   //   l'athlète (on charge de plus en plus lourd), donc pas de poids fixe par catégorie.
   var wfmt=String((wod&&(wod.wodFormat||wod.type))||'').toLowerCase();
   var isLadder = wfmt==='cleanladder' || wfmt==='maxload' || (wod&&wod.scoreType==='load');
+  // Catégorie mixte (H-F / F-F) : nom contenant H-F/mixte, OU des poids H et F distincts
+  //   existent sur au moins un mouvement → on affiche DEUX barres (H 20kg + F 15kg).
+  var catIsMixte = /h-?f|mixte|mixed|m-?f|f-?f/i.test(String(catNom||''));
   function addStation(key, ico, label, ceil){ if(seenStation[key]) return; seenStation[key]=1; res.stations.push({key:key, ico:ico, label:label, ceil:!!ceil}); }
+  // Pousse une barre (ou DEUX si mixte avec poids H/F distincts). bar=20 (H) / 15 (F).
+  function pushBarbellHF(nom, hf){
+    var ph=_buildParseWeight(hf.h), pf=_buildParseWeight(hf.f);
+    var hasH=!!(ph&&ph.num>0), hasF=!!(pf&&pf.num>0);
+    if(hasH && hasF && (catIsMixte || hf.h!==hf.f)){
+      res.gear.push({type:'bar', label:nom+' ♂', kg:ph.num, raw:hf.h, barKg:20, gender:'H'});
+      res.gear.push({type:'bar', label:nom+' ♀', kg:pf.num, raw:hf.f, barKg:15, gender:'F'});
+      return true;
+    }
+    if(hasH){ res.gear.push({type:'bar', label:nom, kg:ph.num, raw:hf.h, barKg:_barWeightForCat(catNom)}); return true; }
+    if(hasF){ res.gear.push({type:'bar', label:nom, kg:pf.num, raw:hf.f, barKg:15}); return true; }
+    return false;
+  }
+  // Pousse un haltère (ou DEUX si mixte avec poids H/F distincts).
+  function pushDbHF(nom, hf){
+    if(hf.h && hf.f && (catIsMixte || hf.h!==hf.f)){
+      res.gear.push({type:'db', label:nom+' ♂', kg:hf.h}); res.gear.push({type:'db', label:nom+' ♀', kg:hf.f}); return;
+    }
+    res.gear.push({type:'db', label:nom, kg:(hf.h||hf.f||'')});
+  }
+  function pushKbHF(nom, hf){
+    if(hf.h && hf.f && (catIsMixte || hf.h!==hf.f)){
+      res.gear.push({type:'kb', label:nom+' ♂', kg:hf.h}); res.gear.push({type:'kb', label:nom+' ♀', kg:hf.f}); return;
+    }
+    res.gear.push({type:'kb', label:nom, kg:(hf.h||hf.f||'')});
+  }
 
   // Dictionnaire ordonné : la 1re règle qui matche gagne. La NATURE du mouvement
   // prime sur la charge (ex. un tractions lesté reste sur la barre de traction, pas
@@ -5410,6 +5455,7 @@ function _buildEquipForCat(wod, catId, catNom){
   moves.forEach(function(m){
     var nom=_buildMoveNom(m, catId, catNom).trim();
     var nomL=nom.toLowerCase();
+    var hf=_buildMoveChargeHF(m, catId, catNom);
     var charge=_buildMoveCharge(m, catId, catNom);
     var chargeL=charge.toLowerCase();
     var unit=_buildMoveUnit(m);
@@ -5433,9 +5479,9 @@ function _buildEquipForCat(wod, catId, catNom){
     if(forced && forced!=='auto'){
       var dist0=tgt||qty||0;
       switch(forced){
-        case 'barre': if(hasKg) res.gear.push({type:'bar', label:nom, kg:pw.num, raw:charge}); else res.gear.push({type:'bar', label:nom, kg:0, raw:(charge||(isLadder?'charge progressive':'à définir')), ladder:isLadder}); return;
-        case 'kb':   res.gear.push({type:'kb', label:nom, kg:charge||''}); return;
-        case 'db':   res.gear.push({type:'db', label:nom, kg:charge||''}); return;
+        case 'barre': if(hasKg){ if(pushBarbellHF(nom, hf)) return; res.gear.push({type:'bar', label:nom, kg:pw.num, raw:charge, barKg:_barWeightForCat(catNom)}); } else res.gear.push({type:'bar', label:nom, kg:0, raw:(charge||(isLadder?'charge progressive':'à définir')), ladder:isLadder, barKg:_barWeightForCat(catNom)}); return;
+        case 'kb':   pushKbHF(nom, hf); return;
+        case 'db':   pushDbHF(nom, hf); return;
         case 'ergo': res.ergos.push({ico:_bldErgoIcon(nomL), n:nom||'Ergo', unit:unit}); return;
         case 'rig':  addStation('rig','rig','Barre de traction (rig)'+(hasKg?(' (lesté '+charge+')'):'')); return;
         case 'anneaux': addStation('rings','rings','Anneaux (plafond)',true); return;
@@ -5488,23 +5534,25 @@ function _buildEquipForCat(wod, catId, catNom){
       res.ergos.push({ico:_bldErgoIcon(nomL), n:nom||'Ergo', unit:unit});
       return;
     }
-    // 6) KB / DB (charge ou nom) — avant la barre
+    // 6) KB / DB (charge ou nom) — avant la barre. Mixte → deux poids H/F.
     if(rx('\\bkb\\b|kettlebell|kettle').test(chargeL) || rx('\\bkb\\b|kettlebell|kettle|russian\\s*swing|goblet').test(nomL)){
-      res.gear.push({type:'kb', label:nom, kg:charge}); return;
+      pushKbHF(nom, hf); return;
     }
     if(rx('\\bdb\\b|dumbbell|dumbell|halt[èe]re|\\bhalt\\b').test(chargeL) || rx('\\bdb\\b|dumbbell|dumbell|halt[èe]re').test(nomL)){
-      res.gear.push({type:'db', label:nom, kg:charge}); return;
+      pushDbHF(nom, hf); return;
     }
-    // 7) BARRE chargée : charge en kg et pas déjà classé (gym/KB/DB) → barre + disques
+    // 7) BARRE chargée : charge en kg et pas déjà classé (gym/KB/DB) → barre(s) + disques.
+    //    Mixte → DEUX barres (H 20kg + F 15kg) avec leurs disques respectifs.
     if(hasKg){
-      res.gear.push({type:'bar', label:nom, kg:pw.num, raw:charge}); return;
+      if(pushBarbellHF(nom, hf)) return;
+      res.gear.push({type:'bar', label:nom, kg:pw.num, raw:charge, barKg:_barWeightForCat(catNom)}); return;
     }
     // 8) Mouvement d'HALTÉRO (snatch, clean, thruster, deadlift, squat barre…) → TOUJOURS une barre.
     //    Clean ladder / maxload → charge PROGRESSIVE (l'athlète charge de plus en plus).
     //    Sinon, charge texte si présente, sinon "à définir".
     if(BARBELL.test(nomL)){
       var rawLbl = charge || (isLadder ? 'charge progressive' : 'à définir');
-      res.gear.push({type:'bar', label:nom, kg:0, raw:rawLbl, ladder:isLadder}); return;
+      res.gear.push({type:'bar', label:nom, kg:0, raw:rawLbl, ladder:isLadder, barKg:_barWeightForCat(catNom)}); return;
     }
     // 9) Poids de corps PUR (burpee, air squat, sit-up…) → tapis / sol
     if(BODYW.test(nomL)){
@@ -5627,7 +5675,8 @@ function _fpGearHTML(g){
     var kg=g.kg||0;
     var nm=_buildEscape(g.label||'Barre');
     if(kg>0){
-      var sub=_buildEscape(g.raw||(kg+'kg'));
+      var bk=g.barKg||20;
+      var sub=_buildEscape(g.raw||(kg+'kg'))+' <span style="color:#64748b">(barre '+bk+')</span>';
       return '<svg width="88" height="30" viewBox="0 0 88 30" style="display:block"><line x1="6" y1="15" x2="82" y2="15" stroke="#333" stroke-width="3"/>'
         + '<circle cx="18" cy="15" r="9" fill="#1565c0" stroke="#0a1322" stroke-width="1.5"/><circle cx="70" cy="15" r="9" fill="#1565c0" stroke="#0a1322" stroke-width="1.5"/>'
         + '<circle cx="26" cy="15" r="6" fill="#2e7d32" stroke="#0a1322" stroke-width="1"/><circle cx="62" cy="15" r="6" fill="#2e7d32" stroke="#0a1322" stroke-width="1"/></svg>'
@@ -5873,7 +5922,7 @@ function renderBuildPlan(){
     if(eq.wall) chips+=chip('wall','mur requis');
     (eq.corridors||[]).forEach(function(c){ chips+='<span class="bchip"><span style="font-weight:800">⟷</span><span>'+_buildEscape(c.label)+'</span></span>'; });
     var disq='';
-    (eq.gear||[]).forEach(function(g){ if(g.type==='bar' && g.kg>0){ disq+='<div style="font-size:11px;color:#9fb3c8;margin-top:5px">Barre 20kg + '+_buildMiniPlates(g.kg)+' <b style="color:#fff">(total '+g.kg+'kg)</b></div>'; } });
+    (eq.gear||[]).forEach(function(g){ if(g.type==='bar' && g.kg>0){ var bk=g.barKg||20; var plates=_buildMiniPlates(g.kg, bk); disq+='<div style="font-size:11px;color:#9fb3c8;margin-top:5px">'+_buildEscape(g.label||'Barre')+' — barre '+bk+'kg'+(plates?(' + '+plates):' (à vide)')+' <b style="color:#fff">(total '+g.kg+'kg)</b></div>'; } });
     if(!chips) chips='<span class="bchip" style="opacity:.6">Poids de corps / pas de matériel</span>';
     var wodLine='';
     if(eq.moveLabels && eq.moveLabels.length){
