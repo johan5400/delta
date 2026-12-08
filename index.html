@@ -5946,7 +5946,20 @@ function renderBuildPlan(){
     zLong:zLong, zLarg:zLarg, wallY:wallY, LANE_H:LANE_H, HEAD:HEAD, rackLineY:rackLineY,
     hasRun: lanes.some(function(l){return (l.eq.corridors||[]).length>0;}),
     hasWall: lanes.some(function(l){return l.eq.wall;}),
-    lanes: lanes.map(function(l,i){ return { ln:l.ln, i:i, nErgo:(l.eq.ergos||[]).length, nGear:(l.eq.gear||[]).length, nStat:(l.eq.stations||[]).length, stationCeil:(l.eq.stations||[]).map(function(s){return !!s.ceil;}), stationRig:(l.eq.stations||[]).map(function(s){return !!(s && (s.key==='rig'||s.ico==='rig'));}), wall:!!l.eq.wall, run:(l.eq.corridors||[]).length>0 }; })
+    lanes: lanes.map(function(l,i){ return {
+        ln:l.ln, i:i,
+        nErgo:(l.eq.ergos||[]).length, nGear:(l.eq.gear||[]).length, nStat:(l.eq.stations||[]).length,
+        // seq = ordre du mouvement dans le WOD (déroulé athlète). Sert à ranger haut->bas.
+        ergoSeq:(l.eq.ergos||[]).map(function(e){return (e.seq==null?999:e.seq);}),
+        gearSeq:(l.eq.gear||[]).map(function(g){return (g.seq==null?999:g.seq);}),
+        statSeq:(l.eq.stations||[]).map(function(s){return (s.seq==null?999:s.seq);}),
+        gearWb:(l.eq.gear||[]).map(function(g){return g.type==='wb';}),
+        stationCeil:(l.eq.stations||[]).map(function(s){return !!s.ceil;}),
+        stationRig:(l.eq.stations||[]).map(function(s){return !!(s && (s.key==='rig'||s.ico==='rig'));}),
+        // mur gymnastique (wall walk / HSPU / handstand) : station wall:true ou clé wall_mur
+        stationWall:(l.eq.stations||[]).map(function(s){return !!(s && (s.wall || s.key==='wall_mur'));}),
+        wall:!!l.eq.wall, run:(l.eq.corridors||[]).length>0
+    }; })
   };
   // ★ LAYOUT PAR DÉFAUT NET : si aucune position sauvegardée pour ce heat, on calcule
   //   directement une disposition propre et resserrée (comme le Placement auto) →
@@ -6200,53 +6213,89 @@ function _buildComputeAutoPos(ctx){
   var hasRun=ctx.hasRun;
   var wallY=ctx.wallY||32;
   var rackY=ctx.rackLineY||(wallY+120);
-  var startY=ctx.HEAD+ctx.LANE_H;    // niveau athlete start
+  var startY=ctx.HEAD+ctx.LANE_H;    // niveau athlete start (bas de lane)
   var ITEM_W=96;                      // largeur d'une tuile
-  // Zones logiques : plafond sous le mur ; ergos entre mur et rack ; RIG sur le rack ;
-  //   matériel au SOL réparti entre le rack et l'athlete start (grille jusqu'à 2 colonnes).
-  var ceilTop=wallY+6;
-  var ergoTop=wallY+42;
-  var floorTop=rackY+26;             // le sol commence sous le rack
-  var floorBot=startY-20;            // s'arrête avant l'athlete start
+  // ─── PRINCIPE : on suit le DÉROULÉ de l'athlète dans le WOD ───
+  // Chaque matériel porte un `seq` = index de son mouvement dans l'ordre du WOD.
+  // On range donc le matériel HAUT→BAS dans l'ordre du WOD (mur en haut = 1er mouvement,
+  // athlete start en bas). Trois ancrages FIXES hors flux (ce sont des structures/plafond) :
+  //   • plafond (anneaux, corde) : tout en haut, sous le mur ;
+  //   • rig (tractions) : collé SUR le rack (déjà dessiné) ;
+  //   • MUR partagé : wall ball / wall walk / HSPU sont AU MUR (bande haute).
+  // RÈGLE DU MUR PARTAGÉ : si le WOD utilise le mur, la bande du mur est prise par ce
+  //   mouvement → l'ergo (rameur/bike/ski) NE VA PAS au mur, on le descend dans le flux
+  //   pour qu'ils ne se chevauchent pas.
+  var ceilTop=wallY+6;               // plafond, sous le mur
+  var wallBandY=wallY+42;            // bande juste sous le mur (1er poste si mur libre)
+  var flowTop=rackY+26;              // le flux au sol commence sous le rack
+  var flowBot=startY-20;             // et s'arrête avant l'athlete start
+
   ctx.lanes.forEach(function(l){
     var laneL=ctx.padX + l.i*colW;
     var laneR=laneL+ctx.laneW;
     var cx=laneL + ctx.laneW/2;
     function clamp(x,w){ return Math.round(Math.min(Math.max(x, laneL+4), laneR-(w||ITEM_W)-4)); }
+    // Si couloir de run : on décale les colonnes d'un côté pour dégager le passage central.
+    var sideX = hasRun ? clamp(laneR-ITEM_W-6) : clamp(cx-ITEM_W/2);
+    var ceilX = hasRun ? clamp(laneL+6) : clamp(cx-ITEM_W/2);
 
-    // --- ERGOS : près du mur, centrés (ou décalés si run) ---
-    var ergoX = hasRun ? clamp(laneL+6) : clamp(cx-ITEM_W/2);
-    for(var e=0;e<l.nErgo;e++){ pos['ergo_'+l.ln+'_'+e]={x:ergoX, y:Math.round(ergoTop+e*54)}; }
+    // Le WOD utilise-t-il le mur ? (wall ball = gear 'wb', OU wall walk/HSPU = station mur)
+    var usesWall = !!l.wall;
 
-    // --- STATIONS : plafond en haut, rig sur le rack, autres = sol ---
+    // 1) PLAFOND (anneaux, corde) : tout en haut, empilé. Hors flux.
     var ceilN=0;
-    var floorStationIdx=[];          // indices des stations sol (hors rig/plafond)
-    for(var s=0;s<(l.nStat||0);s++){
-      var isCeil=(l.stationCeil||[])[s], isRig=(l.stationRig||[])[s];
-      if(isRig){ pos['stat_'+l.ln+'_'+s]={x:clamp(cx-26,52), y:Math.round(rackY+5)}; }      // juste sous la barre du rack
-      else if(isCeil){ pos['stat_'+l.ln+'_'+s]={x:(hasRun?clamp(laneL+6):clamp(cx-ITEM_W/2)), y:Math.round(ceilTop+ceilN*48)}; ceilN++; }
-      else { floorStationIdx.push(s); }
+    // 2) RIG : collé sur le rack. Hors flux.
+    // 3) MUR : wall ball (gear wb) + wall walk/HSPU (station mur) → bande du mur (haute).
+    var wallStackN=0;                 // nb d'éléments déjà posés sur la bande du mur
+    // 4) FLUX : tout le reste (ergos si mur occupé, barres/KB/DB, box/ghd, poids de corps)
+    //    rangé par seq croissant, haut→bas.
+    var flow=[];                      // {id, seq}
+
+    // --- ERGOS ---
+    for(var e=0;e<l.nErgo;e++){
+      var eid='ergo_'+l.ln+'_'+e, eseq=(l.ergoSeq||[])[e]; if(eseq==null) eseq=999;
+      if(!usesWall && wallStackN===0){
+        // mur libre → le 1er ergo se pose contre le mur (vue officielle), aligné entre lanes
+        pos[eid]={x:(hasRun?ceilX:clamp(cx-ITEM_W/2)), y:Math.round(wallBandY)};
+        wallStackN++;
+      } else {
+        // mur occupé (ou déjà un ergo au mur) → l'ergo part dans le flux, à sa place WOD
+        flow.push({id:eid, seq:eseq});
+      }
     }
 
-    // --- MATÉRIEL AU SOL : UNE colonne centrée, empilée verticalement ---
-    // Une lane ne fait que ~150px de large : chaque tuile (barre, ou simple libellé
-    // de mouvement) occupe presque toute la largeur → impossible d'en mettre deux
-    // côte à côte sans qu'elles se chevauchent. On empile donc tout le sol dans une
-    // seule colonne, dans l'ordre logique du WOD : barres d'abord, puis stations sol
-    // (box, ghd…), puis les mouvements au poids de corps (libellés discrets).
-    //   • mixte H/F = 2 barres l'une sous l'autre, chacune lisible ;
-    //   • s'il y a un couloir de run, la colonne est décalée côté pour dégager le passage.
-    var floor=[];
-    for(var g=0;g<l.nGear;g++){ floor.push('gear_'+l.ln+'_'+g); }
-    floorStationIdx.forEach(function(s){ floor.push('stat_'+l.ln+'_'+s); });
-    var N=floor.length;
+    // --- STATIONS ---
+    var sIdx;
+    for(sIdx=0; sIdx<(l.nStat||0); sIdx++){
+      var sid='stat_'+l.ln+'_'+sIdx;
+      var isCeil=(l.stationCeil||[])[sIdx], isRig=(l.stationRig||[])[sIdx], isWall=(l.stationWall||[])[sIdx];
+      var sseq=(l.statSeq||[])[sIdx]; if(sseq==null) sseq=999;
+      if(isRig){ pos[sid]={x:clamp(cx-26,52), y:Math.round(rackY+5)}; }        // sur le rack
+      else if(isCeil){ pos[sid]={x:ceilX, y:Math.round(ceilTop+ceilN*48)}; ceilN++; }
+      else if(isWall){ pos[sid]={x:(hasRun?ceilX:clamp(cx-ITEM_W/2)), y:Math.round(wallBandY+wallStackN*50)}; wallStackN++; } // wall walk/HSPU au mur
+      else { flow.push({id:sid, seq:sseq}); }                                   // box, ghd, poids de corps…
+    }
+
+    // --- GEAR (barres, KB, DB, wall ball) ---
+    for(var g=0;g<l.nGear;g++){
+      var gid='gear_'+l.ln+'_'+g, gseq=(l.gearSeq||[])[g]; if(gseq==null) gseq=999;
+      var isWb=(l.gearWb||[])[g];
+      if(isWb){ pos[gid]={x:(hasRun?ceilX:clamp(cx-ITEM_W/2)), y:Math.round(wallBandY+wallStackN*50)}; wallStackN++; } // wall ball AU MUR
+      else { flow.push({id:gid, seq:gseq}); }
+    }
+
+    // --- POSER LE FLUX, par seq croissant (ordre du WOD), haut→bas ---
+    // seq égal (ex. barres mixte ♂/♀ du même mouvement) → on garde l'ordre d'insertion
+    //   (barres d'abord, stations ensuite) pour que les 2 barres restent adjacentes.
+    flow.forEach(function(it, k){ it._k=k; });
+    flow.sort(function(a,b){ return (a.seq-b.seq) || (a._k-b._k); });
+    var N=flow.length;
     if(N){
-      var availH=Math.max(60, floorBot-floorTop);
-      var rowGap=Math.min(54, availH/Math.max(N,1));
-      // tout sur une seule rangée → centré verticalement dans la zone sol
-      var yTop=(N>1) ? floorTop : Math.round((floorTop+floorBot)/2 - 16);
-      var colX = hasRun ? clamp(laneR-ITEM_W-6) : clamp(cx-ITEM_W/2);
-      floor.forEach(function(id, k){ pos[id]={ x:colX, y:Math.round(yTop + k*rowGap) }; });
+      // si le mur porte déjà des postes, le flux démarre un peu plus bas pour aérer
+      var availH=Math.max(60, flowBot-flowTop);
+      var rowGap=Math.min(56, availH/Math.max(N,1));
+      var yTop=(N>1) ? flowTop : Math.round((flowTop+flowBot)/2 - 16);
+      flow.forEach(function(it, k){ pos[it.id]={ x:sideX, y:Math.round(yTop + k*rowGap) }; });
     }
   });
   return pos;
