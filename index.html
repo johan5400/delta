@@ -5394,9 +5394,10 @@ function _buildEquipForCat(wod, catId, catNom){
     { re:rx('\\bring\\b|\\brings\\b|anneau'), ico:'rings', key:'rings', label:'Anneaux (plafond)', ceil:true },
     { re:rx('rope\\s*climb|mont[ée]e?\\s*(de\\s*)?corde|corde.*grimp|legless'), ico:'rope', key:'rope', label:'Corde (plafond)', ceil:true },
     { re:rx('wall\\s*walk|handstand\\s*walk|hs\\s*walk|marche.*(sur|les)\\s*main|hspu|handstand\\s*push|handstand\\s*hold|pied.*mur|poirier'), ico:'wall', key:'wall_mur', label:'Mur (gymnastique)', wall:true },
-    { re:rx('muscle.?up|pull.?up|pull up|traction|chin.?up|toes.?to.?bar|t2b|chest.?to.?bar|c2b|knee.?to.?elbow|k2e|bar\\s*hang|kipping|butterfly|cftb|ctb'), ico:'rig', key:'rig', label:'Barre de traction (rig)' },
+    { re:rx('muscle.?up|\\bmu\\b|pull.?up|pull up|traction|chin.?up|toes.?to.?bar|\\bt2b\\b|chest.?to.?bar|\\bc2b\\b|knee.?to.?elbow|\\bk2e\\b|bar\\s*hang|kipping|butterfly|\\bcftb\\b|\\bctb\\b'), ico:'rig', key:'rig', label:'Barre de traction (rig)' },
     { re:rx('\\bghd\\b|back\\s*ext|hip\\s*ext|ghd\\s*sit'), ico:'ghd', key:'ghd', label:'GHD' },
-    { re:rx('box\\s*jump|box\\s*step|step.?up|jump\\s*over|saut.*box|\\bbox\\b'), ico:'box', key:'box', label:'Box' },
+    // Box : box jump (over), step-up, burpee box jump (BBJ/BBJO), saut de box…
+    { re:rx('box\\s*jump|box\\s*step|step.?up|burpee.*box|box.*burpee|\\bbbjo?\\b|\\bbbj\\s*sync|saut.*box|\\bbox\\b|jump\\s*over\\s*box'), ico:'box', key:'box', label:'Box' },
     { re:rx('double.?under|single.?under|\\bdu\\b|corde.*saut|jump\\s*rope|skipping|\\bskip\\b|saut.*corde'), ico:'skip', key:'rope_skip', label:'Corde à sauter' },
     { re:rx('battle\\s*rope'), ico:'battle', key:'battle', label:'Battle rope' }
   ];
@@ -5509,9 +5510,11 @@ function _buildEquipForCat(wod, catId, catNom){
     if(BODYW.test(nomL)){
       addStation('mat','mat','Tapis / sol (poids de corps)'); return;
     }
-    // 10) charge non-kg (ex "rouge", "niveau 2") ou inconnu → repère à vérifier (filet de sécurité)
-    if(charge){ res.gear.push({type:'other', label:nom, kg:charge}); }
-    else { addStation('verif_'+nomL, 'autre', '⚠️ '+(nom||'Mouvement')+' — à placer'); }
+    // 10) charge non-kg (ex "au choix") → petit repère avec la charge
+    if(charge){ res.gear.push({type:'other', label:nom, kg:charge}); return; }
+    // 11) INCONNU → on affiche JUSTE LE NOM (propre, pas d'alerte ni "à placer").
+    //     Au sol par défaut. L'organisateur peut forcer le matériel via le sélecteur.
+    addStation('mv_'+nomL, 'mat', nom||'Mouvement');
   });
   return res;
 }
@@ -5761,9 +5764,6 @@ function renderBuildPlan(){
     if(ex.kind==='target') items.push({id:ex.id, cls:'fp-target', html:'<span>'+_buildEscape(ex.label||'cible')+'</span>', x:ex.x, y:ex.y, w:0, isExtra:true});
     else items.push({id:ex.id, cls:'fp-note', html:_buildEscape(ex.label), x:ex.x, y:ex.y, w:0, isExtra:true});
   });
-  // appliquer positions sauvegardées
-  items.forEach(function(it){ if(savedPos[it.id]){ it.x=savedPos[it.id].x; it.y=savedPos[it.id].y; } });
-
   // contexte IA
   window.__BUILD_CTX = {
     hKey:hKey, PLAN_W:PLAN_W, PLAN_H:PLAN_H, padX:padX, laneW:laneW, gap:gap,
@@ -5773,6 +5773,14 @@ function renderBuildPlan(){
     hasWall: lanes.some(function(l){return l.eq.wall;}),
     lanes: lanes.map(function(l,i){ return { ln:l.ln, i:i, nErgo:(l.eq.ergos||[]).length, nGear:(l.eq.gear||[]).length, nStat:(l.eq.stations||[]).length, stationCeil:(l.eq.stations||[]).map(function(s){return !!s.ceil;}), wall:!!l.eq.wall, run:(l.eq.corridors||[]).length>0 }; })
   };
+  // ★ LAYOUT PAR DÉFAUT NET : si aucune position sauvegardée pour ce heat, on calcule
+  //   directement une disposition propre et resserrée (comme le Placement auto) →
+  //   le plan est bien rangé dès l'ouverture, sans rien cliquer.
+  if(!Object.keys(savedPos).length && typeof _buildComputeAutoPos==='function'){
+    savedPos = _buildComputeAutoPos(window.__BUILD_CTX);
+  }
+  // appliquer positions (sauvegardées ou layout auto)
+  items.forEach(function(it){ if(savedPos[it.id]){ it.x=savedPos[it.id].x; it.y=savedPos[it.id].y; } });
   // couloirs auto à l'ouverture
   if(!lines.length && window.__BUILD_CTX.hasRun){ _buildAutoCorridors(hKey, window.__BUILD_CTX); lines=(window.__BUILD_LINES[hKey])||[]; }
 
@@ -6007,53 +6015,53 @@ function _buildAutoCorridors(hKey, ctx){
 // ---- Mini IA : placement du matériel selon la COMBINAISON de mouvements du WOD ----
 // Règle clé : si le WOD contient du run/shuttle, on réserve un couloir central dégagé
 // (sens de la longueur) et on pousse ergos + barres sur les côtés — jamais dans le passage.
+// Calcule des positions propres et resserrées pour tout le matériel d'un plan.
+// Pur : renvoie un objet {itemId:{x,y}} sans toucher au DOM. Utilisé au 1er rendu
+// (layout par défaut déjà net) ET par le bouton Placement auto.
+function _buildComputeAutoPos(ctx){
+  var pos={};
+  var colW=ctx.laneW+ctx.gap;
+  var hasRun=ctx.hasRun;
+  var wallY=ctx.wallY||32;
+  var rackY=ctx.rackLineY||(wallY+120);
+  var startY=ctx.HEAD+ctx.LANE_H;
+  // Bandes verticales : plafond sous le mur ; ergos entre mur et rack ; matériel sol
+  //   JUSTE sous le rack (plus de grand vide) ; athlete start en bas.
+  var ceilTop=wallY+6;
+  var ergoTop=wallY+40;
+  var belowRack=rackY+22;            // le sol commence juste sous le rack
+  ctx.lanes.forEach(function(l){
+    var laneL=ctx.padX + l.i*colW;
+    var laneR=laneL+ctx.laneW;
+    var cx=laneL + ctx.laneW/2;
+    function clamp(x,w){ return Math.round(Math.min(Math.max(x, laneL+4), laneR-w-4)); }
+    // Si RUN : on dégage le centre (couloir) → gauche/droite ; sinon centré.
+    var leftX  = hasRun ? clamp(laneL+6, 88) : clamp(cx-44, 88);
+    var rightX = hasRun ? clamp(laneR-94, 92) : clamp(cx-46, 92);
+    // ergos près du mur (au-dessus du rack)
+    for(var e=0;e<l.nErgo;e++){ pos['ergo_'+l.ln+'_'+e]={x:leftX, y:Math.round(ergoTop+e*52)}; }
+    // plafond en haut ; stations sol + barres empilées ensemble juste sous le rack
+    var ceilN=0, rowY=belowRack;
+    for(var s=0;s<(l.nStat||0);s++){
+      var cf=(l.stationCeil||[])[s];
+      if(cf){ pos['stat_'+l.ln+'_'+s]={x:leftX, y:Math.round(ceilTop+ceilN*44)}; ceilN++; }
+      else { pos['stat_'+l.ln+'_'+s]={x:(hasRun?leftX:clamp(cx-44,88)), y:Math.round(rowY)}; rowY+=46; }
+    }
+    for(var g=0;g<l.nGear;g++){ pos['gear_'+l.ln+'_'+g]={x:(hasRun?rightX:clamp(cx-46,92)), y:Math.round(rowY)}; rowY+=46; }
+  });
+  return pos;
+}
+
 function buildAutoPlaceIA(){
   var ctx=window.__BUILD_CTX; if(!ctx){ toast&&toast('Ouvre un heat d\'abord','#E65100'); return; }
   var heats=window.__BUILD_HEATS||[]; var sel=document.getElementById('build-heat-select');
   var h=heats[sel?parseInt(sel.value||0,10):0]; if(!h) return;
   var hKey=ctx.hKey;
-  var W=ctx.PLAN_W, H=ctx.PLAN_H, lanes=ctx.lanes, N=lanes.length||1;
-  window.__BUILD_POS=window.__BUILD_POS||{}; var pos={};
-
-  // Géométrie floor plan : mur en haut (ctx.wallY), sol jusqu'en bas, ATHLETE START tout en bas.
-  var colW=ctx.laneW+ctx.gap;              // pas entre lanes
-  var hasRun=ctx.hasRun;
-  var wallY=ctx.wallY||32;
-  var startY=ctx.HEAD+ctx.LANE_H;          // bas de la lane (athlete start)
-  var ceilTop=wallY+6;                     // plafond : tout en haut sous le mur
-  var ergoTop=wallY+40;                    // ergos : près du mur
-  var midFloor=wallY+Math.max(60,(startY-wallY)*0.42); // zone sol au milieu
-  var gearTop=wallY+Math.max(150,(startY-wallY)*0.58); // barres : côté rack
-
-  lanes.forEach(function(l){
-    var laneL=ctx.padX + l.i*colW;           // bord gauche de la lane
-    var laneR=laneL+ctx.laneW;               // bord droit
-    var cx=laneL + ctx.laneW/2;              // centre horizontal
-    function clamp(x,w){ return Math.round(Math.min(Math.max(x, laneL+4), laneR-w-4)); }
-
-    // Si RUN → on dégage le centre (couloir) : ergos/stations à gauche, barres à droite.
-    var leftX  = hasRun ? clamp(laneL+6, 88) : clamp(cx-44, 88);
-    var rightX = hasRun ? clamp(laneR-94, 92) : clamp(cx-46, 92);
-
-    for(var e=0;e<l.nErgo;e++){ pos['ergo_'+l.ln+'_'+e]={x:leftX, y:Math.round(ergoTop+e*52)}; }
-    for(var g=0;g<l.nGear;g++){ pos['gear_'+l.ln+'_'+g]={x:rightX, y:Math.round(gearTop+g*46)}; }
-    var ceilN=0, floorN=0, cf=l.stationCeil||[];
-    for(var s=0;s<(l.nStat||0);s++){
-      if(cf[s]){ pos['stat_'+l.ln+'_'+s]={x:leftX, y:Math.round(ceilTop+ceilN*44)}; ceilN++; }
-      else { pos['stat_'+l.ln+'_'+s]={x:leftX, y:Math.round(midFloor+floorN*46)}; floorN++; }
-    }
-  });
-
-  window.__BUILD_POS[hKey]=pos;
-
-  // Couloir(s) de run via le helper partagé (ne touche pas aux lignes manuelles).
-  if(hasRun) _buildAutoCorridors(hKey, ctx);
-
+  window.__BUILD_POS=window.__BUILD_POS||{};
+  window.__BUILD_POS[hKey]=_buildComputeAutoPos(ctx);
+  if(ctx.hasRun) _buildAutoCorridors(hKey, ctx);
   renderBuildPlan();
-  var msg = hasRun
-    ? '🤖 Placé : couloir de run dégagé au centre, ergos et barres sur les côtés.'
-    : '🤖 Placé : ergos alignés, barres côté rack.';
-  toast&&toast(msg);
+  toast&&toast(ctx.hasRun ? '🤖 Placé : couloir de run dégagé, matériel sur les côtés.' : '🤖 Placé : ergos près du mur, matériel sous le rack.');
 }
 
 function buildResetLayout(){
