@@ -7957,7 +7957,10 @@ function listenHeatStatus(){
     function upd(){
       var rem=Math.ceil((u.goAt - (typeof serverNow==='function'?serverNow():Date.now()))/1000);
       var nEl=document.getElementById('resume-cd-n');
-      if(rem>0){ if(nEl) nEl.textContent=rem; }
+      // ★ Affichage mm:ss pour un décompte long (cooldown ≥ 1 min, d'après secs), sinon chiffre brut (3-2-1).
+      var _long = (parseInt(u.secs,10)||0) >= 60;
+      var disp = _long ? (Math.floor(rem/60)+':'+((rem%60)<10?'0':'')+(rem%60)) : rem;
+      if(rem>0){ if(nEl) nEl.textContent=disp; }
       else { if(nEl) nEl.textContent='GO !'; setTimeout(function(){ov.style.display='none';},600); clearInterval(ov._iv); ov._iv=null; }
     }
     upd(); ov._iv=setInterval(upd,200);

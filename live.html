@@ -4898,7 +4898,10 @@ setInterval(scheduleRender,5000);
     function upd(){
       var rem=Math.ceil((u.goAt - sNow())/1000);
       var n=document.getElementById('rcl-n');
-      if(rem>0){ if(n)n.textContent=rem; }
+      // ★ Affichage mm:ss pour un décompte long (cooldown ≥ 1 min, d'après secs), sinon chiffre brut (3-2-1).
+      var _long = (parseInt(u.secs,10)||0) >= 60;
+      var disp = _long ? (Math.floor(rem/60)+':'+((rem%60)<10?'0':'')+(rem%60)) : rem;
+      if(rem>0){ if(n)n.textContent=disp; }
       else { if(n)n.textContent='GO !'; setTimeout(function(){ov.style.display='none';},700); clearInterval(iv); iv=null; }
     }
     upd(); iv=setInterval(upd,200);

@@ -2552,6 +2552,7 @@ function openResumeChoice(){
     +'<div style="padding:16px 18px">'
     + opt('resumeExact','\u25b6','Reprendre au temps exact','Le chrono repart pile o\u00f9 il s\'est arr\u00eat\u00e9. Scores conserv\u00e9s. Reprise imm\u00e9diate.','#00E5A0')
     + opt('resumeCountdown','\u23f1\ufe0f','Reprendre avec d\u00e9compte 3-2-1','Un d\u00e9compte synchronis\u00e9 s\'affiche sur les juges et le live, puis le chrono repart. Id\u00e9al pour relancer les athl\u00e8tes ensemble.','#4DA6FF')
+    + opt('resumeCooldown','\u2744\ufe0f','Cooldown 1 min avant reprise','Un compte \u00e0 rebours de <b>1 minute</b> de r\u00e9cup\u00e9ration s\'affiche sur les juges et le live (comp\u00e9tition toujours gel\u00e9e), puis le chrono repart au temps exact.','#38BDF8')
     + opt('restartCurrentHeat','\u21ba','Recommencer le heat','Remet le(s) heat(s) en cours \u00e0 z\u00e9ro : chrono \u00e0 0 et <b>scores annul\u00e9s</b>, puis relance avec d\u00e9compte. \u00c0 utiliser si le WOD doit \u00eatre refait.','#FFB020')
     +'<div onclick="closeResumeChoice()" style="text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:8px;cursor:pointer;margin-top:2px">Annuler</div>'
     +'</div></div></div>';
@@ -2563,14 +2564,15 @@ function closeResumeChoice(){ var el=document.getElementById('resume-pop'); if(e
 function resumeExact(){ closeResumeChoice(); resumeUrgence(); }
 
 // 2) Décompte 3-2-1 synchronisé puis reprise au temps exact
-function resumeCountdown(){
+function resumeCountdown(cdSecs){
   closeResumeChoice();
   var pausedMs = urgence.ts ? Math.max(0, Date.now()-urgence.ts) : 0;
-  var CD = 3;
+  var CD = (typeof cdSecs==='number' && cdSecs>0) ? Math.round(cdSecs) : 3;
   var goAt = Math.round((serverNow()+ (CD+0.4)*1000)/1000)*1000; // instant de reprise, arrondi seconde
   // Diffuser un décompte visible partout (juges + live écoutent system/resumeCountdown)
   dbRef('system/resumeCountdown').set({active:true, goAt:goAt, secs:CD, ts:serverNow(), token:'foc2026zk'});
-  dbRef('system/broadcast').set({target:'all',message:'Reprise dans '+CD+'\u2026 tenez-vous pr\u00eats !',ts:Date.now(),source:'tkx',token:'foc2026zk'});
+  var _cdMsg = CD>=60 ? ('R\u00e9cup\u00e9ration '+Math.round(CD/60)+' min avant reprise\u2026') : ('Reprise dans '+CD+'\u2026 tenez-vous pr\u00eats !');
+  dbRef('system/broadcast').set({target:'all',message:_cdMsg,ts:Date.now(),source:'tkx',token:'foc2026zk'});
   // À goAt : décaler les heats live du temps de pause (temps exact) + lever l'urgence
   var wait = Math.max(0, goAt - serverNow());
   setTimeout(function(){
@@ -2588,6 +2590,8 @@ function resumeCountdown(){
     dbRef('system/resumeCountdown').set({active:false,ts:serverNow(),token:'foc2026zk'});
   }, wait);
 }
+// 2bis) Cooldown 1 min : 60 s de recuperation affiches sur juges + live, puis reprise au temps exact.
+function resumeCooldown(){ resumeCountdown(60); }
 
 // 3) Recommencer le/les heat(s) en cours : reset scores + relance avec décompte de départ
 function restartCurrentHeat(){
