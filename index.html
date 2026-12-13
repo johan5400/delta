@@ -5747,6 +5747,10 @@ function _fpLabel(txt, sub){
   return '<div class="fp-lab">'+txt+(sub?('<span class="fp-sub">'+sub+'</span>'):'')+'</div>';
 }
 // Barre + disques IWF vus de dessus (disques = rectangles verticaux colorés, du + lourd au + léger vers le centre).
+// ★ Couleur de la barre selon son poids : 20 kg (homme) → bleu, 15 kg (femme) → rose,
+//   10 kg (technique) → gris clair, sinon gris foncé. Toute la tige + les embouts
+//   prennent la couleur, pour reconnaître la barre d'un coup d'œil.
+function _fpBarColor(barKg){ var k=parseFloat(barKg); if(k===20) return '#1565c0'; if(k===15) return '#e5398f'; if(k===10) return '#9aa6b2'; return '#555'; }
 function _fpBarbellSVG(kg, barKg){
   var W=96, H=30, cy=H/2;
   var ps=_buildPlatesPerSide(kg, barKg); // [{poids,nb}] du + lourd au + léger
@@ -5754,12 +5758,13 @@ function _fpBarbellSVG(kg, barKg){
   var plates=[]; ps.forEach(function(p){ for(var k=0;k<p.nb;k++) plates.push(p.poids); });
   var sleeveW=24;                 // longueur de manchon dessinée de chaque côté
   var barX0=sleeveW+6, barX1=W-sleeveW-6;
+  var barCol=_fpBarColor(barKg);
   var s='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" style="display:block;margin:0 auto">';
-  // tige
-  s+='<line x1="4" y1="'+cy+'" x2="'+(W-4)+'" y2="'+cy+'" stroke="#444" stroke-width="3.2"/>';
-  // embouts (bagues)
-  s+='<rect x="'+(barX0-3)+'" y="'+(cy-7)+'" width="3" height="14" rx="1" fill="#777"/>';
-  s+='<rect x="'+(barX1)+'" y="'+(cy-7)+'" width="3" height="14" rx="1" fill="#777"/>';
+  // tige (couleur selon le poids de la barre)
+  s+='<line x1="4" y1="'+cy+'" x2="'+(W-4)+'" y2="'+cy+'" stroke="'+barCol+'" stroke-width="4"/>';
+  // embouts (bagues) de la même couleur
+  s+='<rect x="'+(barX0-3)+'" y="'+(cy-7)+'" width="3" height="14" rx="1" fill="'+barCol+'"/>';
+  s+='<rect x="'+(barX1)+'" y="'+(cy-7)+'" width="3" height="14" rx="1" fill="'+barCol+'"/>';
   if(plates.length){
     var n=plates.length, tw=Math.min(sleeveW/ Math.max(n,1), 7); // épaisseur d'un disque
     // côté gauche : du + lourd (près du centre) vers l'extérieur
@@ -5782,10 +5787,11 @@ function _fpBarbellSVGFromPlates(sidePlates, opt){
   opt=opt||{}; var W=opt.W||96, H=opt.H||30, cy=H/2;
   var plates=(sidePlates||[]).slice();
   var sleeveW=24, barX0=sleeveW+6, barX1=W-sleeveW-6;
+  var barCol=_fpBarColor(opt.barKg);
   var s='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" style="display:block;margin:0 auto">';
-  s+='<line x1="4" y1="'+cy+'" x2="'+(W-4)+'" y2="'+cy+'" stroke="#444" stroke-width="3.2"/>';
-  s+='<rect x="'+(barX0-3)+'" y="'+(cy-7)+'" width="3" height="14" rx="1" fill="#777"/>';
-  s+='<rect x="'+(barX1)+'" y="'+(cy-7)+'" width="3" height="14" rx="1" fill="#777"/>';
+  s+='<line x1="4" y1="'+cy+'" x2="'+(W-4)+'" y2="'+cy+'" stroke="'+barCol+'" stroke-width="4"/>';
+  s+='<rect x="'+(barX0-3)+'" y="'+(cy-7)+'" width="3" height="14" rx="1" fill="'+barCol+'"/>';
+  s+='<rect x="'+(barX1)+'" y="'+(cy-7)+'" width="3" height="14" rx="1" fill="'+barCol+'"/>';
   if(plates.length){
     var n=plates.length, tw=Math.min(sleeveW/Math.max(n,1), 7);
     for(var i=0;i<n;i++){
@@ -6068,7 +6074,7 @@ function renderBuildPlan(){
     // barre : si l'éditeur a enregistré kg/barKg/plates, re-dessiner la barre en conséquence
     if(/^gear_/.test(it.id) && (s.kg!=null||s.plates)){
       var bk=(s.barKg!=null?s.barKg:20);
-      var svg = s.plates ? _fpBarbellSVGFromPlates(s.plates,{W:96,H:30}) : _fpBarbellSVG(s.kg, bk);
+      var svg = s.plates ? _fpBarbellSVGFromPlates(s.plates,{W:96,H:30,barKg:bk}) : _fpBarbellSVG(s.kg, bk);
       var tot = s.plates ? _fpPlatesTotal(s.plates, bk) : s.kg;
       it.html = svg + _fpLabel('Barre', (tot!=null?tot+' kg':''));
     }
@@ -6511,6 +6517,8 @@ function _beIcon(k, o){
   if(k==='cone') return '<svg width="22" height="24" viewBox="0 0 22 24"><path d="M11 3 L18 21 H4 Z" fill="#F57C00"/></svg>';
   if(k==='zone') return '<svg width="34" height="24" viewBox="0 0 34 24"><rect x="3" y="4" width="28" height="16" rx="3" fill="none" stroke="#F57C00" stroke-width="2" stroke-dasharray="4 3"/></svg>';
   if(k==='note') return '<svg width="26" height="20" viewBox="0 0 26 20"><rect x="2" y="2" width="22" height="16" rx="2" fill="#fff" stroke="#9fb3c8" stroke-dasharray="3 2"/></svg>';
+  // pile de disques (vue de dessus) : une paire de disques posée au sol, couleur IWF
+  if(k==='plate'){ var pc=(BUILD_PLATE[o.kg]||'#888'); var hh=14+(BUILD_PLATE_H[o.kg]||30)/5; return '<svg width="30" height="34" viewBox="0 0 30 34"><rect x="6" y="'+((34-hh)/2).toFixed(1)+'" width="8" height="'+hh.toFixed(1)+'" rx="2" fill="'+pc+'" stroke="#0a1322" stroke-width="1"/><rect x="16" y="'+((34-hh)/2).toFixed(1)+'" width="8" height="'+hh.toFixed(1)+'" rx="2" fill="'+pc+'" stroke="#0a1322" stroke-width="1"/></svg>'; }
   return '<span style="font-size:10px;color:#4a5568">'+_beEsc(o.n||k)+'</span>';
 }
 
@@ -6520,6 +6528,14 @@ function _beLibrary(){
     'Barres & poids':[
       {k:'bar', n:'Barre ♂ 20 kg', kg:60, barKg:20},
       {k:'bar', n:'Barre ♀ 15 kg', kg:42.5, barKg:15}
+    ],
+    'Disques (montée en charge)':[
+      {k:'plate', n:'Paire 25 kg', kg:25, val:'2×25'},
+      {k:'plate', n:'Paire 20 kg', kg:20, val:'2×20'},
+      {k:'plate', n:'Paire 15 kg', kg:15, val:'2×15'},
+      {k:'plate', n:'Paire 10 kg', kg:10, val:'2×10'},
+      {k:'plate', n:'Paire 5 kg', kg:5, val:'2×5'},
+      {k:'plate', n:'Paire 2,5 kg', kg:2.5, val:'2×2,5'}
     ],
     'Kettlebells (couleur compét)':[
       {k:'kb', n:'KB 8 kg', kg:8, val:'8 kg'},
@@ -6573,7 +6589,7 @@ function _beItemInner(it){
     var side = it.plates ? it.plates.slice() : _fpPlatesList(it.kg, it.barKg);
     var total = it.plates ? _fpPlatesTotal(it.plates, it.barKg) : it.kg;
     // barre dessinée librement (pas de cadre), comme sur le plan officiel
-    return '<div class="be-box be-nobox">'+ _fpBarbellSVGFromPlates(side,{W:Math.max(78,it.w||96),H:36}) +'</div>'
+    return '<div class="be-box be-nobox">'+ _fpBarbellSVGFromPlates(side,{W:Math.max(78,it.w||96),H:36,barKg:it.barKg}) +'</div>'
          + '<div class="be-cap">'+_beEsc(it.name||'Barre')+'</div><div class="be-sub">'+total+' kg</div>';
   }
   if(it.html){ return '<div class="be-box">'+it.html+'</div>'+(it.name?'<div class="be-cap">'+_beEsc(it.name)+'</div>':'')+(it.val?'<div class="be-sub">'+_beEsc(it.val)+'</div>':''); }
@@ -6975,7 +6991,7 @@ function _beChipDragStart(e, chip){
   }
   document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
 }
-function _beSizeFor(k){ var m={bar:[90,40],db:[52,34],kb:[36,44],wb:[40,46],sled:[48,40],row:[60,36],bike:[52,44],assault:[54,44],echobike:[54,44],bikeerg:[54,44],runner:[50,40],ski:[44,48],box:[46,44],ghd:[52,38],rings:[36,44],cone:[30,40],zone:[70,48],note:[46,24]}; return m[k]||[50,44]; }
+function _beSizeFor(k){ var m={bar:[90,40],plate:[34,40],db:[52,34],kb:[36,44],wb:[40,46],sled:[48,40],row:[60,36],bike:[52,44],assault:[54,44],echobike:[54,44],bikeerg:[54,44],runner:[50,40],ski:[44,48],box:[46,44],ghd:[52,38],rings:[36,44],cone:[30,40],zone:[70,48],note:[46,24]}; return m[k]||[50,44]; }
 function _beAdd(item,x,y){
   if(item.k==='susp'){ var sid='susp'+(BE.idc++); BE.susps.push({id:sid,name:item.n,x:Math.max(0,x-30),origin:'manual'}); _beRenderSusp(BE.susps[BE.susps.length-1]); _beSelect(sid,'susp'); _beDirty(); if(typeof toast==='function')toast('Sur le rack : '+item.n); return; }
   var sz=_beSizeFor(item.k); var id='new'+(BE.idc++);
@@ -6984,7 +7000,7 @@ function _beAdd(item,x,y){
   var nx=Math.max(2, (x||0)-sz[0]/2); if(!isFinite(nx)) nx=10;
   var o={id:id,k:item.k,name:item.n,val:item.val||'',x:nx,y:ny,w:sz[0],h:sz[1],rot:0,isNew:true};
   if(item.k==='bar'){ o.kg=item.kg||60; o.barKg=item.barKg||20; o.plates=null; }
-  if(item.k==='kb'||item.k==='db'){ o.kg=item.kg!=null?item.kg:_beNum(item.val); }
+  if(item.k==='kb'||item.k==='db'||item.k==='plate'){ o.kg=item.kg!=null?item.kg:_beNum(item.val); }
   if(item.k==='cone'||item.k==='zone'||item.k==='note'){ o.isExtra=true; o.kind=(item.k==='note'?'note':'target'); }
   BE.items.push(o); _beRenderItem(o); _beSelect(id,'item'); _beDirty(); if(typeof toast==='function')toast('Ajouté : '+item.n);
 }
@@ -7067,15 +7083,46 @@ function _beBarEditorHTML(o){
   var pickHTML=picks.map(function(p){ var light=(p===5||p===1.25); return '<div class="be-pbtn'+(light?' lp':'')+'" style="background:'+(BUILD_PLATE[p]||'#888')+'" oncontextmenu="return _bePick(event,'+p+',true)" onclick="_bePick(event,'+p+',false)">'+p+'</div>'; }).join('');
   return '<label style="display:block;font-size:10.5px;font-weight:800;color:#5a6b82;margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px">Barre — disques</label>'
     +'<div class="be-barmode"><button id="be-bm-auto" class="'+(mode==='auto'?'on':'')+'" onclick="_beBarMode(\'auto\')">Auto (poids)</button><button id="be-bm-man" class="'+(mode==='man'?'on':'')+'" onclick="_beBarMode(\'man\')">Créer à la main</button></div>'
-    +'<div class="be-platebar">'+(side.length?_fpBarbellSVGFromPlates(side,{W:150,H:38}):'<span style="font-size:11px;color:#8aa0b8">barre à vide</span>')+'</div>'
+    +'<div class="be-platebar">'+(side.length?_fpBarbellSVGFromPlates(side,{W:150,H:38,barKg:o.barKg}):'<span style="font-size:11px;color:#8aa0b8">barre à vide</span>')+'</div>'
     +'<div class="be-bartotal">'+total+' kg</div>'
     +'<div class="be-barside">'+(side.length?('par côté : '+side.join(' + ')+' kg'):'')+'</div>'
     +(mode==='auto'
-      ? '<div class="be-field"><label>Charge totale (kg)</label><input id="be-f-kg" type="number" step="0.5" value="'+o.kg+'" oninput="_beBarKg(this.value)"></div>'
+      ? '<div class="be-field"><label>Charge totale (kg)</label><input id="be-f-kg" type="number" step="0.5" value="'+o.kg+'" oninput="_beBarKgLive(this.value)" onchange="_beBarKgCommit(this.value)" onblur="_beBarKgCommit(this.value)"></div>'
       : '<div style="font-size:10px;color:#8aa0b8;margin-bottom:6px;line-height:1.5">Clic = +1 disque / côté · Clic droit = retirer</div><div class="be-ppick">'+pickHTML+'</div><div class="be-field"><label>Poids de la barre</label><select id="be-f-barkg" onchange="_beBarBar(this.value)"><option value="20"'+(o.barKg==20?' selected':'')+'>Barre ♂ 20 kg</option><option value="15"'+(o.barKg==15?' selected':'')+'>Barre ♀ 15 kg</option><option value="10"'+(o.barKg==10?' selected':'')+'>Technique 10 kg</option></select></div>');
 }
 function _beBarMode(m){ var o=_beSelObj(); if(!o)return; o.barMode=m; if(m==='man'&&!o.plates)o.plates=_fpPlatesList(o.kg,o.barKg); _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty(); }
-function _beBarKg(v){ var o=_beSelObj(); if(!o)return; o.kg=Math.max(o.barKg,+v||o.barKg); _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty(); }
+// ★ Saisie de la charge : on NE reconstruit PAS l'inspecteur (sinon le champ se
+//   recrée et perd le focus → la saisie saute / la sélection se ferme). On met à
+//   jour en place le dessin de la barre + l'aperçu, et on tolère un champ vide.
+function _beBarKgLive(v){
+  var o=_beSelObj(); if(!o)return;
+  var raw=String(v==null?'':v).trim();
+  if(raw===''){ return; }            // champ vidé pendant la frappe : on attend la nouvelle valeur
+  var n=parseFloat(raw.replace(',','.')); if(!isFinite(n)) return;
+  o.kg=Math.max(o.barKg, n);
+  _beRenderItem(o); _beSyncSiblings(o);
+  _beUpdateBarPreview(o);            // met à jour l'aperçu dans le panneau SANS le reconstruire
+  _beDirty();
+}
+// à la sortie du champ (blur) : on normalise (vide → poids de barre mini) puis on
+//   peut reconstruire proprement l'inspecteur.
+function _beBarKgCommit(v){
+  var o=_beSelObj(); if(!o)return;
+  var n=parseFloat(String(v==null?'':v).replace(',','.')); if(!isFinite(n)) n=o.barKg;
+  o.kg=Math.max(o.barKg, n);
+  _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty();
+}
+// garde l'ancien nom pour compat (utilisé nulle part d'autre)
+function _beBarKg(v){ _beBarKgCommit(v); }
+// met à jour l'aperçu de barre + total dans le panneau, sans reconstruire le champ
+function _beUpdateBarPreview(o){
+  if(!o) return;
+  var side = (o.barMode==='man'&&o.plates) ? o.plates.slice() : _fpPlatesList(o.kg,o.barKg);
+  var total = (o.barMode==='man'&&o.plates) ? _fpPlatesTotal(o.plates,o.barKg) : o.kg;
+  var pb=document.querySelector('#be-insp .be-platebar'); if(pb) pb.innerHTML=side.length?_fpBarbellSVGFromPlates(side,{W:150,H:38,barKg:o.barKg}):'<span style="font-size:11px;color:#8aa0b8">barre à vide</span>';
+  var bt=document.querySelector('#be-insp .be-bartotal'); if(bt) bt.textContent=total+' kg';
+  var bs=document.querySelector('#be-insp .be-barside'); if(bs) bs.textContent=side.length?('par côté : '+side.join(' + ')+' kg'):'';
+}
 function _beBarBar(v){ var o=_beSelObj(); if(!o)return; o.barKg=+v; if(o.barMode!=='man') o.kg=Math.max(o.kg,o.barKg); _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty(); }
 function _bePick(ev,p,remove){ ev.preventDefault(); var o=_beSelObj(); if(!o)return false; if(o.barMode!=='man'){ o.barMode='man'; if(!o.plates)o.plates=_fpPlatesList(o.kg,o.barKg); }
   if(remove){ var idx=o.plates.lastIndexOf(p); if(idx>=0)o.plates.splice(idx,1); } else { o.plates.push(p); o.plates.sort(function(a,b){return b-a;}); }
