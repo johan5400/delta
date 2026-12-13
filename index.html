@@ -1595,12 +1595,20 @@ function checkPassword(){
 
 <div id="printcenter" class="sheet">
   <style>
-    #printcenter .pc-sec-h{font-size:13px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;margin:26px 0 12px;display:flex;align-items:center;gap:9px;scroll-margin-top:16px}
-    #printcenter .pc-sec-h .pc-ic{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;font-size:14px}
-    #printcenter .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-bottom:8px;align-items:stretch}
-    #printcenter .card{display:flex;flex-direction:column}
-    #printcenter .pc-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
-    #printcenter .pc-nav a{font-size:11.5px;font-weight:800;color:var(--ink2);background:var(--s2,#F1F5F9);border:1px solid var(--brd2);border-radius:999px;padding:7px 13px;text-decoration:none;white-space:nowrap;transition:.12s}
+    #printcenter .pc-sec{margin:0 0 30px}
+    #printcenter .pc-sec-h{font-size:12px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;margin:0 0 14px;display:flex;align-items:center;gap:10px;scroll-margin-top:16px;padding-bottom:9px;border-bottom:1px solid var(--brd2)}
+    #printcenter .pc-sec-h .pc-ic{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9px;font-size:15px;flex-shrink:0}
+    #printcenter .pc-sec-h .pc-sub{margin-left:auto;font-size:10px;font-weight:600;color:var(--ink3);letter-spacing:0;text-transform:none}
+    #printcenter .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:14px;align-items:stretch}
+    #printcenter .pc-grid .card{display:flex;flex-direction:column;margin:0;padding:16px}
+    #printcenter .pc-grid .card .sh-card-title{font-size:13.5px;font-weight:800;margin-bottom:7px;line-height:1.25}
+    #printcenter .pc-grid .card .pc-desc{font-size:11px;color:var(--ink2);line-height:1.45;margin-bottom:12px;flex:1}
+    #printcenter .pc-grid .card .pc-field{margin-bottom:10px}
+    #printcenter .pc-grid .card .pc-field > div:first-child{font-size:10px;font-weight:800;color:var(--ink2);margin-bottom:6px}
+    #printcenter .pc-grid .card select{width:100%;border:1px solid var(--brd2);border-radius:8px;color:var(--ink);padding:9px 10px;font-size:12px;outline:none;font-family:inherit;background:var(--bg2,#0f1a2e)}
+    #printcenter .pc-grid .card .btn{width:100%;justify-content:center;font-size:12px;margin-top:auto}
+    #printcenter .pc-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
+    #printcenter .pc-nav a{font-size:11.5px;font-weight:800;color:var(--ink2);background:var(--s2,#F1F5F9);border:1px solid var(--brd2);border-radius:999px;padding:7px 13px;text-decoration:none;white-space:nowrap;transition:.12s;display:inline-flex;align-items:center;gap:5px}
     #printcenter .pc-nav a:hover{background:#1565C0;color:#fff;border-color:#1565C0}
   </style>
   <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;padding-bottom:14px;border-bottom:2px solid var(--brd2)">
@@ -1616,8 +1624,8 @@ function checkPassword(){
     <a href="#pc-plans">🗺️ Plans de zone</a>
     <a href="#pc-qr">📱 QR Codes</a>
     <a href="#pc-scorecards">📝 Scorecards</a>
-    <a href="#pc-results">🧾 Résultats par heat</a>
     <a href="#pc-staff">👥 Listes &amp; staff</a>
+    <a href="#pc-results">🧾 Résultats par heat</a>
   </div>
 
   <!-- ░░ PLANNING ░░ -->
@@ -1678,35 +1686,6 @@ function checkPassword(){
   </div>
 
   <!-- ░░ RÉSULTATS PAR HEAT (litiges) ░░ -->
-  <div class="pc-sec-h" id="pc-results" style="color:#1E88E5"><span class="pc-ic" style="background:rgba(30,136,229,.12)">🧾</span> Résultats par heat <span id="hs-count" style="color:var(--ink3);font-weight:800;letter-spacing:0;text-transform:none"></span></div>
-  <div class="card" style="margin-bottom:28px">
-    <div class="sh-card-title">🧾 Feuille de résultat détaillée de chaque heat (litiges)</div>
-    <div style="font-size:11px;color:var(--ink2);margin-bottom:10px">Une page A4 par heat terminé, la plus précise possible : WOD, catégorie, classement, juge <b>saisi + affecté</b>, score détaillé (no-reps, tie-breaks, hors course), heure/source/priorité de validation, réf. unique de feuille, synthèse, réclamation datée et signatures. Une ligne apparaît ici dès qu'un heat se termine.</div>
-    <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px;cursor:pointer">
-      <input type="checkbox" id="hs-auto" onchange="hsToggleAuto(this.checked)" style="margin-top:2px">
-      <span>Générer la feuille automatiquement à la fin de chaque heat<br><span style="font-weight:600;font-size:10px;color:var(--ink3)">À activer sur l'ordinateur de l'imprimante. Attend que tous les scores soient validés (5 min maximum). Cet onglet doit rester ouvert.</span></span>
-    </label>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;margin:0 0 10px 26px">
-      <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--ink);cursor:pointer">
-        <input type="checkbox" id="hs-doprint" checked onchange="hsSetDoPrint(this.checked)"> 🖨️ Ouvrir l'impression
-      </label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--ink);cursor:pointer">
-        <input type="checkbox" id="hs-dodl" onchange="hsSetDoDownload(this.checked)"> 💾 Enregistrer le fichier
-      </label>
-    </div>
-    <div style="font-size:10px;color:var(--ink3);background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;padding:7px 10px;margin:0 0 12px 0;line-height:1.5">
-      <b>💾 Fichier :</b> chaque feuille est enregistrée dans le dossier <b>Téléchargements</b>, nommée <code style="font-size:10px">EVT_Jour_WOD_Heat_Catégorie.html</code> (ex. <code style="font-size:10px">FOC-2026_J1_WOD3_Heat03_RX-H-H.html</code>) pour t'y retrouver.<br>Un navigateur ne peut pas créer de dossier sur le Bureau tout seul ; pour les regrouper, choisis une fois un dossier de téléchargement dédié dans Chrome (Paramètres → Téléchargements), ou coche « Demander où enregistrer ».
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-      <select id="hs-day-select" style="background:#EFF6FF;border:1px solid var(--brd2);border-radius:8px;color:var(--ink);padding:8px 10px;font-size:12px;outline:none;font-family:inherit">
-        <option value="all">Tous les jours</option><option value="1">Jour 1</option><option value="2">Jour 2</option>
-      </select>
-      <button class="btn btn-blue" onclick="hsPrintAll()" style="font-size:12px">🖨️ Imprimer tous les heats terminés</button>
-      <button class="btn" onclick="hsRenderList()" style="font-size:12px">🔄 Actualiser</button>
-    </div>
-    <div id="hs-list" style="max-height:340px;overflow:auto"></div>
-  </div>
-
   <!-- ░░ QR CODES ░░ -->
   <div class="pc-sec-h" id="pc-qr" style="color:#059669"><span class="pc-ic" style="background:rgba(5,150,105,.12)">📱</span> QR Codes</div>
   <div class="pc-grid">
@@ -1830,6 +1809,36 @@ function checkPassword(){
       <button class="btn btn-purple" onclick="printBenevolesPlanning()" style="width:100%;justify-content:center;font-size:12px">🖨️ Imprimer</button>
     </div>
   </div>
+
+  <div class="pc-sec-h" id="pc-results" style="color:#1E88E5"><span class="pc-ic" style="background:rgba(30,136,229,.12)">🧾</span> Résultats par heat <span id="hs-count" style="color:var(--ink3);font-weight:800;letter-spacing:0;text-transform:none"></span></div>
+  <div class="card" style="margin-bottom:28px">
+    <div class="sh-card-title">🧾 Feuille de résultat détaillée de chaque heat (litiges)</div>
+    <div style="font-size:11px;color:var(--ink2);margin-bottom:10px">Une page A4 par heat terminé, la plus précise possible : WOD, catégorie, classement, juge <b>saisi + affecté</b>, score détaillé (no-reps, tie-breaks, hors course), heure/source/priorité de validation, réf. unique de feuille, synthèse, réclamation datée et signatures. Une ligne apparaît ici dès qu'un heat se termine.</div>
+    <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px;cursor:pointer">
+      <input type="checkbox" id="hs-auto" onchange="hsToggleAuto(this.checked)" style="margin-top:2px">
+      <span>Générer la feuille automatiquement à la fin de chaque heat<br><span style="font-weight:600;font-size:10px;color:var(--ink3)">À activer sur l'ordinateur de l'imprimante. Attend que tous les scores soient validés (5 min maximum). Cet onglet doit rester ouvert.</span></span>
+    </label>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin:0 0 10px 26px">
+      <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--ink);cursor:pointer">
+        <input type="checkbox" id="hs-doprint" checked onchange="hsSetDoPrint(this.checked)"> 🖨️ Ouvrir l'impression
+      </label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--ink);cursor:pointer">
+        <input type="checkbox" id="hs-dodl" onchange="hsSetDoDownload(this.checked)"> 💾 Enregistrer le fichier
+      </label>
+    </div>
+    <div style="font-size:10px;color:var(--ink3);background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;padding:7px 10px;margin:0 0 12px 0;line-height:1.5">
+      <b>💾 Fichier :</b> chaque feuille est enregistrée dans le dossier <b>Téléchargements</b>, nommée <code style="font-size:10px">EVT_Jour_WOD_Heat_Catégorie.html</code> (ex. <code style="font-size:10px">FOC-2026_J1_WOD3_Heat03_RX-H-H.html</code>) pour t'y retrouver.<br>Un navigateur ne peut pas créer de dossier sur le Bureau tout seul ; pour les regrouper, choisis une fois un dossier de téléchargement dédié dans Chrome (Paramètres → Téléchargements), ou coche « Demander où enregistrer ».
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <select id="hs-day-select" style="background:#EFF6FF;border:1px solid var(--brd2);border-radius:8px;color:var(--ink);padding:8px 10px;font-size:12px;outline:none;font-family:inherit">
+        <option value="all">Tous les jours</option><option value="1">Jour 1</option><option value="2">Jour 2</option>
+      </select>
+      <button class="btn btn-blue" onclick="hsPrintAll()" style="font-size:12px">🖨️ Imprimer tous les heats terminés</button>
+      <button class="btn" onclick="hsRenderList()" style="font-size:12px">🔄 Actualiser</button>
+    </div>
+    <div id="hs-list" style="max-height:340px;overflow:auto"></div>
+  </div>
+
 </div>
 
 <div id="mailcenter" class="sheet">
