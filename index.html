@@ -6455,10 +6455,17 @@ function _beLibrary(){
       {k:'bar', n:'Barre ♀ 15 kg', kg:42.5, barKg:15}
     ],
     'Kettlebells (couleur compét)':[
+      {k:'kb', n:'KB 8 kg', kg:8, val:'8 kg'},
+      {k:'kb', n:'KB 12 kg', kg:12, val:'12 kg'},
       {k:'kb', n:'KB 16 kg', kg:16, val:'16 kg'},
       {k:'kb', n:'KB 20 kg', kg:20, val:'20 kg'},
       {k:'kb', n:'KB 24 kg', kg:24, val:'24 kg'},
-      {k:'kb', n:'KB 32 kg', kg:32, val:'32 kg'}
+      {k:'kb', n:'KB 28 kg', kg:28, val:'28 kg'},
+      {k:'kb', n:'KB 32 kg', kg:32, val:'32 kg'},
+      {k:'kb', n:'KB 36 kg', kg:36, val:'36 kg'},
+      {k:'kb', n:'KB 40 kg', kg:40, val:'40 kg'},
+      {k:'kb', n:'KB 44 kg', kg:44, val:'44 kg'},
+      {k:'kb', n:'KB 48 kg', kg:48, val:'48 kg'}
     ],
     'Haltères / Wall ball':[
       {k:'db', n:'Haltères 22,5', kg:22.5, val:'2×22,5'},
@@ -6518,7 +6525,7 @@ function openBuildEditor(){
 
   // échelle : on garde la géométrie du plan (PLAN_W/H), agrandie pour le plein écran
   BE.PLAN_W=L.PLAN_W; BE.PLAN_H=L.PLAN_H; BE.padX=L.padX; BE.gap=L.gap; BE.laneW=L.laneW;
-  BE.wallY=L.wallY; BE.rackLineY=L.rackLineY; BE.lanes=L.lanes;
+  BE.wallY=L.wallY; BE.rackLineY=L.rackLineY; BE.lanes=L.lanes; BE.HEAD=(L.HEAD!=null?L.HEAD:26);
 
   // items éditables = ceux résolus par renderBuildPlan, SANS le rig-pill "tractions"
   //   (il devient une pastille de suspension) et en séparant les barres.
@@ -6837,7 +6844,10 @@ function _beSizeFor(k){ var m={bar:[90,40],db:[52,34],kb:[36,44],wb:[40,46],sled
 function _beAdd(item,x,y){
   if(item.k==='susp'){ var sid='susp'+(BE.idc++); BE.susps.push({id:sid,name:item.n,x:Math.max(0,x-30),origin:'manual'}); _beRenderSusp(BE.susps[BE.susps.length-1]); _beSelect(sid,'susp'); _beDirty(); if(typeof toast==='function')toast('Sur le rack : '+item.n); return; }
   var sz=_beSizeFor(item.k); var id='new'+(BE.idc++);
-  var o={id:id,k:item.k,name:item.n,val:item.val||'',x:Math.max(2,x-sz[0]/2),y:Math.max(BE.HEAD,y-sz[1]/2),w:sz[0],h:sz[1],rot:0,isNew:true};
+  var top=(BE.HEAD!=null?BE.HEAD:26);
+  var ny=Math.max(top, (y||0)-sz[1]/2); if(!isFinite(ny)) ny=top+10;
+  var nx=Math.max(2, (x||0)-sz[0]/2); if(!isFinite(nx)) nx=10;
+  var o={id:id,k:item.k,name:item.n,val:item.val||'',x:nx,y:ny,w:sz[0],h:sz[1],rot:0,isNew:true};
   if(item.k==='bar'){ o.kg=item.kg||60; o.barKg=item.barKg||20; o.plates=null; }
   if(item.k==='kb'||item.k==='db'){ o.kg=item.kg!=null?item.kg:_beNum(item.val); }
   if(item.k==='cone'||item.k==='zone'||item.k==='note'){ o.isExtra=true; o.kind=(item.k==='note'?'note':'target'); }
