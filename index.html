@@ -1810,33 +1810,36 @@ function checkPassword(){
     </div>
   </div>
 
-  <div class="pc-sec-h" id="pc-results" style="color:#1E88E5"><span class="pc-ic" style="background:rgba(30,136,229,.12)">🧾</span> Résultats par heat <span id="hs-count" style="color:var(--ink3);font-weight:800;letter-spacing:0;text-transform:none"></span></div>
-  <div class="card" style="margin-bottom:28px">
-    <div class="sh-card-title">🧾 Feuille de résultat détaillée de chaque heat (litiges)</div>
-    <div style="font-size:11px;color:var(--ink2);margin-bottom:10px">Une page A4 par heat terminé, la plus précise possible : WOD, catégorie, classement, juge <b>saisi + affecté</b>, score détaillé (no-reps, tie-breaks, hors course), heure/source/priorité de validation, réf. unique de feuille, synthèse, réclamation datée et signatures. Une ligne apparaît ici dès qu'un heat se termine.</div>
-    <label style="display:flex;align-items:flex-start;gap:8px;font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px;cursor:pointer">
-      <input type="checkbox" id="hs-auto" onchange="hsToggleAuto(this.checked)" style="margin-top:2px">
-      <span>Générer la feuille automatiquement à la fin de chaque heat<br><span style="font-weight:600;font-size:10px;color:var(--ink3)">À activer sur l'ordinateur de l'imprimante. Attend que tous les scores soient validés (5 min maximum). Cet onglet doit rester ouvert.</span></span>
-    </label>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;margin:0 0 10px 26px">
-      <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--ink);cursor:pointer">
-        <input type="checkbox" id="hs-doprint" checked onchange="hsSetDoPrint(this.checked)"> 🖨️ Ouvrir l'impression
+  <div class="pc-sec-h" id="pc-results" style="color:#1E88E5"><span class="pc-ic" style="background:rgba(30,136,229,.12)">🧾</span> Résultats par heat <span class="pc-sub" id="hs-count"></span></div>
+  <div class="pc-grid">
+    <div class="card">
+      <div class="sh-card-title">🧾 Feuilles de résultat (litiges)</div>
+      <div class="pc-desc">Une page A4 par heat terminé : WOD, classement, juge, score détaillé, validation, synthèse, réclamation et signatures.</div>
+      <div class="pc-field">
+        <div>Jour</div>
+        <select id="hs-day-select" style="background:#EFF6FF"><option value="all">Tous les jours</option><option value="1">Jour 1</option><option value="2">Jour 2</option></select>
+      </div>
+      <button class="btn btn-blue" onclick="hsPrintAll()">🖨️ Imprimer les heats terminés</button>
+    </div>
+    <div class="card">
+      <div class="sh-card-title">⚙️ Génération automatique</div>
+      <div class="pc-desc">Génère la feuille toute seule à la fin de chaque heat (sur l'ordinateur de l'imprimante, cet onglet ouvert).</div>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:11.5px;font-weight:700;color:var(--ink);margin-bottom:9px;cursor:pointer">
+        <input type="checkbox" id="hs-auto" onchange="hsToggleAuto(this.checked)" style="margin-top:2px">
+        <span>Activer la génération auto</span>
       </label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:var(--ink);cursor:pointer">
-        <input type="checkbox" id="hs-dodl" onchange="hsSetDoDownload(this.checked)"> 💾 Enregistrer le fichier
-      </label>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin:0 0 4px 4px">
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--ink);cursor:pointer"><input type="checkbox" id="hs-doprint" checked onchange="hsSetDoPrint(this.checked)"> 🖨️ Imprimer</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--ink);cursor:pointer"><input type="checkbox" id="hs-dodl" onchange="hsSetDoDownload(this.checked)"> 💾 Enregistrer</label>
+      </div>
+      <div style="font-size:9.5px;color:var(--ink3);margin-top:auto;padding-top:8px;line-height:1.45">💾 Fichiers rangés dans <b>Téléchargements</b> (ex. <code style="font-size:9px">FOC-2026_J1_WOD3_Heat03.html</code>).</div>
     </div>
-    <div style="font-size:10px;color:var(--ink3);background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;padding:7px 10px;margin:0 0 12px 0;line-height:1.5">
-      <b>💾 Fichier :</b> chaque feuille est enregistrée dans le dossier <b>Téléchargements</b>, nommée <code style="font-size:10px">EVT_Jour_WOD_Heat_Catégorie.html</code> (ex. <code style="font-size:10px">FOC-2026_J1_WOD3_Heat03_RX-H-H.html</code>) pour t'y retrouver.<br>Un navigateur ne peut pas créer de dossier sur le Bureau tout seul ; pour les regrouper, choisis une fois un dossier de téléchargement dédié dans Chrome (Paramètres → Téléchargements), ou coche « Demander où enregistrer ».
+    <div class="card">
+      <div class="sh-card-title">📑 Heats terminés</div>
+      <div class="pc-desc">La liste des heats terminés apparaît ici au fur et à mesure. Imprime-les un par un.</div>
+      <button class="btn" onclick="hsRenderList()" style="margin-bottom:10px">🔄 Actualiser la liste</button>
+      <div id="hs-list" style="max-height:230px;overflow:auto;border-top:1px solid var(--brd2);padding-top:8px"></div>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-      <select id="hs-day-select" style="background:#EFF6FF;border:1px solid var(--brd2);border-radius:8px;color:var(--ink);padding:8px 10px;font-size:12px;outline:none;font-family:inherit">
-        <option value="all">Tous les jours</option><option value="1">Jour 1</option><option value="2">Jour 2</option>
-      </select>
-      <button class="btn btn-blue" onclick="hsPrintAll()" style="font-size:12px">🖨️ Imprimer tous les heats terminés</button>
-      <button class="btn" onclick="hsRenderList()" style="font-size:12px">🔄 Actualiser</button>
-    </div>
-    <div id="hs-list" style="max-height:340px;overflow:auto"></div>
   </div>
 
 </div>
