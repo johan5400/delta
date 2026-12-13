@@ -1594,16 +1594,35 @@ function checkPassword(){
 </div>
 
 <div id="printcenter" class="sheet">
-  <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;padding-bottom:14px;border-bottom:2px solid var(--brd2)">
+  <style>
+    #printcenter .pc-sec-h{font-size:13px;font-weight:900;letter-spacing:1.4px;text-transform:uppercase;margin:26px 0 12px;display:flex;align-items:center;gap:9px;scroll-margin-top:16px}
+    #printcenter .pc-sec-h .pc-ic{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;font-size:14px}
+    #printcenter .pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-bottom:8px;align-items:stretch}
+    #printcenter .card{display:flex;flex-direction:column}
+    #printcenter .pc-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+    #printcenter .pc-nav a{font-size:11.5px;font-weight:800;color:var(--ink2);background:var(--s2,#F1F5F9);border:1px solid var(--brd2);border-radius:999px;padding:7px 13px;text-decoration:none;white-space:nowrap;transition:.12s}
+    #printcenter .pc-nav a:hover{background:#1565C0;color:#fff;border-color:#1565C0}
+  </style>
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;padding-bottom:14px;border-bottom:2px solid var(--brd2)">
     <div style="flex:1">
       <div style="font-size:20px;font-weight:900;color:var(--ink);letter-spacing:.3px">🖨️ Centre d'impression</div>
-      <div style="font-size:11px;color:var(--ink3);margin-top:3px;font-weight:600">Tout ce qui est imprimable, regroupé ici : planning, QR codes, scorecards, listes.</div>
+      <div style="font-size:11px;color:var(--ink3);margin-top:3px;font-weight:600">Tout ce qui est imprimable, regroupé ici. Clique une section pour y aller.</div>
     </div>
   </div>
 
+  <!-- Accès rapide -->
+  <div class="pc-nav">
+    <a href="#pc-planning">📋 Planning</a>
+    <a href="#pc-plans">🗺️ Plans de zone</a>
+    <a href="#pc-qr">📱 QR Codes</a>
+    <a href="#pc-scorecards">📝 Scorecards</a>
+    <a href="#pc-results">🧾 Résultats par heat</a>
+    <a href="#pc-staff">👥 Listes &amp; staff</a>
+  </div>
+
   <!-- ░░ PLANNING ░░ -->
-  <div style="font-size:12px;font-weight:900;color:#1E88E5;letter-spacing:1.5px;text-transform:uppercase;margin:8px 0 12px;display:flex;align-items:center;gap:8px"><span>📋</span> Planning</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:28px;align-items:stretch">
+  <div class="pc-sec-h" id="pc-planning" style="color:#1E88E5"><span class="pc-ic" style="background:rgba(30,136,229,.12)">📋</span> Planning</div>
+  <div class="pc-grid">
     <div class="card" style="display:flex;flex-direction:column">
       <div class="sh-card-title">📋 Planning par WOD</div>
       <div style="font-size:11px;color:var(--ink2);margin-bottom:12px;flex:1">Catégories, heats, horaires, équipes et juges, WOD par WOD.</div>
@@ -1639,8 +1658,27 @@ function checkPassword(){
     </div>
   </div>
 
+  <!-- ░░ PLANS DE ZONE (BUILD) ░░ -->
+  <div class="pc-sec-h" id="pc-plans" style="color:#0E9F6E"><span class="pc-ic" style="background:rgba(14,159,110,.12)">🗺️</span> Plans de zone (Build)</div>
+  <div class="pc-grid">
+    <div class="card">
+      <div class="sh-card-title">🗺️ Tous les plans de zone</div>
+      <div style="font-size:11px;color:var(--ink2);margin-bottom:12px;flex:1">Le plan de matériel de <b>chaque heat</b> généré dans Build (ergos, barres, rack, couloirs) + le montage par lane. Une page A4 paysage par heat, prêt pour les bénévoles.</div>
+      <button class="btn" onclick="printBuildPlans('all')" style="width:100%;justify-content:center;font-size:12px;background:linear-gradient(135deg,#0E9F6E,#10B981);color:#fff">🖨️ Imprimer tous les plans</button>
+    </div>
+    <div class="card">
+      <div class="sh-card-title">📍 Plan d'un heat précis</div>
+      <div style="font-size:11px;color:var(--ink2);margin-bottom:12px;flex:1">Imprime le plan de zone d'un seul heat (celui que tu choisis).</div>
+      <div style="margin-bottom:10px">
+        <div style="font-size:10px;font-weight:800;color:var(--ink2);margin-bottom:6px">Heat</div>
+        <select id="print-build-select" onfocus="fillPrintBuildSelect()" style="width:100%;background:#ECFDF5;border:1px solid var(--brd2);border-radius:8px;color:var(--ink);padding:9px 10px;font-size:12px;outline:none;font-family:inherit"><option value="">Choisis un heat…</option></select>
+      </div>
+      <button class="btn" onclick="printBuildPlans('one')" style="width:100%;justify-content:center;font-size:12px;background:linear-gradient(135deg,#0E9F6E,#10B981);color:#fff">🖨️ Imprimer ce plan</button>
+    </div>
+  </div>
+
   <!-- ░░ RÉSULTATS PAR HEAT (litiges) ░░ -->
-  <div style="font-size:12px;font-weight:900;color:#1E88E5;letter-spacing:1.5px;text-transform:uppercase;margin:8px 0 12px;display:flex;align-items:center;gap:8px"><span>🧾</span> Résultats par heat <span id="hs-count" style="color:var(--ink3);font-weight:800"></span></div>
+  <div class="pc-sec-h" id="pc-results" style="color:#1E88E5"><span class="pc-ic" style="background:rgba(30,136,229,.12)">🧾</span> Résultats par heat <span id="hs-count" style="color:var(--ink3);font-weight:800;letter-spacing:0;text-transform:none"></span></div>
   <div class="card" style="margin-bottom:28px">
     <div class="sh-card-title">🧾 Feuille de résultat détaillée de chaque heat (litiges)</div>
     <div style="font-size:11px;color:var(--ink2);margin-bottom:10px">Une page A4 par heat terminé, la plus précise possible : WOD, catégorie, classement, juge <b>saisi + affecté</b>, score détaillé (no-reps, tie-breaks, hors course), heure/source/priorité de validation, réf. unique de feuille, synthèse, réclamation datée et signatures. Une ligne apparaît ici dès qu'un heat se termine.</div>
@@ -1670,8 +1708,8 @@ function checkPassword(){
   </div>
 
   <!-- ░░ QR CODES ░░ -->
-  <div style="font-size:12px;font-weight:900;color:#059669;letter-spacing:1.5px;text-transform:uppercase;margin:8px 0 12px;display:flex;align-items:center;gap:8px"><span>📱</span> QR Codes</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:28px;align-items:stretch">
+  <div class="pc-sec-h" id="pc-qr" style="color:#059669"><span class="pc-ic" style="background:rgba(5,150,105,.12)">📱</span> QR Codes</div>
+  <div class="pc-grid">
     <div class="card" style="display:flex;flex-direction:column">
       <div class="sh-card-title">⚖️ QR Juges</div>
       <div style="font-size:11px;color:var(--ink2);margin-bottom:12px;flex:1">Une planche avec le QR d'accès de chaque juge à son interface.</div>
@@ -1695,8 +1733,8 @@ function checkPassword(){
   </div>
 
   <!-- ░░ SCORECARDS ░░ -->
-  <div style="font-size:12px;font-weight:900;color:#EA580C;letter-spacing:1.5px;text-transform:uppercase;margin:8px 0 12px;display:flex;align-items:center;gap:8px"><span>📝</span> Scorecards</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-bottom:28px;align-items:stretch">
+  <div class="pc-sec-h" id="pc-scorecards" style="color:#EA580C"><span class="pc-ic" style="background:rgba(234,88,12,.12)">📝</span> Scorecards</div>
+  <div class="pc-grid">
     <div class="card" style="display:flex;flex-direction:column">
       <div class="sh-card-title">📝 Scorecards par WOD</div>
       <div style="font-size:11px;color:var(--ink2);margin-bottom:12px;flex:1">Feuilles de score à remplir par les juges, avec les équipes du WOD. Choisis le WOD.</div>
@@ -1722,8 +1760,8 @@ function checkPassword(){
   </div>
 
   <!-- ░░ LISTES & STAFF ░░ -->
-  <div style="font-size:12px;font-weight:900;color:#7C3AED;letter-spacing:1.5px;text-transform:uppercase;margin:8px 0 12px;display:flex;align-items:center;gap:8px"><span>👥</span> Listes & staff</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;align-items:stretch">
+  <div class="pc-sec-h" id="pc-staff" style="color:#7C3AED"><span class="pc-ic" style="background:rgba(124,58,237,.12)">👥</span> Listes &amp; staff</div>
+  <div class="pc-grid">
     <div class="card" style="display:flex;flex-direction:column">
       <div class="sh-card-title">🚨 Fiche réflexe</div>
       <div style="font-size:11px;color:var(--ink2);margin-bottom:12px;flex:1">Procédures et contacts d'urgence à afficher au PC course.</div>
@@ -7097,6 +7135,87 @@ function buildExportPDF(){
   else { var w=window.open('','_blank'); w.document.write(html); w.document.close(); setTimeout(function(){w.print();},300); }
 }
 
+/* ════════════════════════════════════════════════════════════════════════
+   🖨️ IMPRESSION DES PLANS DE ZONE (BUILD) — depuis le Centre d'impression.
+   Rend le plan de chaque heat sans ouvrir l'éditeur : on pointe le sélecteur
+   de heat, on appelle renderBuildPlan() (qui écrit #bld-canvas dans #build-body),
+   on capture le HTML, puis on restaure l'éditeur. 1 page A4 paysage / heat.
+   mode: 'all' (tous les heats) ou 'one' (le heat choisi dans #print-build-select).
+   ════════════════════════════════════════════════════════════════════════ */
+function _buildPlansCss(){
+  return '<style>@page{size:A4 landscape;margin:9mm}body{font-family:Arial,sans-serif;color:#0F1A2B;margin:0}'
+    + '.bp-page{page-break-after:always;padding:0 0 6px}.bp-page:last-child{page-break-after:auto}'
+    + '.bld-it{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}'
+    + '.fp-lab{font-size:8px;font-weight:700;color:#14213a;line-height:1.1;margin-top:2px;max-width:98px}'
+    + '.fp-sub{display:block;font-size:7px;font-weight:600;color:#7a8699}'
+    + '.fp-erg,.fp-gear,.fp-stat{color:#14213a}.fp-ceil,.fp-ceil .fp-lab{color:#5a3fb0}'
+    + '.fp-rigpill{display:inline-block;font-size:7px;font-weight:800;color:#fff;background:#111;border-radius:9px;padding:1px 6px;white-space:nowrap}'
+    + '.fp-note{background:#fff;border:1px dashed #9fb3c8;border-radius:6px;color:#14213a;font-size:8px;font-weight:700;padding:3px 5px}'
+    + '.fp-target{width:20px;height:20px;border-radius:50%;border:2px solid #d32f2f}'
+    + '.bchip{display:inline-block;font-size:10px;border:1px solid #cfd6e0;border-radius:6px;padding:3px 7px;margin:2px}'
+    + '#bld-canvas,.bp-canvas{position:relative;background:#fff;border:1px solid #cfd6e0;border-radius:6px}'
+    + '.bp-cols{display:grid;grid-template-columns:1.6fr .7fr;gap:14px;margin-top:8px}'
+    + '.bp-title{font-size:14px;font-weight:800;margin:6px 0 8px}'
+    + '.bp-montage-h{font-size:12px;font-weight:800;color:#b8860b;margin-bottom:8px}</style>';
+}
+function _ensureBuildHeatsLoaded(cb){
+  if((window.__BUILD_HEATS||[]).length){ cb(); return; }
+  // tenter la même résolution que renderBuild (local puis publié)
+  try{ if(typeof generateHeatsSilent==='function') generateHeatsSilent(); }catch(e){}
+  var heats=(window.HEATS_RESULT||[]).filter(Boolean);
+  if(heats.length){ window.__BUILD_HEATS=heats; cb(); return; }
+  if(typeof _buildLoadPublishedHeats==='function'){ _buildLoadPublishedHeats(function(fb){ if(fb&&fb.length) window.__BUILD_HEATS=fb; cb(); }); }
+  else cb();
+}
+function printBuildPlans(mode){
+  _ensureBuildHeatsLoaded(function(){
+    var heats=(window.__BUILD_HEATS||[]).filter(Boolean);
+    if(!heats.length){ if(typeof toast==='function')toast('Aucun heat à imprimer — génère le planning d\'abord','#E65100'); return; }
+    // s'assurer que les positions sauvegardées sont chargées
+    var go=function(){
+      var sel=document.getElementById('build-heat-select');
+      var savedVal=sel?sel.value:null;
+      var targets=[];
+      if(mode==='one'){ var ps=document.getElementById('print-build-select'); var idx=ps?parseInt(ps.value||0,10):0; targets=[idx]; }
+      else { targets=heats.map(function(_,i){return i;}); }
+      var pages='';
+      targets.forEach(function(idx){
+        var h=heats[idx]; if(!h) return;
+        if(sel){ sel.value=idx; }
+        try{ renderBuildPlan(); }catch(e){}
+        var canvas=document.getElementById('bld-canvas');
+        var mountCol=document.querySelector('#build-body .build-grid > div:last-child');
+        var planHTML=canvas?canvas.outerHTML:'';
+        var mountHTML=mountCol?mountCol.innerHTML:'';
+        var title='Plan de zone — '+(h.wodNom||(h.wodInfo&&h.wodInfo.nom)||'WOD')+' · Heat '+(h.catHeatNum||h.wodHeatNum||(idx+1))+' · '+(h.catName||h.catNom||'');
+        var header=(typeof _printHeaderHtml==='function')?_printHeaderHtml({sub:'Plan de zone · montage matériel'}):'<h2>'+title+'</h2>';
+        pages+='<div class="bp-page">'+header+'<div class="bp-title">'+escHtml(title)+'</div>'
+          +'<div class="bp-cols"><div>'+planHTML+'</div><div>'+mountHTML+'</div></div></div>';
+      });
+      // restaurer l'éditeur / la sélection
+      if(sel && savedVal!=null) sel.value=savedVal;
+      try{ if(document.getElementById('build') && document.getElementById('build').classList.contains('active') && typeof renderBuild==='function') renderBuild(); }catch(e){}
+      if(!pages){ if(typeof toast==='function')toast('Rien à imprimer','#E65100'); return; }
+      var html='<!doctype html><html><head><meta charset="utf-8"><title>Plans de zone</title>'+_buildPlansCss()+'</head><body>'+pages+'</body></html>';
+      if(typeof printHtmlInHiddenFrame==='function') printHtmlInHiddenFrame(html);
+      else { var w=window.open('','_blank'); w.document.write(html); w.document.close(); setTimeout(function(){w.print();},400); }
+    };
+    if(typeof _buildLoadPositions==='function' && !window._buildPosLoaded){ window._buildPosLoaded=true; _buildLoadPositions(go); }
+    else go();
+  });
+}
+// remplit le menu "un heat précis" du centre d'impression
+function fillPrintBuildSelect(){
+  var ps=document.getElementById('print-build-select'); if(!ps) return;
+  _ensureBuildHeatsLoaded(function(){
+    var heats=(window.__BUILD_HEATS||[]).filter(Boolean);
+    ps.innerHTML = heats.length ? heats.map(function(h,i){
+      var lb='Z'+(h.zone||h.catZone||1)+' · '+(h.wodNom||(h.wodInfo&&h.wodInfo.nom)||'WOD')+' · Heat '+(h.catHeatNum||h.wodHeatNum||(i+1))+' · '+(h.catName||h.catNom||'');
+      return '<option value="'+i+'">'+escHtml(lb.trim())+'</option>';
+    }).join('') : '<option value="">Aucun heat — génère le planning</option>';
+  });
+}
+
 function renderMatSummary(mat){
   var el=document.getElementById('mat-summary');if(!el)return;
   // Aggregate totals across all zones
@@ -11384,6 +11503,8 @@ function renderPrintCenter(){
   if(typeof fillBlankScCatSelect==='function') fillBlankScCatSelect();
   // ★ Feuilles de résultat par heat (litiges)
   if(typeof hsRenderList==='function') hsRenderList();
+  // ★ Plans de zone (Build) — menu "un heat précis"
+  if(typeof fillPrintBuildSelect==='function') fillPrintBuildSelect();
 }
 
 /* ════════════════════════════════════════════════════════════════════════
