@@ -473,8 +473,7 @@ body::before{
       <div class="banner-sub" id="urgenceSub">Prêt à geler — la reprise se choisit ensuite</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn auto" id="btn-urg-freeze" onclick="applyUrgence()">GELER ⏸</button>
-      <button class="btn start" id="btn-urg-resume" onclick="openResumeChoice()" style="display:none">REPRENDRE ▸</button>
+      <button class="btn start" id="btn-urg-resume" onclick="openResumeChoice()">REPRENDRE ▸</button>
     </div>
   </div>
 </div>
@@ -2502,7 +2501,11 @@ function _tkAutoBackup(reason){
 }
 
 function applyUrgence(){
-  if(!confirm('🚨 GELER LA COMPETITION ?\n\nTous les ecrans (juges, live, speaker) passent en pause et un message est diffuse a tous.\n\nUne sauvegarde de la base sera telechargee automatiquement.')) return;
+  // ★ GEL IMMÉDIAT, SANS CONFIRMATION : le bouton 🚨 ARRÊT URGENCE fige
+  //   la compétition dès le clic (plus de popup). On évite un double gel si
+  //   l'urgence est déjà active.
+  if(typeof urgence!=='undefined' && urgence.active){ return; }
+  try{ toast('🚨 COMPÉTITION GELÉE','#E8421A',4000); }catch(e){}
   [1,2].forEach(function(z){ _wkTimer.clear(zoneState[z].jtIv); var subEl=g('z'+z+'StatusSub'); if(subEl&&(subEl.textContent||'').indexOf('Forçage')!==-1)subEl.textContent=''; }); dbRef('system/urgence').set({active:true,ts:Date.now(),delay:0,resumeMode:'resume_exact',token:'foc2026zk'}); dbRef('system/broadcast').set({target:'all',message:'Compétition suspendue. Attendre les consignes du Timekeeper.',ts:Date.now(),source:'tkx',token:'foc2026zk'});
   // ★ Filet de sécurité : sauvegarde automatique de la base (sans confirmation).
   _tkAutoBackup('gel');
