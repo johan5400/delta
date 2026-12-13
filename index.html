@@ -6523,55 +6523,77 @@ function _beIcon(k, o){
 }
 
 // Définition de la bibliothèque latérale
+// fusionne une variante choisie dans l'entrée de base → item à poser
+function _beMergeVariant(base, v){
+  var o={}; Object.keys(base).forEach(function(key){ if(key!=='variants') o[key]=base[key]; });
+  if(v){ Object.keys(v).forEach(function(key){ if(key!=='lab') o[key]=v[key]; }); }
+  return o;
+}
+// l'utilisateur change la variante dans le menu d'une carte → maj icône + data-item
+function _beChipVariant(cid, idx){
+  var chip=document.getElementById(cid); if(!chip) return;
+  var base; try{ base=JSON.parse(decodeURIComponent(chip.getAttribute('data-base'))); }catch(e){ return; }
+  var v=(base.variants||[])[parseInt(idx,10)||0]; if(!v) return;
+  var eff=_beMergeVariant(base, v);
+  chip.setAttribute('data-item', encodeURIComponent(JSON.stringify(eff)));
+  var ic=chip.querySelector('.be-chip-ic'); if(ic) ic.innerHTML=_beIcon(eff.k, eff);
+}
+
+// Bibliothèque compacte : une carte par type de matériel, avec un menu déroulant
+// de variantes (poids / type). On choisit la variante PUIS on glisse.
+// variants[i] = {lab:'étiquette menu', ...champs à fusionner dans l'item posé}
 function _beLibrary(){
   return {
-    'Barres & poids':[
-      {k:'bar', n:'Barre ♂ 20 kg', kg:60, barKg:20},
-      {k:'bar', n:'Barre ♀ 15 kg', kg:42.5, barKg:15}
+    'Barre':[
+      {k:'bar', n:'Barre', variants:[
+        {lab:'♂ 20 kg (bleu)', n:'Barre ♂', kg:60, barKg:20},
+        {lab:'♀ 15 kg (rose)', n:'Barre ♀', kg:42.5, barKg:15},
+        {lab:'Technique 10 kg', n:'Barre technique', kg:10, barKg:10}
+      ]}
     ],
     'Disques (montée en charge)':[
-      {k:'plate', n:'Paire 25 kg', kg:25, val:'2×25'},
-      {k:'plate', n:'Paire 20 kg', kg:20, val:'2×20'},
-      {k:'plate', n:'Paire 15 kg', kg:15, val:'2×15'},
-      {k:'plate', n:'Paire 10 kg', kg:10, val:'2×10'},
-      {k:'plate', n:'Paire 5 kg', kg:5, val:'2×5'},
-      {k:'plate', n:'Paire 2,5 kg', kg:2.5, val:'2×2,5'}
+      {k:'plate', n:'Paire de disques', variants:[
+        {lab:'Paire 25 kg (rouge)', kg:25, val:'2×25'},
+        {lab:'Paire 20 kg (bleu)', kg:20, val:'2×20'},
+        {lab:'Paire 15 kg (jaune)', kg:15, val:'2×15'},
+        {lab:'Paire 10 kg (vert)', kg:10, val:'2×10'},
+        {lab:'Paire 5 kg (blanc)', kg:5, val:'2×5'},
+        {lab:'Paire 2,5 kg (noir)', kg:2.5, val:'2×2,5'},
+        {lab:'Paire 1,25 kg', kg:1.25, val:'2×1,25'}
+      ]}
     ],
-    'Kettlebells (couleur compét)':[
-      {k:'kb', n:'KB 8 kg', kg:8, val:'8 kg'},
-      {k:'kb', n:'KB 12 kg', kg:12, val:'12 kg'},
-      {k:'kb', n:'KB 16 kg', kg:16, val:'16 kg'},
-      {k:'kb', n:'KB 20 kg', kg:20, val:'20 kg'},
-      {k:'kb', n:'KB 24 kg', kg:24, val:'24 kg'},
-      {k:'kb', n:'KB 28 kg', kg:28, val:'28 kg'},
-      {k:'kb', n:'KB 32 kg', kg:32, val:'32 kg'},
-      {k:'kb', n:'KB 36 kg', kg:36, val:'36 kg'},
-      {k:'kb', n:'KB 40 kg', kg:40, val:'40 kg'},
-      {k:'kb', n:'KB 44 kg', kg:44, val:'44 kg'},
-      {k:'kb', n:'KB 48 kg', kg:48, val:'48 kg'}
+    'Kettlebell (couleur compét)':[
+      {k:'kb', n:'Kettlebell', variants:[8,12,16,20,24,28,32,36,40,44,48].map(function(w){ return {lab:w+' kg', kg:w, val:w+' kg'}; })}
     ],
-    'Haltères / Wall ball':[
-      {k:'db', n:'Haltères 22,5', kg:22.5, val:'2×22,5'},
-      {k:'db', n:'Haltères 15', kg:15, val:'2×15'},
-      {k:'wb', n:'Wall ball 9 kg', val:'9 kg'},
-      {k:'wb', n:'Wall ball 6 kg', val:'6 kg'}
+    'Haltères':[
+      {k:'db', n:'Haltères', variants:[5,7.5,10,12.5,15,17.5,20,22.5,25,30,35,40].map(function(w){ return {lab:(w+' kg (paire)').replace('.',','), kg:w, val:'2×'+String(w).replace('.',',')}; })}
     ],
-    'Ergomètres':[
-      {k:'row', n:'Rameur', val:'500 m'},
-      {k:'ski', n:'SkiErg', val:'20 cal'},
-      {k:'bikeerg', n:'BikeErg', val:'15 cal'},
-      {k:'assault', n:'Assault bike', val:'15 cal'},
-      {k:'echobike', n:'Echo bike', val:'15 cal'},
-      {k:'runner', n:'Air runner', val:'200 m'}
+    'Wall ball':[
+      {k:'wb', n:'Wall ball', variants:[4,6,9,10,14].map(function(w){ return {lab:w+' kg', kg:w, val:w+' kg'}; })}
+    ],
+    'Box jump':[
+      {k:'box', n:'Box jump', variants:[['50/60/70 cm','60 cm'],['50 cm','50 cm'],['60 cm','60 cm'],['75 cm','75 cm']].map(function(a){ return {lab:a[0], val:a[1]}; })}
+    ],
+    'Ergomètre':[
+      {k:'ergo', n:'Ergo', variants:[
+        {lab:'Rameur', k:'row', n:'Rameur', val:'500 m'},
+        {lab:'SkiErg', k:'ski', n:'SkiErg', val:'20 cal'},
+        {lab:'BikeErg', k:'bikeerg', n:'BikeErg', val:'15 cal'},
+        {lab:'Assault bike', k:'assault', n:'Assault bike', val:'15 cal'},
+        {lab:'Echo bike', k:'echobike', n:'Echo bike', val:'15 cal'},
+        {lab:'Air runner', k:'runner', n:'Air runner', val:'200 m'}
+      ]}
     ],
     'Suspension (sur le rack)':[
-      {k:'susp', n:'Tractions'},
-      {k:'susp', n:'Muscle-up anneaux'},
-      {k:'susp', n:'Corde à grimper'},
-      {k:'susp', n:'Toes-to-bar'}
+      {k:'susp', n:'Suspension', variants:[
+        {lab:'Tractions', n:'Tractions'},
+        {lab:'Muscle-up anneaux', n:'Muscle-up anneaux'},
+        {lab:'Corde à grimper', n:'Corde à grimper'},
+        {lab:'Toes-to-bar', n:'Toes-to-bar'},
+        {lab:'Soulevé (bar MU)', n:'Bar muscle-up'}
+      ]}
     ],
     'Structures / autres':[
-      {k:'box', n:'Box jump', val:'60 cm'},
       {k:'ghd', n:'GHD', val:''},
       {k:'sled', n:'Sled', val:''},
       {k:'rings', n:'Anneaux (sol)', val:''}
@@ -6667,8 +6689,21 @@ function _beRenderShell(){
   var old=document.getElementById('be-overlay'); if(old) old.remove();
   var L=BE.L;
   var lib=_beLibrary();
+  var _cidc=0;
   var libHTML=Object.keys(lib).map(function(sec){
     var chips=lib[sec].map(function(it){
+      if(it.variants && it.variants.length){
+        // carte compacte avec menu déroulant de variantes
+        var cid='be-chip'+(++_cidc);
+        // item effectif = base fusionnée avec la 1re variante (celle sélectionnée par défaut)
+        var v0=it.variants[0];
+        var eff0=_beMergeVariant(it, v0);
+        var opts=it.variants.map(function(v,i){ return '<option value="'+i+'">'+_beEsc(v.lab)+'</option>'; }).join('');
+        return '<div class="be-chip be-chip-wide" draggable="true" id="'+cid+'" data-base="'+encodeURIComponent(JSON.stringify(it))+'" data-item="'+encodeURIComponent(JSON.stringify(eff0))+'">'
+          + '<div class="be-chip-ic">'+_beIcon(eff0.k,eff0)+'</div><div class="be-chip-nm">'+_beEsc(it.n)+'</div>'
+          + '<select class="be-chip-sel" onpointerdown="event.stopPropagation()" onchange="_beChipVariant(\''+cid+'\',this.value)">'+opts+'</select>'
+          + '</div>';
+      }
       return '<div class="be-chip" draggable="true" data-item="'+encodeURIComponent(JSON.stringify(it))+'">'
         + '<div class="be-chip-ic">'+_beIcon(it.k,it)+'</div><div class="be-chip-nm">'+_beEsc(it.n)+'</div></div>';
     }).join('');
@@ -6756,6 +6791,9 @@ function _beInjectStyle(){
   +'.be-chip{border:1.5px solid #e4ebf3;border-radius:11px;background:#fbfdff;padding:9px 6px 7px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:grab;transition:.12s;user-select:none}'
   +'.be-chip:hover{border-color:#1565C0;box-shadow:0 4px 12px rgba(21,101,192,.12);transform:translateY(-1px)}'
   +'.be-chip-ic{height:30px;display:flex;align-items:center;justify-content:center}.be-chip-nm{font-size:10px;font-weight:800;color:#5a6b82;text-align:center;line-height:1.15}'
+  +'.be-chip.be-chip-wide{grid-column:span 2}'
+  +'.be-chip-sel{width:100%;margin-top:2px;border:1px solid #d7e0ea;border-radius:7px;background:#fff;color:#0f1726;font-size:11px;font-weight:700;padding:5px 7px;outline:none;cursor:pointer;font-family:inherit}'
+  +'.be-chip-sel:focus{border-color:#1565C0}'
   +'.be-stage{flex:1;position:relative;display:flex;flex-direction:column;min-width:0;background:radial-gradient(circle at 20% 10%,#f7fafd,#eef2f7)}'
   +'.be-tools{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid #e4ebf3;background:rgba(255,255,255,.7);flex-wrap:wrap}'
   +'.be-seg{display:inline-flex;border:1px solid #e4ebf3;border-radius:9px;overflow:hidden;background:#fff}'
