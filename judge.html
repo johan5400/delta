@@ -1230,6 +1230,53 @@ function showJudgeMessage(text){
 }
 var _tt=null;
 function toast(msg){ var el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(_tt); _tt=setTimeout(function(){el.classList.remove('show');},2200); }
+
+/* ─────────── ACCUEIL DU JUGE : Bonjour / Rebonjour + bon judging (phrase comique) ─────────── */
+var _judgeWelcomeShown=false;
+function _judgeWelcome(){
+  try{
+    if(_judgeWelcomeShown) return;
+    var prenom=(typeof FB_JUGE_PRENOM!=='undefined' && FB_JUGE_PRENOM && FB_JUGE_PRENOM!=='Juge') ? String(FB_JUGE_PRENOM).trim() : '';
+    if(!prenom) return;                 // on attend de connaître le nom
+    _judgeWelcomeShown=true;
+    // déjà venu ? (par prénom, sur cet appareil)
+    var key='foc-judge-greeted-'+prenom.toLowerCase();
+    var back=false; try{ back=!!localStorage.getItem(key); localStorage.setItem(key,String(Date.now())); }catch(e){}
+    var hi=(back?'Rebonjour':'Bonjour')+' '+prenom+' 👋';
+    var jokes=[
+      'Bon judging ! Souviens-toi : un no-rep fait grandir l’âme (celle de l’athlète). 😈',
+      'Bon judging ! Tes « up ! » vont faire transpirer plus que les burpees. 💦',
+      'Bon judging ! Aujourd’hui, c’est toi la loi. Mais sois une loi sympa. ⚖️😄',
+      'Bon judging ! Compte bien les reps… ou prépare-toi aux yeux doux des athlètes. 🥺',
+      'Bon judging ! Range la chaise, le vrai sport c’est de rester debout 3 heures. 🪑🚫',
+      'Bon judging ! No-rep avec le sourire, c’est la classe du juge pro. 😇',
+      'Bon judging ! Hydrate-toi : juger, ça creuse aussi. 💧',
+      'Bon judging ! Les athlètes mentent, le chrono jamais. Fais confiance au chrono. ⏱️',
+      'Bon judging ! Un bon juge voit tout… même le petit squat pas assez bas. 👀',
+      'Bon judging ! Que la force (et des genoux qui tiennent) soit avec toi. 🦵✨'
+    ];
+    var joke=jokes[Math.floor(Math.random()*jokes.length)];
+    // overlay
+    var ov=document.getElementById('judge-welcome');
+    if(!ov){
+      ov=document.createElement('div'); ov.id='judge-welcome';
+      ov.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,12,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;transition:opacity .25s';
+      ov.onclick=function(){ _judgeWelcomeHide(); };
+      document.body.appendChild(ov);
+    }
+    ov.innerHTML='<div style="max-width:420px;width:100%;background:linear-gradient(160deg,#10231a,#0c1a14);border:1px solid rgba(190,255,120,.28);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.5);padding:26px 24px;text-align:center" onclick="event.stopPropagation()">'
+      +'<div style="font-size:40px;line-height:1;margin-bottom:10px">🏋️‍♂️</div>'
+      +'<div style="font-size:24px;font-weight:900;color:#fff;letter-spacing:.3px;margin-bottom:10px">'+_jwEsc(hi)+'</div>'
+      +'<div style="font-size:14px;font-weight:600;color:#cfe8c0;line-height:1.5">'+_jwEsc(joke)+'</div>'
+      +'<button onclick="_judgeWelcomeHide()" style="margin-top:20px;padding:11px 22px;border:none;border-radius:12px;background:linear-gradient(135deg,#9be653,#6fcf2e);color:#05140a;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(120,210,60,.3)">C’est parti ! 💪</button>'
+      +'</div>';
+    requestAnimationFrame(function(){ ov.style.opacity='1'; });
+    clearTimeout(_judgeWelcomeTt); _judgeWelcomeTt=setTimeout(_judgeWelcomeHide, 7000);
+  }catch(e){}
+}
+var _judgeWelcomeTt=null;
+function _judgeWelcomeHide(){ var ov=document.getElementById('judge-welcome'); if(!ov)return; ov.style.opacity='0'; clearTimeout(_judgeWelcomeTt); setTimeout(function(){ if(ov&&ov.parentNode) ov.parentNode.removeChild(ov); },260); }
+function _jwEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 // ★ ÉQUIPE ABSENTE : le juge signale que la ligne n'a pas d'équipe → il est libéré
 //   et remonte comme renfort dispo côté admin (réaffectation des lignes orphelines).
 var _teamAbsent=false;
@@ -6674,11 +6721,13 @@ function restoreSessionIfNeeded(){
       FB_JUGE_ID=s.jugeId;
       FB_JUGE_PRENOM=s.prenom||'Juge'; FB_JUGE_NOM=s.nom||'';
       toast('🔄 Session restaurée — '+(s.prenom||'Juge'),'#4DA6FF',4000);
+      _judgeWelcome();
       return;
     }
     FB_HEAT_ID=s.heatId; FB_LANE=s.lane;
     FB_JUGE_PRENOM=s.prenom||'Juge'; FB_JUGE_NOM=s.nom||'';
     toast('🔄 Session restaurée — '+s.prenom+' Lane '+s.lane,'#4DA6FF',4000);
+    _judgeWelcome();
   }catch(e){}
 }
 
@@ -8199,7 +8248,7 @@ function init(){
 
     if(urlType==='juge'){
       loadJugeFromFirebase(FB_JUGE_ID, function(data){
-        if(data){ applyRealData(data); watchJudgeAssignment(); }
+        if(data){ applyRealData(data); watchJudgeAssignment(); _judgeWelcome(); }
         else {
           // Chercher si le bénévole existe dans Firebase même sans planning
           db.ref('benevoles/'+FB_JUGE_ID).once('value').then(function(bSnap){
@@ -8219,6 +8268,7 @@ function init(){
               safe('w-wod','Planning non encore généré');
               safe('w-fmt','Le Timekeeper va lancer la journée');
               show('s-wait');
+              _judgeWelcome();
               toast('⏳ Planning pas encore généré — attends le TK','#FF8A00',6000);
             } else {
               showError('Juge introuvable','Ton QR est invalide ou tu n\'es pas encore enregistré.\nContacte le Timekeeper.');
