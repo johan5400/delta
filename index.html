@@ -6014,8 +6014,10 @@ function renderBuildPlan(){
     // rotation / hauteur appliquées en style inline sur l'élément
     if(s.rot||s.h){ it._rot=s.rot||0; it._h=s.h||0; }
   });
-  // couloirs auto à l'ouverture
-  if(!lines.length && window.__BUILD_CTX.hasRun){ _buildAutoCorridors(hKey, window.__BUILD_CTX); lines=(window.__BUILD_LINES[hKey])||[]; }
+  // ★ Plus de couloir « shuttle / run » généré automatiquement (apparaissait sur des heats
+  //   sans run). L'utilisateur trace lui-même ses lignes via l'outil « Tracer ligne ».
+  //   On nettoie aussi d'éventuelles anciennes lignes auto sauvegardées.
+  if(lines.length){ lines=lines.filter(function(l){return !l._auto;}); window.__BUILD_LINES[hKey]=lines; }
 
   // ---- fond du plan (SVG) : murs, lanes, cotes, athlete start, caméras ----
   var fp='';
@@ -6536,7 +6538,7 @@ function openBuildEditor(){
   // items éditables = ceux résolus par renderBuildPlan, SANS le rig-pill "tractions"
   //   (il devient une pastille de suspension) et en séparant les barres.
   var saved=(window.__BUILD_POS&&window.__BUILD_POS[L.hKey])||{};
-  BE.items=[]; BE.susps=[]; BE.lines=(L.lines||[]).map(function(l){return Object.assign({},l);});
+  BE.items=[]; BE.susps=[]; BE.lines=(L.lines||[]).filter(function(l){return !l._auto;}).map(function(l){return Object.assign({},l);});
   L.items.forEach(function(it){
     if(it.isExtra) return; // repères/cibles gérés comme items simples ci-dessous aussi
     // RIG → pastille de suspension sur le rack
@@ -6684,14 +6686,15 @@ function _beInjectStyle(){
   +'.be-it{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:move;touch-action:none;z-index:4}'
   +'.be-box{background:#fff;border:1.5px solid #cfdbe8;border-radius:8px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(20,40,70,.08);overflow:hidden}'
   +'.be-box.be-nobox{background:transparent;border:none;box-shadow:none;overflow:visible}'
-  +'.be-cap{font-size:10px;font-weight:800;color:#0f1726;white-space:nowrap}.be-sub{font-size:8.5px;font-weight:700;color:#8aa0b8;margin-top:-1px}'
+  +'.be-cap{font-size:10px;font-weight:800;color:#0f1726;max-width:132px;text-align:center;line-height:1.1;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}.be-sub{font-size:8.5px;font-weight:700;color:#8aa0b8;margin-top:-1px;max-width:132px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
   +'.be-it.sel .be-box{border-color:#1565C0;box-shadow:0 0 0 2px rgba(21,101,192,.3),0 6px 14px rgba(21,101,192,.2)}'
   +'.be-it.sel .be-box.be-nobox{outline:2px dashed #1565C0;outline-offset:3px;border-radius:6px}'
   +'.be-h{position:absolute;width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid #1565C0;right:-7px;bottom:14px;cursor:nwse-resize;display:none}'
   +'.be-r{position:absolute;width:15px;height:15px;border-radius:50%;background:#1565C0;border:2px solid #fff;left:50%;transform:translateX(-50%);top:-20px;cursor:grab;display:none;box-shadow:0 2px 5px rgba(0,0,0,.25)}'
   +'.be-d{position:absolute;width:17px;height:17px;border-radius:50%;background:#E53935;color:#fff;font-size:11px;font-weight:900;right:-9px;top:-9px;display:none;align-items:center;justify-content:center;cursor:pointer;line-height:1}'
   +'.be-it.sel .be-h,.be-it.sel .be-r,.be-it.sel .be-d{display:flex}'
-  +'.be-susp{position:absolute;display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:900;color:#fff;background:#263142;border:1.5px solid #10151f;border-radius:999px;padding:2px 8px;cursor:move;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.2);z-index:6}'
+  +'.be-susp{position:absolute;display:inline-flex;align-items:center;gap:3px;font-size:9.5px;font-weight:900;color:#fff;background:#263142;border:1.5px solid #10151f;border-radius:999px;padding:2px 8px;cursor:move;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.2);z-index:6;max-width:150px;overflow:hidden}'
+  +'.be-susp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
   +'.be-susp.sel{outline:2px solid #1565C0;outline-offset:1px}'
   +'.be-rack{position:absolute;left:0;right:0;height:11px;background:#10151f;border-radius:3px;cursor:ns-resize;z-index:3}'
   +'.be-rack .rk-tag{position:absolute;left:6px;top:-30px;font-size:9px;font-weight:900;color:#fff;background:#10151f;padding:2px 7px;border-radius:5px;letter-spacing:.5px}'
@@ -6743,9 +6746,12 @@ function _beBuildPlanBG(){
     var team=(BE.numDir==='ltr')? l.team : lanes[lanes.length-1-i].team;
     // séparateur de couloir bien visible (trait bleu plein)
     if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+BE.HEAD+'" x2="'+(lx-gap/2)+'" y2="'+(H-6)+'" stroke="#9db8d6" stroke-width="2"/>';
-    // en-tête de couloir sur bandeau
+    // en-tête de couloir sur bandeau — texte tronqué pour ne jamais dépasser la lane
+    var hdrFull='L'+num+' · '+String(team||'');
+    var maxCh=Math.max(6, Math.floor((laneW-12)/6.2));
+    var hdr=hdrFull.length>maxCh ? (hdrFull.slice(0,maxCh-1)+'…') : hdrFull;
     fp+='<rect x="'+(lx+3)+'" y="'+(BE.HEAD-20)+'" width="'+(laneW-6)+'" height="17" rx="4" fill="#1565C0"/>';
-    fp+='<text x="'+cx+'" y="'+(BE.HEAD-8)+'" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">L'+num+' · '+_beEsc(team)+'</text>';
+    fp+='<text x="'+cx+'" y="'+(BE.HEAD-8)+'" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">'+_beEsc(hdr)+'</text>';
     fp+='<rect x="'+(lx+4)+'" y="'+wallY+'" width="'+(laneW-8)+'" height="6" fill="#111"/>';
     fp+='<text x="'+(lx+8)+'" y="'+(wallY-3)+'" font-size="8" fill="#111">MUR</text>';
     var sy=H-34;
