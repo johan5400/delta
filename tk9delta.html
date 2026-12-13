@@ -2465,7 +2465,11 @@ function forceLaunch(zone){
 }
 
 function toggleAuto(){AUTO=!AUTO;}
-function openUrgence(){g('urgenceBanner').classList.add('show');}
+// ★ ARRÊT D'URGENCE EN 1 CLIC : le bouton rouge gèle directement la compétition
+//   (plus besoin de cliquer ensuite sur « GELER »). applyUrgence() a sa propre
+//   confirmation (filet anti-clic accidentel) et déclenche la sauvegarde auto ;
+//   la bannière s'affiche toute seule via le listener system/urgence.
+function openUrgence(){ applyUrgence(); }
 // ★ SAUVEGARDE AUTO (déclenchée par l'arrêt d'urgence, sans rien demander).
 //   Lit toute la base une fois et télécharge un JSON daté. Filet de sécurité :
 //   si on gèle à cause d'un souci, les données sont figées sur un fichier.
