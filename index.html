@@ -5586,6 +5586,7 @@ function renderBuild(){
   if(!_buildPosLoaded && typeof _buildLoadPositions==='function'){
     _buildPosLoaded=true;
     _buildLoadPositions(function(){ renderBuild(); });
+    return; // on relance renderBuild() dans le callback, on ne poursuit pas ici
   }
   // 1) tenter de générer les heats localement (comme l'onglet Planning)
   try{ if(typeof generateHeatsSilent==='function') generateHeatsSilent(); }catch(e){}
@@ -5632,7 +5633,10 @@ function _buildFillSelectAndRender(heats){
     return '<option value="'+i+'">'+_buildEscape(label.trim())+'</option>';
   }).join('');
   if(cur && heats[cur]) sel.value=cur;
-  renderBuildPlan();
+  // le sélecteur de heat vit désormais DANS l'éditeur : on masque l'ancienne barre
+  var oldCtrl=document.getElementById('build-controls'); if(oldCtrl) oldCtrl.style.display='none';
+  renderBuildPlan();     // calcule __BUILD_LAST pour le heat courant
+  openBuildEditor();     // l'onglet Build EST l'éditeur
 }
 
 // Clé de stockage des positions d'un heat
@@ -6514,11 +6518,13 @@ function _beItemInner(it){
   return '<div class="be-box">'+ic+'</div><div class="be-cap">'+_beEsc(it.name||'')+'</div>'+(it.val?'<div class="be-sub">'+_beEsc(it.val)+'</div>':'');
 }
 
-// ouvre l'éditeur plein écran pour le heat courant
+// ouvre l'éditeur (intégré dans l'onglet Build) pour le heat courant
 function openBuildEditor(){
   var L=window.__BUILD_LAST;
   if(!L){ renderBuildPlan(); L=window.__BUILD_LAST; }
   if(!L){ toast&&toast('Ouvre un heat d\'abord','#E65100'); return; }
+  // index du heat courant (pour le sélecteur intégré)
+  var _hs=document.getElementById('build-heat-select'); BE._heatIdx=_hs?parseInt(_hs.value||0,10):(BE._heatIdx||0);
   BE.open=true; BE.dirty=false; BE.sel=null; BE.selKind=null; BE.tool='select'; BE.idc=1;
   BE.hKey=L.hKey; BE.L=L;
   BE.numDir = (window.__BUILD_NUMDIR && window.__BUILD_NUMDIR[L.hKey]) || 'ltr';
@@ -6591,14 +6597,23 @@ function _beRenderShell(){
 
   var ctxLine='Zone '+L.zone+' · '+(L.h.wodNom||(L.h.wodInfo&&L.h.wodInfo.nom)||'WOD')+' · Heat '+(L.h.catHeatNum||L.h.wodHeatNum||1)+' · '+_beEsc(L.catName);
 
+  // sélecteur de heat intégré dans la barre d'outils (une seule UI = l'éditeur)
+  var heats=window.__BUILD_HEATS||[];
+  var curIdx=BE._heatIdx||0;
+  var heatOpts=heats.map(function(h,i){
+    var lb='Z'+(h.zone||h.catZone||1)+' · '+(h.wodNom||(h.wodInfo&&h.wodInfo.nom)||'WOD')+' · Heat '+(h.catHeatNum||h.wodHeatNum||(i+1))+' · '+(h.catName||h.catNom||'');
+    return '<option value="'+i+'"'+(i===curIdx?' selected':'')+'>'+_beEsc(lb.trim())+'</option>';
+  }).join('');
+
   var html=''
-  +'<div id="be-overlay">'
+  +'<div id="be-overlay" class="be-inline">'
   +'<div class="be-top">'
     +'<div class="be-brand"><div class="be-dot">📦</div> BOX CREW</div>'
-    +'<div class="be-ctx"><b>'+_beEsc(L.h.wodNom||(L.h.wodInfo&&L.h.wodInfo.nom)||'WOD')+'</b><span>'+ctxLine+'</span></div>'
+    +'<span class="be-lab" style="margin-left:6px">Heat</span>'
+    +'<select id="be-heatsel" class="be-heatsel" onchange="_beSwitchHeat(this.value)">'+heatOpts+'</select>'
     +'<div style="flex:1"></div>'
+    +'<button class="be-btn be-ghost" onclick="_beToggleMontage()">📋 Montage</button>'
     +'<button class="be-btn be-save" onclick="_beSave()">💾 Sauvegarder</button>'
-    +'<button class="be-btn be-x" onclick="_beClose()">✕ Fermer</button>'
   +'</div>'
   +'<div class="be-body">'
     +'<div class="be-lib"><div class="be-lib-head">Bibliothèque</div><div class="be-lib-scroll"><div class="be-hint">Glisse un élément sur le plan 👉</div>'+libHTML+'</div></div>'
@@ -6615,11 +6630,14 @@ function _beRenderShell(){
       +'<div class="be-canvas-wrap"><div class="be-plan" id="be-plan"></div></div>'
     +'</div>'
     +'<div class="be-insp"><div class="be-insp-h">Propriétés</div><div class="be-insp-scroll" id="be-insp"></div></div>'
+    +'<div class="be-montage" id="be-montage" style="display:none"><div class="be-insp-h">Montage par lane</div><div class="be-insp-scroll" id="be-montage-body"></div></div>'
   +'</div>'
   +'</div>';
 
-  document.body.insertAdjacentHTML('beforeend', html);
+  var host=document.getElementById('build-body');
+  if(host){ host.innerHTML=html; } else { document.body.insertAdjacentHTML('beforeend', html); }
   _beInjectStyle();
+  _beRenderMontage();
   _beBuildPlanBG();
   _beRenderAllItems();
   _beWireLibrary();
@@ -6632,6 +6650,11 @@ function _beInjectStyle(){
   if(document.getElementById('be-style')) return;
   var css=''
   +'#be-overlay{position:fixed;inset:0;z-index:99999;background:#eef2f7;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#0f1726}'
+  +'#be-overlay.be-inline{position:relative;inset:auto;z-index:1;height:calc(100vh - 150px);min-height:560px;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12);border:1px solid #e4ebf3}'
+  +'.be-heatsel{padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font-size:12.5px;font-weight:700;max-width:340px;outline:none}'
+  +'.be-heatsel option{color:#0f1726}'
+  +'.be-montage{width:240px;flex-shrink:0;background:#fff;border-left:1px solid #e4ebf3;display:flex;flex-direction:column}'
+  +'.be-montage .be-mlane{border-bottom:1px solid #eef2f7;padding:9px 0}.be-montage .be-mlane b{font-size:12.5px}.be-montage .be-mchip{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;background:#f3f7fb;border:1px solid #e4ebf3;border-radius:6px;padding:2px 7px;margin:3px 4px 0 0;color:#334}'
   +'.be-top{display:flex;align-items:center;gap:14px;padding:10px 16px;background:#0f1726;color:#fff;box-shadow:0 2px 12px rgba(0,0,0,.18)}'
   +'.be-brand{display:flex;align-items:center;gap:9px;font-weight:900;letter-spacing:.5px}'
   +'.be-dot{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#1565C0,#1E88E5);display:flex;align-items:center;justify-content:center;font-size:14px}'
@@ -6986,7 +7009,8 @@ function _beSave(){
   if(typeof _buildSavePositions==='function') _buildSavePositions();
   else if(typeof toast==='function') toast('Firebase indisponible','#E65100');
   BE.dirty=false;
-  renderBuildPlan();
+  // l'éditeur reste affiché tel quel (il EST l'onglet Build) ; on rafraîchit juste le montage
+  _beRenderMontage();
   if(typeof toast==='function')toast('✅ Plan sauvegardé pour ce heat');
 }
 
@@ -6995,6 +7019,34 @@ function _beClose(){
   if(BE.dirty && !confirm('Fermer sans sauvegarder ? Les modifications seront perdues.')) return;
   var ov=document.getElementById('be-overlay'); if(ov)ov.remove();
   BE.open=false;
+}
+
+/* ---------- changement de heat depuis le sélecteur intégré ---------- */
+function _beSwitchHeat(idx){
+  idx=parseInt(idx,10)||0;
+  if(BE.dirty && !confirm('Changer de heat sans sauvegarder ? Les modifications de ce plan seront perdues.')){
+    var sel=document.getElementById('be-heatsel'); if(sel)sel.value=BE._heatIdx; return;
+  }
+  BE._heatIdx=idx;
+  var hs=document.getElementById('build-heat-select'); if(hs){ hs.value=idx; }
+  renderBuildPlan();   // recalcule __BUILD_LAST pour ce heat
+  openBuildEditor();   // ré-affiche l'éditeur intégré
+}
+
+/* ---------- panneau « Montage par lane » ---------- */
+function _beToggleMontage(){ var m=document.getElementById('be-montage'); if(!m)return; m.style.display=(m.style.display==='none')?'flex':'none'; }
+function _beRenderMontage(){
+  var host=document.getElementById('be-montage-body'); if(!host||!BE.L) return;
+  var lanes=BE.L.lanes||[];
+  host.innerHTML=lanes.map(function(l){
+    var eq=l.eq||{}, chips=[];
+    (eq.ergos||[]).forEach(function(e){ chips.push(_beEsc(e.n)); });
+    (eq.gear||[]).forEach(function(g){ var nm=g.type==='bar'?((g.label||'Barre')+' '+(g.kg>0?(g.raw||(g.kg+'kg')):'')):(g.type==='kb'?('KB '+g.kg):(g.type==='db'?('DB '+g.kg):(g.type==='wb'?('WB '+g.kg):(g.label+' '+(g.kg||''))))); chips.push(_beEsc(nm)); });
+    (eq.stations||[]).forEach(function(s){ chips.push(_beEsc(s.label)); });
+    (eq.corridors||[]).forEach(function(c){ chips.push('⟷ '+_beEsc(c.label)); });
+    if(!chips.length) chips=['Poids de corps'];
+    return '<div class="be-mlane"><b>L'+l.ln+' · '+_beEsc(l.team)+'</b><div>'+chips.map(function(c){return '<span class="be-mchip">'+c+'</span>';}).join('')+'</div></div>';
+  }).join('');
 }
 
 function buildExportPDF(){
