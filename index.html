@@ -1835,10 +1835,21 @@ function checkPassword(){
       <div style="font-size:9.5px;color:var(--ink3);margin-top:auto;padding-top:8px;line-height:1.45">💾 Fichiers rangés dans <b>Téléchargements</b> (ex. <code style="font-size:9px">FOC-2026_J1_WOD3_Heat03.html</code>).</div>
     </div>
     <div class="card">
-      <div class="sh-card-title">📑 Heats terminés</div>
-      <div class="pc-desc">La liste des heats terminés apparaît ici au fur et à mesure. Imprime-les un par un.</div>
-      <button class="btn" onclick="hsRenderList()" style="margin-bottom:10px">🔄 Actualiser la liste</button>
-      <div id="hs-list" style="max-height:230px;overflow:auto;border-top:1px solid var(--brd2);padding-top:8px"></div>
+      <div class="sh-card-title">📑 Heats terminés <span id="hs-count2" class="pc-sub" style="margin-left:0"></span></div>
+      <div class="pc-desc">Imprime ou télécharge la feuille de chaque heat terminé, un par un. La liste s'ouvre dans une fenêtre dédiée.</div>
+      <button class="btn btn-blue" onclick="hsOpenModal()">📑 Voir les heats terminés</button>
+    </div>
+  </div>
+
+  <!-- Pop-up : liste des heats terminés -->
+  <div id="hs-modal" style="display:none;position:fixed;inset:0;z-index:9000;background:rgba(10,18,30,.6);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:20px" onclick="if(event.target===this)hsCloseModal()">
+    <div style="background:var(--card,#fff);border:1px solid var(--brd2);border-radius:16px;max-width:620px;width:100%;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 30px 80px rgba(0,0,0,.4);overflow:hidden">
+      <div style="display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--brd2)">
+        <div style="font-size:16px;font-weight:900;color:var(--ink);flex:1">📑 Heats terminés <span id="hs-count" class="pc-sub" style="margin-left:0"></span></div>
+        <button class="btn" onclick="hsRenderList()" style="font-size:11px;padding:7px 11px">🔄 Actualiser</button>
+        <button class="btn" onclick="hsCloseModal()" style="font-size:14px;padding:6px 11px;font-weight:900">✕</button>
+      </div>
+      <div id="hs-list" style="overflow:auto;padding:8px 18px 18px"></div>
     </div>
   </div>
 
@@ -12067,6 +12078,21 @@ function hsPrintAll(){
   }).catch(function(e){ toast('Erreur : '+e.message,'#D32F2F'); });
 }
 
+/* ── Pop-up « Heats terminés » ── */
+function hsOpenModal(){
+  var m=document.getElementById('hs-modal'); if(!m) return;
+  m.style.display='flex';
+  hsRenderList();
+}
+function hsCloseModal(){ var m=document.getElementById('hs-modal'); if(m) m.style.display='none'; }
+// met à jour juste le compteur affiché sur la carte (sans ouvrir la liste)
+function hsRefreshCount(){
+  _hsLoad().then(function(d){
+    var n=_hsClosedIds(d.heats).length;
+    var c2=document.getElementById('hs-count2'); if(c2) c2.textContent=n?('('+n+')'):'';
+  }).catch(function(){});
+}
+
 /* ── Liste dans l'onglet Impression ── */
 function hsRenderList(){
   var box=document.getElementById('hs-list'); if(!box) return;
@@ -12078,6 +12104,7 @@ function hsRenderList(){
     var ids=_hsClosedIds(d.heats);
     var printed=_hsPrintedSet();
     var cnt=document.getElementById('hs-count'); if(cnt) cnt.textContent=ids.length?('('+ids.length+')'):'';
+    var cnt2=document.getElementById('hs-count2'); if(cnt2) cnt2.textContent=ids.length?('('+ids.length+')'):'';
     if(!ids.length){
       box.innerHTML='<div style="font-size:11px;color:var(--ink3);padding:6px 0">Aucun heat terminé pour l\'instant. Les feuilles apparaissent ici dès la fin de chaque heat.</div>';
       return;
@@ -26223,6 +26250,11 @@ function resetLiveScoringMemory(){
     if(typeof LS_STATUSES!=='undefined') LS_STATUSES={};
     localStorage.setItem('zonek-ls-scores','{}');
     localStorage.setItem('zonek-ls-statuses','{}');
+    // ★ Repartir propre sur les feuilles de résultat : on oublie le suivi "déjà
+    //   traité" des anciens heats (les heats repassent en 'pending' côté Firebase,
+    //   donc la liste des heats terminés se vide d'elle-même).
+    try{ localStorage.removeItem('delta_heatsheet_printed'); }catch(e){}
+    try{ if(document.getElementById('hs-list')) hsRenderList(); }catch(e){}
   }catch(e){}
 }
 async function generateAndPublishAll(){
