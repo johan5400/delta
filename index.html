@@ -6717,6 +6717,16 @@ function _beBuildPlanBG(){
   var plan=document.getElementById('be-plan'); if(!plan) return;
   var W=BE.PLAN_W, H=BE.PLAN_H, padX=BE.padX, gap=BE.gap, laneW=BE.laneW, wallY=BE.wallY, rackY=BE.rackLineY;
   plan.style.width=W+'px'; plan.style.height=H+'px';
+  // ★ FIT : si le plan est plus large que la zone dispo, on le met à l'échelle pour que
+  //   TOUTES les lanes (ex. 6+) soient visibles et identiques. Les calculs de position
+  //   divisent par BE.scale (voir _beClientToPlan).
+  var wrap=plan.parentNode; // .be-canvas-wrap
+  var avail=(wrap?wrap.clientWidth:W)-52; if(avail<200)avail=200;
+  BE.scale = Math.min(1, avail/W);
+  plan.style.transformOrigin='top left';
+  plan.style.transform = BE.scale<1 ? ('scale('+BE.scale+')') : 'none';
+  // réserver la hauteur réelle occupée après scale (sinon trop de vide / scroll)
+  plan.style.marginBottom = BE.scale<1 ? ('-'+Math.round(H*(1-BE.scale))+'px') : '0';
   var lanes=BE.lanes;
   var fp='<svg id="be-svg" width="'+W+'" height="'+H+'" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">';
   fp+='<defs><marker id="be-a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#d32f2f" stroke-width="1.6"/></marker></defs>';
@@ -6790,6 +6800,9 @@ function _beRenderSusp(o){
 }
 function _bePlan(){ return document.getElementById('be-plan'); }
 function _beDirty(){ BE.dirty=true; }
+function _beScale(){ return BE.scale||1; }
+// convertit un point écran en coordonnées PLAN (tient compte du scale de fit)
+function _beClientToPlan(clientX, clientY){ var P=_bePlan(); var r=P.getBoundingClientRect(); var s=_beScale(); return { x:(clientX-r.left)/s, y:(clientY-r.top)/s }; }
 
 /* ---------- item interactions ---------- */
 function _beWireItem(el,o){
@@ -6797,13 +6810,13 @@ function _beWireItem(el,o){
     if(e.target.classList.contains('be-h')||e.target.classList.contains('be-r')||e.target.classList.contains('be-d'))return;
     if(BE.tool==='line') return; // en mode ligne on ne déplace pas
     e.preventDefault(); _beSelect(o.id,'item');
-    var sx=e.clientX,sy=e.clientY,ox=o.x,oy=o.y,P=_bePlan();
-    function mv(ev){ o.x=Math.min(P.clientWidth-10,Math.max(0,ox+(ev.clientX-sx))); o.y=Math.min(P.clientHeight-10,Math.max(BE.HEAD,oy+(ev.clientY-sy))); el.style.left=o.x+'px'; el.style.top=o.y+'px'; }
+    var sx=e.clientX,sy=e.clientY,ox=o.x,oy=o.y,P=_bePlan(),s=_beScale();
+    function mv(ev){ o.x=Math.min(P.clientWidth-10,Math.max(0,ox+(ev.clientX-sx)/s)); o.y=Math.min(P.clientHeight-10,Math.max(BE.HEAD,oy+(ev.clientY-sy)/s)); el.style.left=o.x+'px'; el.style.top=o.y+'px'; }
     function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beDirty(); }
     document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
   });
   el.querySelector('.be-h').addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); _beSelect(o.id,'item');
-    var sx=e.clientX,ow=o.w||80; function mv(ev){ o.w=Math.max(28,ow+(ev.clientX-sx)); _beRenderItem(o); _beSyncInsp(); } function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beDirty(); } document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
+    var sx=e.clientX,ow=o.w||80,s=_beScale(); function mv(ev){ o.w=Math.max(28,ow+(ev.clientX-sx)/s); _beRenderItem(o); _beSyncInsp(); } function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beDirty(); } document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
   });
   el.querySelector('.be-r').addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); _beSelect(o.id,'item');
     var box=el.querySelector('.be-box'); var br=box.getBoundingClientRect(),cx=br.left+br.width/2,cy=br.top+br.height/2;
@@ -6814,15 +6827,15 @@ function _beWireItem(el,o){
 function _beSuspDown(e,o){
   if(BE.tool==='line') return;
   e.stopPropagation(); e.preventDefault(); _beSelect(o.id,'susp');
-  var el=document.getElementById('be-'+o.id),sx=e.clientX,ox=o.x,P=_bePlan();
-  function mv(ev){ o.x=Math.max(0,Math.min(P.clientWidth-60,ox+(ev.clientX-sx))); el.style.left=o.x+'px'; }
+  var el=document.getElementById('be-'+o.id),sx=e.clientX,ox=o.x,P=_bePlan(),s=_beScale();
+  function mv(ev){ o.x=Math.max(0,Math.min(P.clientWidth-60,ox+(ev.clientX-sx)/s)); el.style.left=o.x+'px'; }
   function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beDirty(); }
   document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
 }
 function _beRackDown(e){
   if(e.target.classList.contains('be-susp'))return; if(BE.tool==='line')return;
-  e.preventDefault(); var rack=document.getElementById('be-rack'),sy=e.clientY,oy=BE.rackLineY,P=_bePlan();
-  function mv(ev){ BE.rackLineY=Math.max(BE.wallY+20,Math.min(P.clientHeight-40,oy+(ev.clientY-sy))); rack.style.top=BE.rackLineY+'px'; BE.susps.forEach(function(s){var el=document.getElementById('be-'+s.id); if(el)el.style.top=(BE.rackLineY-10)+'px';}); }
+  e.preventDefault(); var rack=document.getElementById('be-rack'),sy=e.clientY,oy=BE.rackLineY,P=_bePlan(),s=_beScale();
+  function mv(ev){ BE.rackLineY=Math.max(BE.wallY+20,Math.min(P.clientHeight-40,oy+(ev.clientY-sy)/s)); rack.style.top=BE.rackLineY+'px'; BE.susps.forEach(function(s2){var el=document.getElementById('be-'+s2.id); if(el)el.style.top=(BE.rackLineY-10)+'px';}); }
   function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beDirty(); if(typeof toast==='function')toast('Distance rack ↔ mur : '+((BE.rackLineY-BE.wallY)/ (BE.L.pxPerMY||34)).toFixed(1)+' m'); }
   document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
 }
@@ -6859,7 +6872,7 @@ function _beChipDragStart(e, chip){
   var plan=_bePlan();
   function mv(ev){ ghost.style.left=ev.clientX+'px'; ghost.style.top=ev.clientY+'px'; if(plan){ var r=plan.getBoundingClientRect(); var over=(ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom); plan.style.boxShadow=over?'0 0 0 3px #1565C0 inset, 0 18px 50px rgba(20,40,70,.13)':''; } }
   function up(ev){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); ghost.remove(); if(plan)plan.style.boxShadow='';
-    if(plan){ var r=plan.getBoundingClientRect(); if(ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom){ _beAdd(item, ev.clientX-r.left, ev.clientY-r.top); } }
+    if(plan){ var r=plan.getBoundingClientRect(); if(ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom){ var pt=_beClientToPlan(ev.clientX,ev.clientY); _beAdd(item, pt.x, pt.y); } }
   }
   document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
 }
@@ -6899,10 +6912,10 @@ function _beWirePlanLineTool(){
   var drawing=null;
   plan.addEventListener('pointerdown',function(e){
     if(BE.tool!=='line')return; if(e.target.closest('.be-it')||e.target.closest('.be-susp')||e.target.closest('.be-rack'))return;
-    var r=plan.getBoundingClientRect(); drawing={x1:e.clientX-r.left,y1:e.clientY-r.top,color:BE.lineColor,obj:null};
+    var pt=_beClientToPlan(e.clientX,e.clientY); drawing={x1:pt.x,y1:pt.y,color:BE.lineColor,obj:null};
   });
   plan.addEventListener('pointermove',function(e){
-    if(!drawing)return; var r=plan.getBoundingClientRect(),x2=e.clientX-r.left,y2=e.clientY-r.top;
+    if(!drawing)return; var pt=_beClientToPlan(e.clientX,e.clientY),x2=pt.x,y2=pt.y;
     if(!drawing.obj){ drawing.obj={x1:drawing.x1,y1:drawing.y1,x2:x2,y2:y2,color:drawing.color,label:''}; BE.lines.push(drawing.obj); }
     drawing.obj.x2=x2; drawing.obj.y2=y2; _beRenderLines();
   });
