@@ -6407,17 +6407,39 @@ var BE = { open:false, items:[], lines:[], susps:[], sel:null, selKind:null, too
 function _beEsc(s){ return (typeof _buildEscape==='function')?_buildEscape(s):String(s==null?'':s); }
 
 // Icônes top-down pour la bibliothèque (réutilise _fpBarbellSVG / _fpStationSVG quand possible)
+// Couleurs KETTLEBELL de compétition (standard IKF/compétition) par poids kg
+var BE_KB_COLOR = {8:'#ff6fae',12:'#1565c0',16:'#f9c400',20:'#7b3fb5',24:'#2e9e4f',28:'#ff7a1a',32:'#d32f2f',36:'#777',40:'#eceff1',44:'#8d6e63',48:'#111'};
+function _beKbColor(kg){
+  kg=parseFloat(kg)||0;
+  if(BE_KB_COLOR[kg]) return BE_KB_COLOR[kg];
+  // trouver le poids standard le plus proche pour la couleur
+  var keys=Object.keys(BE_KB_COLOR).map(Number).sort(function(a,b){return a-b;});
+  var best=keys[0]; keys.forEach(function(w){ if(Math.abs(w-kg)<Math.abs(best-kg)) best=w; });
+  return BE_KB_COLOR[best];
+}
+function _beNum(v){ var m=String(v==null?'':v).match(/[\d.,]+/); return m?parseFloat(m[0].replace(',','.')):0; }
+// Kettlebell vue de dessus, couleur compétition selon le poids
+function _beKbSVG(kg){ var c=_beKbColor(kg); return '<svg width="30" height="30" viewBox="0 0 30 30"><path d="M11 8 a4 4 0 0 1 8 0" fill="none" stroke="#1f2937" stroke-width="2.6"/><circle cx="15" cy="19" r="9" fill="'+c+'" stroke="#0a1322" stroke-width="1.4"/></svg>'; }
+// Haltère vu de dessus, têtes colorées compétition selon le poids
+function _beDbSVG(kg){ var c=_beKbColor(kg); return '<svg width="44" height="22" viewBox="0 0 44 22"><rect x="17" y="9" width="10" height="4" fill="#4a5568"/><rect x="4" y="3" width="9" height="16" rx="2" fill="'+c+'" stroke="#0a1322" stroke-width="1"/><rect x="31" y="3" width="9" height="16" rx="2" fill="'+c+'" stroke="#0a1322" stroke-width="1"/></svg>'; }
+
 function _beIcon(k, o){
   o=o||{};
   if(k==='bar') return _fpBarbellSVG(o.kg!=null?o.kg:60, o.barKg!=null?o.barKg:20);
+  if(k==='kb') return _beKbSVG(o.kg!=null?o.kg:_beNum(o.val)||24);
+  if(k==='db') return _beDbSVG(o.kg!=null?o.kg:_beNum(o.val)||22.5);
+  // ergos à roue (vue de dessus) — variantes distinctes
+  if(k==='assault'||k==='echobike'||k==='bikeerg'){
+    var wheelC = k==='bikeerg' ? '#1565c0' : (k==='echobike' ? '#111' : '#2b2b2b');
+    return '<svg width="50" height="30" viewBox="0 0 50 30"><circle cx="17" cy="15" r="11" fill="none" stroke="'+wheelC+'" stroke-width="2.6"/><circle cx="17" cy="15" r="2.4" fill="'+wheelC+'"/>'+(k==='bikeerg'?'':'<path d="M10 7 L24 23 M24 7 L10 23" stroke="'+wheelC+'" stroke-width="1.1"/>')+'<rect x="31" y="6" width="5" height="18" rx="2" fill="#555"/><rect x="37" y="9" width="4" height="12" rx="2" fill="#555"/></svg>';
+  }
+  if(k==='runner'){ return '<svg width="46" height="28" viewBox="0 0 46 28"><rect x="4" y="6" width="30" height="16" rx="3" fill="#2b2b2b"/><path d="M8 10 H30 M8 14 H30 M8 18 H30" stroke="#555" stroke-width="1.2"/><rect x="34" y="4" width="5" height="20" rx="2" fill="#555"/></svg>'; }
   // kinds couverts par _fpStationSVG (vue de dessus officielle)
   if(typeof _fpStationSVG==='function'){
     var map={row:'row',bike:'bike',ski:'ski',box:'box',ghd:'ghd',rig:'rig',rings:'rings',rope:'rope',sled:'carry',susp:'rig'};
     if(map[k]){ try{ return _fpStationSVG(map[k]); }catch(e){} }
   }
   // kinds manquants → petits SVG dédiés
-  if(k==='kb') return '<svg width="26" height="28" viewBox="0 0 26 28"><path d="M9 7 a4 4 0 0 1 8 0" fill="none" stroke="#1f2937" stroke-width="2.5"/><circle cx="13" cy="17" r="8" fill="#1f2937"/></svg>';
-  if(k==='db') return '<svg width="40" height="20" viewBox="0 0 40 20"><rect x="16" y="8" width="8" height="4" fill="#4a5568"/><rect x="4" y="3" width="8" height="14" rx="2" fill="#E7B53B"/><rect x="28" y="3" width="8" height="14" rx="2" fill="#E7B53B"/></svg>';
   if(k==='wb') return '<svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" fill="#C62828"/><path d="M13 3 V23 M3 13 H23" stroke="#fff" stroke-width="1.4"/></svg>';
   if(k==='cone') return '<svg width="22" height="24" viewBox="0 0 22 24"><path d="M11 3 L18 21 H4 Z" fill="#F57C00"/></svg>';
   if(k==='zone') return '<svg width="34" height="24" viewBox="0 0 34 24"><rect x="3" y="4" width="28" height="16" rx="3" fill="none" stroke="#F57C00" stroke-width="2" stroke-dasharray="4 3"/></svg>';
@@ -6432,16 +6454,25 @@ function _beLibrary(){
       {k:'bar', n:'Barre ♂ 20 kg', kg:60, barKg:20},
       {k:'bar', n:'Barre ♀ 15 kg', kg:42.5, barKg:15}
     ],
-    'Haltères / KB / WB':[
-      {k:'db', n:'Haltères', val:'2×22,5'},
-      {k:'kb', n:'Kettlebell', val:'24 kg'},
-      {k:'wb', n:'Wall ball', val:'9 kg'},
-      {k:'sled', n:'Sled', val:''}
+    'Kettlebells (couleur compét)':[
+      {k:'kb', n:'KB 16 kg', kg:16, val:'16 kg'},
+      {k:'kb', n:'KB 20 kg', kg:20, val:'20 kg'},
+      {k:'kb', n:'KB 24 kg', kg:24, val:'24 kg'},
+      {k:'kb', n:'KB 32 kg', kg:32, val:'32 kg'}
+    ],
+    'Haltères / Wall ball':[
+      {k:'db', n:'Haltères 22,5', kg:22.5, val:'2×22,5'},
+      {k:'db', n:'Haltères 15', kg:15, val:'2×15'},
+      {k:'wb', n:'Wall ball 9 kg', val:'9 kg'},
+      {k:'wb', n:'Wall ball 6 kg', val:'6 kg'}
     ],
     'Ergomètres':[
       {k:'row', n:'Rameur', val:'500 m'},
-      {k:'bike', n:'Assault bike', val:'15 cal'},
-      {k:'ski', n:'SkiErg', val:'20 cal'}
+      {k:'ski', n:'SkiErg', val:'20 cal'},
+      {k:'bikeerg', n:'BikeErg', val:'15 cal'},
+      {k:'assault', n:'Assault bike', val:'15 cal'},
+      {k:'echobike', n:'Echo bike', val:'15 cal'},
+      {k:'runner', n:'Air runner', val:'200 m'}
     ],
     'Suspension (sur le rack)':[
       {k:'susp', n:'Tractions'},
@@ -6449,9 +6480,11 @@ function _beLibrary(){
       {k:'susp', n:'Corde à grimper'},
       {k:'susp', n:'Toes-to-bar'}
     ],
-    'Structures':[
+    'Structures / autres':[
       {k:'box', n:'Box jump', val:'60 cm'},
-      {k:'ghd', n:'GHD', val:''}
+      {k:'ghd', n:'GHD', val:''},
+      {k:'sled', n:'Sled', val:''},
+      {k:'rings', n:'Anneaux (sol)', val:''}
     ],
     'Repères sol':[
       {k:'cone', n:'Plot / cône', val:''},
@@ -6557,7 +6590,6 @@ function _beRenderShell(){
     +'<div class="be-brand"><div class="be-dot">📦</div> BOX CREW</div>'
     +'<div class="be-ctx"><b>'+_beEsc(L.h.wodNom||(L.h.wodInfo&&L.h.wodInfo.nom)||'WOD')+'</b><span>'+ctxLine+'</span></div>'
     +'<div style="flex:1"></div>'
-    +'<button class="be-btn" onclick="_beAutoFill()">✨ Replacer comme le chef</button>'
     +'<button class="be-btn be-save" onclick="_beSave()">💾 Sauvegarder</button>'
     +'<button class="be-btn be-x" onclick="_beClose()">✕ Fermer</button>'
   +'</div>'
@@ -6658,13 +6690,22 @@ function _beBuildPlanBG(){
   var lanes=BE.lanes;
   var fp='<svg id="be-svg" width="'+W+'" height="'+H+'" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">';
   fp+='<defs><marker id="be-a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#d32f2f" stroke-width="1.6"/></marker></defs>';
-  fp+='<rect x="2" y="2" width="'+(W-4)+'" height="'+(H-4)+'" fill="#fff" stroke="#111" stroke-width="2"/>';
+  fp+='<rect x="2" y="'+(BE.HEAD)+'" width="'+(W-4)+'" height="'+(H-BE.HEAD-2)+'" fill="#fff" stroke="#111" stroke-width="2"/>';
+  // bandes de couloir alternées (meilleure lisibilité des lanes)
+  lanes.forEach(function(l,i){
+    var lx=padX+i*(laneW+gap);
+    var tint=(i%2===0)?'#f4f8fd':'#eef3fa';
+    fp+='<rect x="'+(lx-gap/2)+'" y="'+BE.HEAD+'" width="'+(laneW+gap)+'" height="'+(H-BE.HEAD-6)+'" fill="'+tint+'"/>';
+  });
   lanes.forEach(function(l,i){
     var lx=padX+i*(laneW+gap), cx=lx+laneW/2;
     var num=(BE.numDir==='ltr')? l.ln : (lanes[lanes.length-1-i].ln);
     var team=(BE.numDir==='ltr')? l.team : lanes[lanes.length-1-i].team;
-    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+BE.HEAD+'" x2="'+(lx-gap/2)+'" y2="'+(H-6)+'" stroke="#d8dee6" stroke-width="1" stroke-dasharray="3 4"/>';
-    fp+='<text x="'+cx+'" y="16" text-anchor="middle" font-size="12" font-weight="800" fill="#111">L'+num+' · '+_beEsc(team)+'</text>';
+    // séparateur de couloir bien visible (trait bleu plein)
+    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+BE.HEAD+'" x2="'+(lx-gap/2)+'" y2="'+(H-6)+'" stroke="#9db8d6" stroke-width="2"/>';
+    // en-tête de couloir sur bandeau
+    fp+='<rect x="'+(lx+3)+'" y="'+(BE.HEAD-20)+'" width="'+(laneW-6)+'" height="17" rx="4" fill="#1565C0"/>';
+    fp+='<text x="'+cx+'" y="'+(BE.HEAD-8)+'" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">L'+num+' · '+_beEsc(team)+'</text>';
     fp+='<rect x="'+(lx+4)+'" y="'+wallY+'" width="'+(laneW-8)+'" height="6" fill="#111"/>';
     fp+='<text x="'+(lx+8)+'" y="'+(wallY-3)+'" font-size="8" fill="#111">MUR</text>';
     var sy=H-34;
@@ -6764,22 +6805,41 @@ function _beRemove(id,kind){
 }
 function _beDeleteSel(){ if(BE.sel) _beRemove(BE.sel, BE.selKind); }
 
-/* ---------- library drag & drop ---------- */
+/* ---------- library : POINTER-DRAG (fiable souris + tactile) ---------- */
 function _beWireLibrary(){
   var ov=document.getElementById('be-overlay'); if(!ov) return;
   ov.querySelectorAll('.be-chip').forEach(function(c){
-    c.addEventListener('dragstart',function(e){ e.dataTransfer.setData('text/plain', c.getAttribute('data-item')); });
+    c.setAttribute('draggable','false');
+    c.addEventListener('pointerdown', function(e){ _beChipDragStart(e, c); });
   });
-  var plan=_bePlan();
-  plan.addEventListener('dragover',function(e){ e.preventDefault(); });
-  plan.addEventListener('drop',function(e){ e.preventDefault(); var raw=e.dataTransfer.getData('text/plain'); if(!raw)return; var item; try{ item=JSON.parse(decodeURIComponent(raw)); }catch(err){ return; } var r=plan.getBoundingClientRect(); _beAdd(item, e.clientX-r.left, e.clientY-r.top); });
+  // clavier : Suppr/Backspace supprime la sélection
+  if(!BE._keyWired){ BE._keyWired=true;
+    document.addEventListener('keydown', function(e){ if(!BE.open) return; if((e.key==='Delete'||e.key==='Backspace') && BE.sel){ var a=document.activeElement; if(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; e.preventDefault(); _beDeleteSel(); } });
+  }
 }
-function _beSizeFor(k){ var m={bar:[90,40],db:[52,34],kb:[36,44],wb:[40,46],sled:[48,40],row:[60,36],bike:[52,44],ski:[44,48],box:[46,44],ghd:[52,38],cone:[30,40],zone:[70,48],note:[46,24]}; return m[k]||[50,44]; }
+function _beChipDragStart(e, chip){
+  e.preventDefault();
+  var raw=chip.getAttribute('data-item'); var item; try{ item=JSON.parse(decodeURIComponent(raw)); }catch(err){ return; }
+  // ghost qui suit le curseur
+  var ghost=document.createElement('div');
+  ghost.style.cssText='position:fixed;z-index:100000;pointer-events:none;opacity:.9;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 12px rgba(0,0,0,.3))';
+  ghost.innerHTML=_beIcon(item.k, item);
+  ghost.style.left=e.clientX+'px'; ghost.style.top=e.clientY+'px';
+  document.body.appendChild(ghost);
+  var plan=_bePlan();
+  function mv(ev){ ghost.style.left=ev.clientX+'px'; ghost.style.top=ev.clientY+'px'; if(plan){ var r=plan.getBoundingClientRect(); var over=(ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom); plan.style.boxShadow=over?'0 0 0 3px #1565C0 inset, 0 18px 50px rgba(20,40,70,.13)':''; } }
+  function up(ev){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); ghost.remove(); if(plan)plan.style.boxShadow='';
+    if(plan){ var r=plan.getBoundingClientRect(); if(ev.clientX>=r.left&&ev.clientX<=r.right&&ev.clientY>=r.top&&ev.clientY<=r.bottom){ _beAdd(item, ev.clientX-r.left, ev.clientY-r.top); } }
+  }
+  document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
+}
+function _beSizeFor(k){ var m={bar:[90,40],db:[52,34],kb:[36,44],wb:[40,46],sled:[48,40],row:[60,36],bike:[52,44],assault:[54,44],echobike:[54,44],bikeerg:[54,44],runner:[50,40],ski:[44,48],box:[46,44],ghd:[52,38],rings:[36,44],cone:[30,40],zone:[70,48],note:[46,24]}; return m[k]||[50,44]; }
 function _beAdd(item,x,y){
   if(item.k==='susp'){ var sid='susp'+(BE.idc++); BE.susps.push({id:sid,name:item.n,x:Math.max(0,x-30),origin:'manual'}); _beRenderSusp(BE.susps[BE.susps.length-1]); _beSelect(sid,'susp'); _beDirty(); if(typeof toast==='function')toast('Sur le rack : '+item.n); return; }
   var sz=_beSizeFor(item.k); var id='new'+(BE.idc++);
   var o={id:id,k:item.k,name:item.n,val:item.val||'',x:Math.max(2,x-sz[0]/2),y:Math.max(BE.HEAD,y-sz[1]/2),w:sz[0],h:sz[1],rot:0,isNew:true};
   if(item.k==='bar'){ o.kg=item.kg||60; o.barKg=item.barKg||20; o.plates=null; }
+  if(item.k==='kb'||item.k==='db'){ o.kg=item.kg!=null?item.kg:_beNum(item.val); }
   if(item.k==='cone'||item.k==='zone'||item.k==='note'){ o.isExtra=true; o.kind=(item.k==='note'?'note':'target'); }
   BE.items.push(o); _beRenderItem(o); _beSelect(id,'item'); _beDirty(); if(typeof toast==='function')toast('Ajouté : '+item.n);
 }
