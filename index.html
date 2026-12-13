@@ -6595,6 +6595,10 @@ function openBuildEditor(){
   // échelle : on garde la géométrie du plan (PLAN_W/H), agrandie pour le plein écran
   BE.PLAN_W=L.PLAN_W; BE.PLAN_H=L.PLAN_H; BE.padX=L.padX; BE.gap=L.gap; BE.laneW=L.laneW;
   BE.wallY=L.wallY; BE.rackLineY=L.rackLineY; BE.lanes=L.lanes; BE.HEAD=(L.HEAD!=null?L.HEAD:26);
+  // ★ Position X du bord gauche de chaque lane (par numéro de ligne) — sert à la
+  //   synchronisation inter-lanes (même position relative dans chaque couloir).
+  BE.laneLeft={};
+  (L.lanes||[]).forEach(function(l,i){ BE.laneLeft[String(l.ln)]=L.padX+i*(L.laneW+L.gap); });
 
   // items éditables = ceux résolus par renderBuildPlan, SANS le rig-pill "tractions"
   //   (il devient une pastille de suspension) et en séparant les barres.
@@ -6868,6 +6872,34 @@ function _beRenderSusp(o){
 function _bePlan(){ return document.getElementById('be-plan'); }
 function _beDirty(){ BE.dirty=true; }
 function _beScale(){ return BE.scale||1; }
+// ── SYNCHRO INTER-LANES ──────────────────────────────────────────────
+// id = <type>_<ligne>_<index>. Le "rôle" partagé entre lanes = <type>_<index>.
+function _beRoleOf(id){ var m=/^([a-z]+)_(.+)_(\d+)$/.exec(String(id||'')); return m?(m[1]+'_'+m[3]):null; }
+function _beLaneOf(id){ var m=/^([a-z]+)_(.+)_(\d+)$/.exec(String(id||'')); return m?m[2]:null; }
+function _beLaneLeft(ln){ return (BE.laneLeft&&BE.laneLeft[String(ln)]!=null)?BE.laneLeft[String(ln)]:0; }
+// Recopie la position relative (dans la lane) + rotation + taille de o sur tous
+// les éléments de même rôle des autres lanes. Les pastilles de suspension se
+// synchronisent aussi (même X).
+function _beSyncSiblings(o){
+  if(!o) return;
+  // suspension (pastille sur le rack) → même X sur toutes
+  if(BE.selKind==='susp' || (BE.susps && BE.susps.indexOf(o)>=0)){
+    BE.susps.forEach(function(s){ if(s!==o){ s.x=o.x; var el=document.getElementById('be-'+s.id); if(el){ el.style.left=s.x+'px'; el.style.top=(BE.rackLineY-10)+'px'; } } });
+    return;
+  }
+  var role=_beRoleOf(o.id); if(!role) return;
+  var ln=_beLaneOf(o.id); if(ln==null) return;
+  var relX=o.x-_beLaneLeft(ln);
+  BE.items.forEach(function(it){
+    if(it===o) return;
+    if(_beRoleOf(it.id)!==role) return;
+    var il=_beLaneOf(it.id); if(il==null) return;
+    it.x=_beLaneLeft(il)+relX;
+    it.y=o.y; it.w=o.w; it.h=o.h; it.rot=o.rot;
+    if(o.k==='bar'){ it.kg=o.kg; it.barKg=o.barKg; it.plates=o.plates?o.plates.slice():null; it.barMode=o.barMode; }
+    _beRenderItem(it);
+  });
+}
 // convertit un point écran en coordonnées PLAN (tient compte du scale de fit)
 function _beClientToPlan(clientX, clientY){ var P=_bePlan(); var r=P.getBoundingClientRect(); var s=_beScale(); return { x:(clientX-r.left)/s, y:(clientY-r.top)/s }; }
 
@@ -6878,16 +6910,16 @@ function _beWireItem(el,o){
     if(BE.tool==='line') return; // en mode ligne on ne déplace pas
     e.preventDefault(); _beSelect(o.id,'item');
     var sx=e.clientX,sy=e.clientY,ox=o.x,oy=o.y,P=_bePlan(),s=_beScale();
-    function mv(ev){ o.x=Math.min(P.clientWidth-10,Math.max(0,ox+(ev.clientX-sx)/s)); o.y=Math.min(P.clientHeight-10,Math.max(BE.HEAD,oy+(ev.clientY-sy)/s)); el.style.left=o.x+'px'; el.style.top=o.y+'px'; }
-    function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beDirty(); }
+    function mv(ev){ o.x=Math.min(P.clientWidth-10,Math.max(0,ox+(ev.clientX-sx)/s)); o.y=Math.min(P.clientHeight-10,Math.max(BE.HEAD,oy+(ev.clientY-sy)/s)); el.style.left=o.x+'px'; el.style.top=o.y+'px'; _beSyncSiblings(o); }
+    function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beSyncSiblings(o); _beDirty(); }
     document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
   });
   el.querySelector('.be-h').addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); _beSelect(o.id,'item');
-    var sx=e.clientX,ow=o.w||80,s=_beScale(); function mv(ev){ o.w=Math.max(28,ow+(ev.clientX-sx)/s); _beRenderItem(o); _beSyncInsp(); } function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beDirty(); } document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
+    var sx=e.clientX,ow=o.w||80,s=_beScale(); function mv(ev){ o.w=Math.max(28,ow+(ev.clientX-sx)/s); _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); } function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beSyncSiblings(o); _beDirty(); } document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
   });
   el.querySelector('.be-r').addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); _beSelect(o.id,'item');
     var box=el.querySelector('.be-box'); var br=box.getBoundingClientRect(),cx=br.left+br.width/2,cy=br.top+br.height/2;
-    function mv(ev){ var a=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90; o.rot=Math.round(a/15)*15; _beRenderItem(o); _beSyncInsp(); } function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beDirty(); } document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
+    function mv(ev){ var a=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90; o.rot=Math.round(a/15)*15; _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); } function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beSyncSiblings(o); _beDirty(); } document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
   });
   el.querySelector('.be-d').addEventListener('click',function(e){ e.stopPropagation(); _beRemove(o.id,'item'); });
 }
@@ -6895,8 +6927,8 @@ function _beSuspDown(e,o){
   if(BE.tool==='line') return;
   e.stopPropagation(); e.preventDefault(); _beSelect(o.id,'susp');
   var el=document.getElementById('be-'+o.id),sx=e.clientX,ox=o.x,P=_bePlan(),s=_beScale();
-  function mv(ev){ o.x=Math.max(0,Math.min(P.clientWidth-60,ox+(ev.clientX-sx)/s)); el.style.left=o.x+'px'; }
-  function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beDirty(); }
+  function mv(ev){ o.x=Math.max(0,Math.min(P.clientWidth-60,ox+(ev.clientX-sx)/s)); el.style.left=o.x+'px'; _beSyncSiblings(o); }
+  function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beSyncSiblings(o); _beDirty(); }
   document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
 }
 function _beRackDown(e){
@@ -7023,7 +7055,7 @@ function _beApply(k,v){
   else if(k==='w')o.w=Math.max(28,+v||28);
   else if(k==='h')o.h=Math.max(20,+v||20);
   else if(k==='rot'){ o.rot=+v||0; var rv=document.getElementById('be-rotval'); if(rv)rv.textContent=o.rot+'°'; }
-  _beRenderItem(o); _beDirty();
+  _beRenderItem(o); _beSyncSiblings(o); _beDirty();
 }
 
 /* ---------- bar editor (Auto / Manuel) ---------- */
@@ -7042,13 +7074,13 @@ function _beBarEditorHTML(o){
       ? '<div class="be-field"><label>Charge totale (kg)</label><input id="be-f-kg" type="number" step="0.5" value="'+o.kg+'" oninput="_beBarKg(this.value)"></div>'
       : '<div style="font-size:10px;color:#8aa0b8;margin-bottom:6px;line-height:1.5">Clic = +1 disque / côté · Clic droit = retirer</div><div class="be-ppick">'+pickHTML+'</div><div class="be-field"><label>Poids de la barre</label><select id="be-f-barkg" onchange="_beBarBar(this.value)"><option value="20"'+(o.barKg==20?' selected':'')+'>Barre ♂ 20 kg</option><option value="15"'+(o.barKg==15?' selected':'')+'>Barre ♀ 15 kg</option><option value="10"'+(o.barKg==10?' selected':'')+'>Technique 10 kg</option></select></div>');
 }
-function _beBarMode(m){ var o=_beSelObj(); if(!o)return; o.barMode=m; if(m==='man'&&!o.plates)o.plates=_fpPlatesList(o.kg,o.barKg); _beRenderItem(o); _beSyncInsp(); _beDirty(); }
-function _beBarKg(v){ var o=_beSelObj(); if(!o)return; o.kg=Math.max(o.barKg,+v||o.barKg); _beRenderItem(o); _beSyncInsp(); _beDirty(); }
-function _beBarBar(v){ var o=_beSelObj(); if(!o)return; o.barKg=+v; if(o.barMode!=='man') o.kg=Math.max(o.kg,o.barKg); _beRenderItem(o); _beSyncInsp(); _beDirty(); }
+function _beBarMode(m){ var o=_beSelObj(); if(!o)return; o.barMode=m; if(m==='man'&&!o.plates)o.plates=_fpPlatesList(o.kg,o.barKg); _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty(); }
+function _beBarKg(v){ var o=_beSelObj(); if(!o)return; o.kg=Math.max(o.barKg,+v||o.barKg); _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty(); }
+function _beBarBar(v){ var o=_beSelObj(); if(!o)return; o.barKg=+v; if(o.barMode!=='man') o.kg=Math.max(o.kg,o.barKg); _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty(); }
 function _bePick(ev,p,remove){ ev.preventDefault(); var o=_beSelObj(); if(!o)return false; if(o.barMode!=='man'){ o.barMode='man'; if(!o.plates)o.plates=_fpPlatesList(o.kg,o.barKg); }
   if(remove){ var idx=o.plates.lastIndexOf(p); if(idx>=0)o.plates.splice(idx,1); } else { o.plates.push(p); o.plates.sort(function(a,b){return b-a;}); }
   o.kg=_fpPlatesTotal(o.plates,o.barKg);
-  _beRenderItem(o); _beSyncInsp(); _beDirty(); return false;
+  _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty(); return false;
 }
 
 /* ---------- auto-fill (chef) ---------- */
