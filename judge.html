@@ -1270,18 +1270,16 @@ function _judgeWelcome(){
     var ov=document.getElementById('judge-welcome');
     if(!ov){
       ov=document.createElement('div'); ov.id='judge-welcome';
-      ov.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,12,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;transition:opacity .25s';
-      ov.onclick=function(){ _judgeWelcomeHide(); };
+      ov.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,12,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;transition:opacity .3s;pointer-events:none';
       document.body.appendChild(ov);
     }
-    ov.innerHTML='<div style="max-width:420px;width:100%;background:linear-gradient(160deg,#10231a,#0c1a14);border:1px solid rgba(190,255,120,.28);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.5);padding:26px 24px;text-align:center" onclick="event.stopPropagation()">'
+    ov.innerHTML='<div style="max-width:420px;width:100%;background:linear-gradient(160deg,#10231a,#0c1a14);border:1px solid rgba(190,255,120,.28);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.5);padding:28px 24px;text-align:center">'
       +'<div style="font-size:40px;line-height:1;margin-bottom:10px">🏋️‍♂️</div>'
       +'<div style="font-size:24px;font-weight:900;color:#fff;letter-spacing:.3px;margin-bottom:10px">'+_jwEsc(hi)+'</div>'
       +'<div style="font-size:14px;font-weight:600;color:#cfe8c0;line-height:1.5">'+_jwEsc(joke)+'</div>'
-      +'<button onclick="_judgeWelcomeHide()" style="margin-top:20px;padding:11px 22px;border:none;border-radius:12px;background:linear-gradient(135deg,#9be653,#6fcf2e);color:#05140a;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(120,210,60,.3)">C’est parti ! 💪</button>'
       +'</div>';
     requestAnimationFrame(function(){ ov.style.opacity='1'; });
-    clearTimeout(_judgeWelcomeTt); _judgeWelcomeTt=setTimeout(_judgeWelcomeHide, 7000);
+    clearTimeout(_judgeWelcomeTt); _judgeWelcomeTt=setTimeout(_judgeWelcomeHide, 5000);
   }catch(e){}
 }
 var _judgeWelcomeTt=null;
