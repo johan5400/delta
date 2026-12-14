@@ -6367,6 +6367,16 @@ function openBuildEditor(){
   });
 
   _beRenderShell();
+  // refit du plan quand la fenêtre change de taille (registré une seule fois)
+  if(!window.__beResizeWired){
+    window.__beResizeWired=true;
+    var _beRz;
+    window.addEventListener('resize', function(){
+      if(!(window.BE && BE.open)) return;
+      clearTimeout(_beRz);
+      _beRz=setTimeout(function(){ try{ _beBuildPlanBG(); _beRenderAllItems(); }catch(e){} }, 120);
+    });
+  }
 }
 function _beKindFromId(it){
   if(it.cls==='fp-erg') return 'row';
@@ -6572,12 +6582,21 @@ function _beBuildPlanBG(){
   //   TOUTES les lanes (ex. 6+) soient visibles et identiques. Les calculs de position
   //   divisent par BE.scale (voir _beClientToPlan).
   var wrap=plan.parentNode; // .be-canvas-wrap
-  var avail=(wrap?wrap.clientWidth:W)-52; if(avail<200)avail=200;
-  BE.scale = Math.min(1, avail/W);
-  plan.style.transformOrigin='top left';
-  plan.style.transform = BE.scale<1 ? ('scale('+BE.scale+')') : 'none';
-  // réserver la hauteur réelle occupée après scale (sinon trop de vide / scroll)
-  plan.style.marginBottom = BE.scale<1 ? ('-'+Math.round(H*(1-BE.scale))+'px') : '0';
+  var availW=(wrap?wrap.clientWidth:W)-52; if(availW<200)availW=200;
+  var availH=(wrap?wrap.clientHeight:H)-52; if(availH<200)availH=200;
+  // ★ FIT : on remplit la zone dispo en largeur ET en hauteur.
+  //   - si le plan est trop grand (ex. 6+ lanes) → on réduit pour tout voir ;
+  //   - s'il reste de la place (mode plein écran) → on AGRANDIT pour travailler
+  //     confortablement, plafonné pour rester lisible.
+  var fitW=availW/W, fitH=availH/H;
+  var fit=Math.min(fitW,fitH);
+  var cap=(BE.full?2.4:1.6); // en plein écran on autorise un zoom plus fort
+  BE.scale = Math.max(0.2, Math.min(cap, fit));
+  plan.style.transformOrigin='top center';
+  plan.style.transform = 'scale('+BE.scale+')';
+  // réserver la hauteur réelle occupée après scale (évite vide ou scroll inutile)
+  var dh=H*(1-BE.scale);
+  plan.style.marginBottom = (dh>0 ? ('-'+Math.round(dh)+'px') : (Math.round(-dh)+'px'));
   var lanes=BE.lanes;
   var fp='<svg id="be-svg" width="'+W+'" height="'+H+'" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">';
   fp+='<defs><marker id="be-a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#d32f2f" stroke-width="1.6"/></marker></defs>';
