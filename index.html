@@ -6739,6 +6739,48 @@ function _beRenderItem(o){
   var wrap=el.querySelector('.be-wrap'); wrap.innerHTML=_beItemInner(o);
   var box=wrap.querySelector('.be-box'); if(box){ if(o.w)box.style.minWidth=o.w+'px'; box.style.transform='rotate('+(o.rot||0)+'deg)'; }
 }
+// Hauteur réellement occupée (en px plan) par un élément, rotation comprise.
+//   Un élément long (rameur 110px) tourné à 90° prend ~110px de HAUT au lieu de ~32.
+function _beItemFootH(o){
+  var el=document.getElementById('be-'+o.id); if(!el) return (o.h||44);
+  var box=el.querySelector('.be-box')||el;
+  var r=box.getBoundingClientRect(); var s=_beScale()||1;
+  return Math.max(20, r.height/s);
+}
+// ★ Quand on TOURNE (ou retaille) un élément, le plan s'adapte : les éléments
+//   situés EN DESSOUS dans la même lane sont repoussés juste assez pour ne pas
+//   être chevauchés par la nouvelle emprise (un rameur vertical prend de la hauteur).
+function _beReflowBelow(o){
+  if(!o || o.isExtra || o.isJuge) return;
+  var laneLeft = (function(){ var ln=_beLaneOf(o.id); return ln!=null?_beLaneLeft(ln):null; })();
+  // bande X de la lane de l'élément (ou autour de son centre si pas de lane connue)
+  var cx = o.x + (o.w||80)/2;
+  var bandL = (laneLeft!=null)? laneLeft-6 : cx-90;
+  var bandR = (laneLeft!=null)? laneLeft+(BE.laneW||150)+6 : cx+90;
+  var myFootH = _beItemFootH(o);
+  var myBottom = o.y + myFootH;             // bord bas réel (rotation comprise)
+  // items concernés : même bande X, qui commencent plus bas que le centre de o
+  var myMidY = o.y + (o.h||44)/2;
+  var below = BE.items.filter(function(it){
+    if(it===o || it.isJuge || it.isExtra) return false;
+    var icx = it.x + (it.w||80)/2;
+    if(icx < bandL || icx > bandR) return false;     // autre lane → on ne touche pas
+    return it.y >= myMidY - 4;                        // sous l'élément
+  }).sort(function(a,b){ return a.y-b.y; });
+  var MARGIN=8, cursor=myBottom+MARGIN;
+  below.forEach(function(it){
+    if(it.y < cursor){ it.y=Math.round(cursor); _beRenderItem(it); }
+    cursor = it.y + _beItemFootH(it) + MARGIN;       // empile proprement la suite
+  });
+}
+// Reflow pour l'élément ET ses jumeaux synchronisés (mêmes postes des autres lanes),
+//   pour que toutes les lanes de la catégorie restent cohérentes après rotation.
+function _beReflowAfterTransform(o){
+  if(!o) return;
+  _beReflowBelow(o);
+  var role=_beRoleOf(o.id); if(!role) return;
+  BE.items.forEach(function(it){ if(it!==o && _beRoleOf(it.id)===role){ _beReflowBelow(it); } });
+}
 function _beRenderSusp(o){
   var plan=document.getElementById('be-plan'); var el=document.getElementById('be-'+o.id);
   if(!el){ el=document.createElement('div'); el.className='be-susp'; el.id='be-'+o.id; plan.appendChild(el);
@@ -6803,7 +6845,7 @@ function _beWireItem(el,o){
   });
   el.querySelector('.be-r').addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); _beSelect(o.id,'item');
     var box=el.querySelector('.be-box'); var br=box.getBoundingClientRect(),cx=br.left+br.width/2,cy=br.top+br.height/2;
-    function mv(ev){ var a=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90; o.rot=Math.round(a/15)*15; _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); } function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beSyncSiblings(o); _beDirty(); } document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
+    function mv(ev){ var a=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90; o.rot=Math.round(a/15)*15; _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); } function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beSyncSiblings(o); _beReflowAfterTransform(o); _beDirty(); } document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
   });
   el.querySelector('.be-d').addEventListener('click',function(e){ e.stopPropagation(); _beRemove(o.id,'item'); });
 }
