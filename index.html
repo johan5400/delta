@@ -5777,13 +5777,7 @@ function renderBuildPlan(){
     fp+='<rect x="'+lblX+'" y="'+(ry-15)+'" width="'+lblW+'" height="12" rx="2" fill="#111"/>';
     fp+='<text x="'+(lblX+lblW/2)+'" y="'+(ry-6)+'" text-anchor="middle" font-size="8" fill="#fff" font-weight="800" letter-spacing=".3">RACK · SUSPENSION</text>';
   })();
-  // caméras aux coins du floor (repères de prise de vue) — hors des lanes, dans la marge haute
-  (function(){
-    var cy=wallY-13;
-    [padX+16, PLAN_W-padX-16].forEach(function(camX){
-      fp+='<g opacity=".8"><rect x="'+(camX-8)+'" y="'+cy+'" width="16" height="10" rx="2" fill="#111"/><path d="M'+(camX+8)+' '+(cy+2)+' l4 -1.6 v9 l-4 -1.6 z" fill="#111"/><circle cx="'+(camX-2)+'" cy="'+(cy+5)+'" r="2.6" fill="#fff"/></g>';
-    });
-  })();
+  // (caméras retirées)
   // légende (bande horizontale sous la zone des lanes)
   (function(){
     var ly=LANE_BOTTOM+12+LEG_H/2, lx0=padX+4;
@@ -5794,11 +5788,10 @@ function renderBuildPlan(){
     // dimensions de la zone
     var dimTxt=(zLong&&zLarg)?(zLong+' × '+zLarg+' m'):'';
     if(dimTxt){ var dw=dimTxt.length*5.2+12; fp+='<rect x="'+x+'" y="'+(ly-8)+'" width="'+dw+'" height="16" rx="3" fill="#eef3fa" stroke="#d7e0ea" stroke-width="1"/><text x="'+(x+dw/2)+'" y="'+(ly+3)+'" text-anchor="middle" font-size="8.5" font-weight="900" fill="#0f1726">'+dimTxt+'</text>'; x+=dw+14; }
-    var parts=[['juge','Position juge'], ['rk','Rack / suspension'], ['mur','Mur · caméra'], ['start','Athlete start'], ['cote','Cote (m)']];
+    var parts=[['juge','Position juge'], ['rk','Rack / suspension'], ['start','Athlete start'], ['cote','Cote (m)']];
     parts.forEach(function(pz){
       if(pz[0]==='juge') fp+='<circle cx="'+(x+5)+'" cy="'+ly+'" r="5.5" fill="#7C3AED"/>';
       else if(pz[0]==='rk') fp+='<rect x="'+x+'" y="'+(ly-4)+'" width="11" height="8" rx="1.5" fill="#10151f"/>';
-      else if(pz[0]==='mur') fp+='<rect x="'+x+'" y="'+(ly-4)+'" width="11" height="8" rx="1.5" fill="#111"/>';
       else if(pz[0]==='start') fp+='<rect x="'+x+'" y="'+(ly-4)+'" width="11" height="8" rx="1.5" fill="#2e7d32"/>';
       else if(pz[0]==='cote') fp+='<line x1="'+x+'" y1="'+ly+'" x2="'+(x+13)+'" y2="'+ly+'" stroke="#d32f2f" stroke-width="1.6" stroke-dasharray="3 2"/>';
       x+=16;
@@ -6250,8 +6243,8 @@ function _beLibrary(){
     'Kettlebell (couleur compét)':[
       {k:'kb', n:'Kettlebell', variants:[8,12,16,20,24,28,32,36,40,44,48].map(function(w){ return {lab:w+' kg', kg:w, val:w+' kg'}; })}
     ],
-    'Haltères':[
-      {k:'db', n:'Haltères', variants:[5,7.5,10,12.5,15,17.5,20,22.5,25,30,35,40].map(function(w){ return {lab:(w+' kg (paire)').replace('.',','), kg:w, val:'2×'+String(w).replace('.',',')}; })}
+    'Haltères (à l\'unité)':[
+      {k:'db', n:'Haltère', variants:[5,7.5,10,12.5,15,17.5,20,22.5,25,30,35,40].map(function(w){ var s=String(w).replace('.',','); return {lab:s+' kg', kg:w, val:s+' kg'}; })}
     ],
     'Wall ball':[
       {k:'wb', n:'Wall ball', variants:[4,6,9,10,14].map(function(w){ return {lab:w+' kg', kg:w, val:w+' kg'}; })}
@@ -6668,13 +6661,7 @@ function _beBuildPlanBG(){
   var dxl=Math.max(4,padX-6);
   fp+='<line x1="'+dxl+'" y1="'+(wallY+6)+'" x2="'+dxl+'" y2="'+rackY+'" stroke="#d32f2f" stroke-width="1.4" marker-start="url(#be-a)" marker-end="url(#be-a)"/>';
   fp+='<text x="'+(dxl-3)+'" y="'+((wallY+6+rackY)/2)+'" font-size="9" fill="#d32f2f" font-weight="800" text-anchor="end" transform="rotate(-90 '+(dxl-3)+' '+((wallY+6+rackY)/2)+')">'+BE.L.rackDist+' m</text>';
-  // ★ CAMÉRAS : repères aux coins du floor (hors des lanes, dans la marge haute)
-  (function(){
-    var cy=wallY-13;
-    [padX+16, W-padX-16].forEach(function(camX){
-      fp+='<g opacity=".8"><rect x="'+(camX-8)+'" y="'+cy+'" width="16" height="10" rx="2" fill="#111"/><path d="M'+(camX+8)+' '+(cy+2)+' l4 -1.6 v9 l-4 -1.6 z" fill="#111"/><circle cx="'+(camX-2)+'" cy="'+(cy+5)+'" r="2.6" fill="#fff"/></g>';
-    });
-  })();
+  // (caméras retirées)
   fp+='</svg>';
 
   // lignes (tape lines) — dessinées dans leur propre SVG pour pouvoir changer de couleur
@@ -6703,7 +6690,6 @@ function _beRenderLegend(){
     +'<span class="be-leg-h">Légende</span>'+dims
     +'<span class="be-leg-row"><span class="be-leg-ic">'+_beIcon('juge',{})+'</span> Position juge</span>'
     +'<span class="be-leg-row"><span class="be-leg-sw" style="background:#10151f"></span> Rack / suspension</span>'
-    +'<span class="be-leg-row"><span class="be-leg-sw" style="background:#111"></span> Mur · caméra</span>'
     +'<span class="be-leg-row"><span class="be-leg-sw" style="background:#2e7d32"></span> Athlete start</span>'
     +'<span class="be-leg-row"><span class="be-leg-ln"></span> Cote (mètres)</span>';
   wrap.appendChild(leg);
@@ -6748,6 +6734,9 @@ function _beLaneLeft(ln){ return (BE.laneLeft&&BE.laneLeft[String(ln)]!=null)?BE
 // synchronisent aussi (même X).
 function _beSyncSiblings(o){
   if(!o) return;
+  // ★ Le JUGE se place lane par lane, indépendamment : jamais de synchro
+  //   (bouger un juge ne doit PAS bouger les autres).
+  if(o.isJuge || o.k==='juge' || /^juge_/.test(String(o.id||''))) return;
   // suspension (pastille sur le rack) → même X sur toutes
   if(BE.selKind==='susp' || (BE.susps && BE.susps.indexOf(o)>=0)){
     BE.susps.forEach(function(s){ if(s!==o){ s.x=o.x; var el=document.getElementById('be-'+s.id); if(el){ el.style.left=s.x+'px'; el.style.top=(BE.rackLineY-10)+'px'; } } });
