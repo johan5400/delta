@@ -6027,15 +6027,23 @@ function renderBuildPlan(){
   }
 
   // ===== PLAN STYLE "FLOOR PLAN OFFICIEL" (fond blanc, 1 colonne par lane) =====
-  var padX=14, gap=14, laneW=150, LANE_H=450, HEAD=26, LEG_H=26;
+  //   Échelle : la LARGEUR réelle du floor (zLarg) détermine la hauteur de la zone lanes,
+  //   pour que la distance mur→rack et les positions reflètent les vraies proportions.
+  var padX=14, gap=14, laneW=150, HEAD=36, LEG_H=26;
+  var TITLE_H=38, FOOT_H=20;                    // cartouche haut + pied de page
+  var _zLarg=(parseFloat(zLarg)||12), _zLong=(parseFloat(zLong)||20);
+  // hauteur de lane bornée pour rester lisible et imprimable (≈ 30 px/m, 300..470 px)
+  var LANE_H=Math.round(Math.min(470, Math.max(300, _zLarg*30)));
   var PLAN_W=Math.max(520, padX*2 + lanes.length*laneW + (lanes.length-1)*gap);
-  var LANE_BOTTOM=HEAD + LANE_H;               // bas de la zone des lanes
-  var PLAN_H=LANE_BOTTOM + 12 + LEG_H;          // + bande légende sous le plan
-  var pxPerMX=PLAN_W/(zLong||20), pxPerMY=LANE_H/(zLarg||12);
+  var TOP=TITLE_H;                              // les lanes commencent sous le cartouche
+  var LANE_TOP=TOP+HEAD;                        // haut réel de la zone de travail des lanes
+  var LANE_BOTTOM=LANE_TOP + LANE_H;           // bas de la zone des lanes
+  var PLAN_H=LANE_BOTTOM + 12 + LEG_H + FOOT_H;// + légende + pied de page
+  var pxPerMX=PLAN_W/_zLong, pxPerMY=LANE_H/_zLarg;
   // position du mur + cote : le mur est en haut de chaque lane ; le rack à rackDist du mur.
-  var wallY=HEAD+6;                 // ligne de mur (haut de lane)
+  var wallY=LANE_TOP+6;             // ligne de mur (haut de lane)
   var rackOffPx=Math.min(Math.max(rackDist*pxPerMY,0), LANE_H-60);
-  var rackLineY=wallY+rackOffPx;    // ligne du rack dans la lane
+  var rackLineY=wallY+rackOffPx;    // ligne du rack dans la lane (à l'échelle réelle)
 
   var items=[];           // éléments déplaçables (matériel), coords ABSOLUES dans le canvas
   function _isRigStation(st){ return st && (st.key==='rig' || st.ico==='rig'); }
@@ -6047,22 +6055,23 @@ function renderBuildPlan(){
     (eq.ergos||[]).forEach(function(er,ei){
       items.push({id:'ergo_'+l.ln+'_'+ei, cls:'fp-erg', html:_fpErgoHTML(er.ico, er.n, er.unit), x:cx-48, y:wallY+40+ei*58, w:96});
     });
-    // barres / KB / DB (vue de dessus) — plus bas, côté rack
+    // barres / KB / DB (vue de dessus) — zone centrale de la lane (sous le rack)
+    var gearY0=rackLineY+30;
     (eq.gear||[]).forEach(function(g,gi){
-      items.push({id:'gear_'+l.ln+'_'+gi, cls:'fp-gear', html:_fpGearHTML(g), x:cx-50, y:wallY+170+gi*52, w:100});
+      items.push({id:'gear_'+l.ln+'_'+gi, cls:'fp-gear', html:_fpGearHTML(g), x:cx-50, y:gearY0+gi*52, w:100});
     });
     // stations : plafond en haut ; RIG = petit repère "tractions" SUR le rack (pas de tuile sol,
     //   car le rack à suspension est déjà dessiné) ; autres stations sol au milieu.
     var cN=0, fN=0;
     (eq.stations||[]).forEach(function(st,si){
       if(_isRigStation(st)){
-        // petit marqueur discret, ancré JUSTE SOUS la barre du rack (évite le label "RACK")
-        items.push({id:'stat_'+l.ln+'_'+si, cls:'fp-rig', html:'<span class="fp-rigpill">tractions</span>', x:cx-26, y:rackLineY+5, w:52});
+        // petit marqueur discret, ancré SOUS les poteaux du rack (évite le label "RACK")
+        items.push({id:'stat_'+l.ln+'_'+si, cls:'fp-rig', html:'<span class="fp-rigpill">Tractions</span>', x:cx-26, y:rackLineY+16, w:52});
       } else if(st.ceil){
         items.push({id:'stat_'+l.ln+'_'+si, cls:'fp-ceil', html:_fpStatHTML(st.ico, st.label), x:cx-48, y:wallY+6+cN*50, w:96});
         cN++;
       } else {
-        items.push({id:'stat_'+l.ln+'_'+si, cls:'fp-stat', html:_fpStatHTML(st.ico, st.label), x:cx-48, y:wallY+300+fN*52, w:96});
+        items.push({id:'stat_'+l.ln+'_'+si, cls:'fp-stat', html:_fpStatHTML(st.ico, st.label), x:cx-48, y:Math.min(LANE_BOTTOM-120, rackLineY+120)+fN*52, w:96});
         fN++;
       }
     });
@@ -6079,7 +6088,7 @@ function renderBuildPlan(){
   window.__BUILD_CTX = {
     hKey:hKey, PLAN_W:PLAN_W, PLAN_H:PLAN_H, padX:padX, laneW:laneW, gap:gap,
     pxPerMX:pxPerMX, pxPerMY:pxPerMY, rackPos:rackPos, rackDist:rackDist, rackTh:34, pad:4,
-    zLong:zLong, zLarg:zLarg, wallY:wallY, LANE_H:LANE_H, HEAD:HEAD, rackLineY:rackLineY,
+    zLong:zLong, zLarg:zLarg, wallY:wallY, LANE_H:LANE_H, HEAD:LANE_TOP, rackLineY:rackLineY,
     hasRun: lanes.some(function(l){return (l.eq.corridors||[]).length>0;}),
     hasWall: lanes.some(function(l){return l.eq.wall;}),
     lanes: lanes.map(function(l,i){ return {
@@ -6123,33 +6132,63 @@ function renderBuildPlan(){
   //   On nettoie aussi d'éventuelles anciennes lignes auto sauvegardées.
   if(lines.length){ lines=lines.filter(function(l){return !l._auto;}); window.__BUILD_LINES[hKey]=lines; }
 
-  // ---- fond du plan (SVG) : murs, lanes, cotes, athlete start, caméras ----
+  // ---- fond du plan (SVG) : cartouche, murs, lanes, cotes, athlete start, caméras ----
   var fp='';
   // cadre extérieur
   fp+='<rect x="2" y="2" width="'+(PLAN_W-4)+'" height="'+(PLAN_H-4)+'" fill="#ffffff" stroke="#111" stroke-width="2"/>';
+  // ===== CARTOUCHE (bandeau titre en haut) : compét · WOD · catégorie · heat =====
+  (function(){
+    var hNum = (h.catHeatNum!=null?h.catHeatNum:(h.heatNum!=null?h.heatNum:(h.numero!=null?h.numero:'')));
+    var wodNm = (wod&&wod.nom)||h.wodNom||h.wodName||'WOD';
+    var catNm = catNomForWod||h.catName||h.catNom||'';
+    fp+='<rect x="2" y="2" width="'+(PLAN_W-4)+'" height="'+(TITLE_H-2)+'" fill="#0f1726"/>';
+    // marque à gauche
+    fp+='<text x="12" y="17" font-size="12" font-weight="900" fill="#fff" letter-spacing=".5">BOX CREW</text>';
+    fp+='<text x="12" y="30" font-size="8.5" font-weight="700" fill="#8aa0c0" letter-spacing="1.5">FLOOR · FOC 2026</text>';
+    // WOD au centre
+    fp+='<text x="'+(PLAN_W/2)+'" y="24" text-anchor="middle" font-size="16" font-weight="900" fill="#fff">'+_fpEsc(String(wodNm).toUpperCase())+'</text>';
+    // catégorie + heat à droite (pastilles)
+    var rx=PLAN_W-10, chips=[];
+    if(catNm) chips.push(String(catNm));
+    if(hNum!=='') chips.push('HEAT '+hNum);
+    var cxp=rx;
+    chips.reverse().forEach(function(txt){
+      var w=txt.length*6.4+16;
+      cxp-=w;
+      fp+='<rect x="'+cxp+'" y="10" width="'+w+'" height="18" rx="9" fill="#1f2b40" stroke="#38507a" stroke-width="1"/>';
+      fp+='<text x="'+(cxp+w/2)+'" y="23" text-anchor="middle" font-size="9.5" font-weight="900" fill="#dbe6fb">'+_fpEsc(txt.toUpperCase())+'</text>';
+      cxp-=6;
+    });
+  })();
   lanes.forEach(function(l,i){
     var lx=padX+i*(laneW+gap), cx=lx+laneW/2, rightX=lx+laneW;
     // bande de couloir alternée (lisibilité)
     var tint=(i%2===0)?'#f4f8fd':'#eef3fa';
-    fp+='<rect x="'+(lx-gap/2)+'" y="'+HEAD+'" width="'+(laneW+gap)+'" height="'+(LANE_BOTTOM-HEAD)+'" fill="'+tint+'"/>';
+    fp+='<rect x="'+(lx-gap/2)+'" y="'+LANE_TOP+'" width="'+(laneW+gap)+'" height="'+(LANE_BOTTOM-LANE_TOP)+'" fill="'+tint+'"/>';
     // séparateur de lane
-    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+HEAD+'" x2="'+(lx-gap/2)+'" y2="'+LANE_BOTTOM+'" stroke="#c7d2de" stroke-width="1.2" stroke-dasharray="2 4"/>';
+    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+LANE_TOP+'" x2="'+(lx-gap/2)+'" y2="'+LANE_BOTTOM+'" stroke="#c7d2de" stroke-width="1.2" stroke-dasharray="2 4"/>';
     // en-tête lane (bandeau NOIR, style officiel) — N° de ligne + vrai nom d'équipe
     var _tm=String(l.team||'').trim();
     var hdrFull= _tm ? ('L'+l.ln+' · '+_tm) : ('L'+l.ln);
     var maxCh=Math.max(6, Math.floor((laneW-12)/6.2));
     var hdr=hdrFull.length>maxCh ? (hdrFull.slice(0,maxCh-1)+'…') : hdrFull;
-    fp+='<rect x="'+(lx+3)+'" y="4" width="'+(laneW-6)+'" height="17" rx="3" fill="#111"/>';
-    fp+='<text x="'+cx+'" y="16" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">'+_fpEsc(hdr)+'</text>';
-    // MUR (trait noir épais) en haut
+    fp+='<rect x="'+(lx+3)+'" y="'+(TOP+4)+'" width="'+(laneW-6)+'" height="17" rx="3" fill="#111"/>';
+    fp+='<text x="'+cx+'" y="'+(TOP+16)+'" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">'+_fpEsc(hdr)+'</text>';
+    // MUR (trait noir épais) en haut de chaque lane (label unique ajouté après la boucle)
     fp+='<rect x="'+(lx+4)+'" y="'+wallY+'" width="'+(laneW-8)+'" height="6" fill="#111"/>';
-    fp+='<text x="'+(lx+8)+'" y="'+(wallY-3)+'" font-size="8" fill="#111">MUR</text>';
     // ATHLETE START (fanion vert) en bas de la zone des lanes
     var sy=LANE_BOTTOM-26;
     fp+='<g><rect x="'+(cx-34)+'" y="'+sy+'" width="68" height="20" rx="3" fill="#2e7d32"/>'
       + '<path d="M'+(cx-34)+' '+sy+' L'+(cx-42)+' '+(sy+10)+' L'+(cx-34)+' '+(sy+20)+' Z" fill="#2e7d32"/>'
       + '<text x="'+cx+'" y="'+(sy+13)+'" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff">ATHLETE START</text></g>';
+    // flèche de sens de course (du départ, en bas, vers le mur, en haut) — discrète
+    var arX=lx+9, arTop=rackLineY+16, arBot=sy-6;
+    if(arBot-arTop>40){
+      fp+='<line x1="'+arX+'" y1="'+arBot+'" x2="'+arX+'" y2="'+arTop+'" stroke="#b9c6d6" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#fp-dir)"/>';
+    }
   });
+  // label MUR unique, centré au-dessus de la ligne de mur
+  fp+='<text x="'+(PLAN_W/2)+'" y="'+(wallY-3)+'" text-anchor="middle" font-size="8.5" font-weight="800" fill="#111" letter-spacing="2">M U R</text>';
   // ===== Cote distance mur -> rack : UNE SEULE fois, sur le côté gauche =====
   (function(){
     var dxl=padX-6; if(dxl<4) dxl=4;
@@ -6168,17 +6207,16 @@ function renderBuildPlan(){
       fp+='<rect x="'+(px-1.5)+'" y="'+(ry-3)+'" width="3" height="16" rx="1" fill="#111"/>';
       fp+='<line x1="'+px+'" y1="'+(ry+3)+'" x2="'+px+'" y2="'+(ry+11)+'" stroke="#333" stroke-width="1.2"/>';
     }
-    // label unique
-    fp+='<rect x="'+(rx0)+'" y="'+(ry-16)+'" width="118" height="12" rx="2" fill="#f0f0f0" stroke="#111" stroke-width="1"/>';
-    fp+='<text x="'+(rx0+6)+'" y="'+(ry-7)+'" font-size="8" fill="#111" font-weight="800">RACK (SUSPENSION)</text>';
+    // label unique — ancré à DROITE du rack, au-dessus de la barre (hors des labels d'ergo centrés)
+    var lblW=112, lblX=rx1-lblW;
+    fp+='<rect x="'+lblX+'" y="'+(ry-15)+'" width="'+lblW+'" height="12" rx="2" fill="#111"/>';
+    fp+='<text x="'+(lblX+lblW/2)+'" y="'+(ry-6)+'" text-anchor="middle" font-size="8" fill="#fff" font-weight="800" letter-spacing=".3">RACK · SUSPENSION</text>';
   })();
-  // caméras le long du mur (filment le floor vers le bas) — comme les plans officiels
+  // caméras aux coins du floor (repères de prise de vue) — hors des lanes, dans la marge haute
   (function(){
-    var camXs=[padX+40, PLAN_W/2, PLAN_W-padX-40];
-    camXs.forEach(function(camX){
-      var cy=HEAD+13;
-      fp+='<g opacity=".9"><path d="M'+(camX-16)+' '+(cy+10)+' L'+camX+' '+(cy+26)+' L'+(camX+16)+' '+(cy+10)+' Z" fill="#111" opacity=".07"/>';
-      fp+='<rect x="'+(camX-9)+'" y="'+cy+'" width="18" height="11" rx="2" fill="#111"/><path d="M'+(camX+9)+' '+(cy+2)+' l5 -2 v11 l-5 -2 z" fill="#111"/><circle cx="'+(camX-2)+'" cy="'+(cy+5.5)+'" r="3" fill="#fff"/></g>';
+    var cy=wallY-13;
+    [padX+16, PLAN_W-padX-16].forEach(function(camX){
+      fp+='<g opacity=".8"><rect x="'+(camX-8)+'" y="'+cy+'" width="16" height="10" rx="2" fill="#111"/><path d="M'+(camX+8)+' '+(cy+2)+' l4 -1.6 v9 l-4 -1.6 z" fill="#111"/><circle cx="'+(camX-2)+'" cy="'+(cy+5)+'" r="2.6" fill="#fff"/></g>';
     });
   })();
   // légende (bande horizontale sous la zone des lanes)
@@ -6203,6 +6241,15 @@ function renderBuildPlan(){
       x+=pz[1].length*4.6+14;
     });
   })();
+  // ===== PIED DE PAGE : marque + date de génération =====
+  (function(){
+    var fy=PLAN_H-FOOT_H/2;
+    fp+='<line x1="'+padX+'" y1="'+(PLAN_H-FOOT_H)+'" x2="'+(PLAN_W-padX)+'" y2="'+(PLAN_H-FOOT_H)+'" stroke="#e4ebf3" stroke-width="1"/>';
+    fp+='<text x="'+padX+'" y="'+(fy+3)+'" font-size="8" font-weight="900" fill="#0f1726" letter-spacing=".5">BOX CREW</text>';
+    var d=new Date(), pad=function(n){return(n<10?'0':'')+n;};
+    var ds=pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+    fp+='<text x="'+(PLAN_W-padX)+'" y="'+(fy+3)+'" text-anchor="end" font-size="8" fill="#9aa4b0">Plan généré le '+ds+'</text>';
+  })();
 
   // lignes / tape lines A->B (style officiel gris épais + poignées)
   var svgLines=lines.map(function(ln,i){
@@ -6215,7 +6262,8 @@ function renderBuildPlan(){
   }).join('');
 
   var svg='<svg id="bld-svg" width="'+PLAN_W+'" height="'+PLAN_H+'" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">'
-    + '<defs><marker id="fp-a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#d32f2f" stroke-width="1.6"/></marker></defs>'
+    + '<defs><marker id="fp-a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#d32f2f" stroke-width="1.6"/></marker>'
+    + '<marker id="fp-dir" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#b9c6d6"/></marker></defs>'
     + fp + svgLines + '</svg>';
 
   var itemsHTML=items.map(function(it){
@@ -6300,6 +6348,7 @@ function renderBuildPlan(){
   window.__BUILD_LAST = {
     hKey:hKey, h:h, zone:zone, zLong:zLong, zLarg:zLarg, rackDist:rackDist, rackLineY:rackLineY,
     wallY:wallY, PLAN_W:PLAN_W, PLAN_H:PLAN_H, padX:padX, gap:gap, laneW:laneW, LANE_H:LANE_H, HEAD:HEAD,
+    titleH:TITLE_H, footH:FOOT_H, laneBottom:LANE_BOTTOM,
     pxPerMX:pxPerMX, pxPerMY:pxPerMY,
     lanes:lanes, items:items, lines:(window.__BUILD_LINES[hKey]||[]), extras:extras,
     catName:(h.catName||h.catNom||'')
@@ -6424,7 +6473,7 @@ function _buildComputeAutoPos(ctx){
   //   mouvement → l'ergo (rameur/bike/ski) NE VA PAS au mur, on le descend dans le flux
   //   pour qu'ils ne se chevauchent pas.
   var ceilTop=wallY+6;               // plafond, sous le mur
-  var wallBandY=wallY+42;            // bande juste sous le mur (1er poste si mur libre)
+  var wallBandY=wallY+30;            // bande juste sous le mur (1er poste si mur libre)
   var flowTop=rackY+26;              // le flux au sol commence sous le rack
   var flowBot=startY-20;             // et s'arrête avant l'athlete start
 
@@ -6468,7 +6517,7 @@ function _buildComputeAutoPos(ctx){
       var sid='stat_'+l.ln+'_'+sIdx;
       var isCeil=(l.stationCeil||[])[sIdx], isRig=(l.stationRig||[])[sIdx], isWall=(l.stationWall||[])[sIdx];
       var sseq=(l.statSeq||[])[sIdx]; if(sseq==null) sseq=999;
-      if(isRig){ pos[sid]={x:clamp(cx-26,52), y:Math.round(rackY+5)}; }        // sur le rack
+      if(isRig){ pos[sid]={x:clamp(cx-26,52), y:Math.round(rackY+16)}; }       // sous les poteaux du rack
       else if(isCeil){ pos[sid]={x:ceilX, y:Math.round(ceilTop+ceilN*48)}; ceilN++; }
       else if(isWall){ pos[sid]={x:(hasRun?ceilX:clamp(cx-ITEM_W/2)), y:Math.round(wallBandY+wallStackN*50)}; wallStackN++; } // wall walk/HSPU au mur
       else { flow.push({id:sid, seq:sseq}); }                                   // box, ghd, poids de corps…
@@ -6718,7 +6767,14 @@ function openBuildEditor(){
 
   // échelle : on garde la géométrie du plan (PLAN_W/H), agrandie pour le plein écran
   BE.PLAN_W=L.PLAN_W; BE.PLAN_H=L.PLAN_H; BE.padX=L.padX; BE.gap=L.gap; BE.laneW=L.laneW;
-  BE.wallY=L.wallY; BE.rackLineY=L.rackLineY; BE.lanes=L.lanes; BE.HEAD=(L.HEAD!=null?L.HEAD:26);
+  BE.wallY=L.wallY; BE.rackLineY=L.rackLineY; BE.lanes=L.lanes;
+  // Coordonnées PARTAGÉES avec le plan imprimé (positions sauvegardées communes).
+  //   L'éditeur n'affiche pas le cartouche : on remplit la zone haute (titre) avec un
+  //   bandeau titre léger pour ne pas laisser de vide, et l'en-tête de couloir reste
+  //   juste au-dessus du mur.
+  BE.HEAD=(L.HEAD!=null?L.HEAD:26);
+  BE.titleH=(L.titleH!=null?L.titleH:0);
+  BE.headerY=Math.max(4,(BE.wallY!=null?BE.wallY:70)-24); // bandeau en-tête de couloir (au-dessus du mur)
   // ★ Position X du bord gauche de chaque lane (par numéro de ligne) — sert à la
   //   synchronisation inter-lanes (même position relative dans chaque couloir).
   BE.laneLeft={}; BE.laneCat={}; BE.laneJuge={};
@@ -6730,6 +6786,7 @@ function openBuildEditor(){
   BE.items=[]; BE.susps=[]; BE.lines=(L.lines||[]).filter(function(l){return !l._auto;}).map(function(l){return Object.assign({},l);});
   L.items.forEach(function(it){
     if(it.isExtra) return; // repères/cibles gérés comme items simples ci-dessous aussi
+    if(it.isJuge || it.cls==='fp-juge') return; // juges recréés explicitement ci-dessous
     // RIG → pastille de suspension sur le rack
     if(it.cls==='fp-rig'){
       var sp=saved[it.id]||{};
@@ -6926,7 +6983,7 @@ function _beInjectStyle(){
   +'.be-susp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
   +'.be-susp.sel{outline:2px solid #1565C0;outline-offset:1px}'
   +'.be-rack{position:absolute;left:0;right:0;height:11px;background:#10151f;border-radius:3px;cursor:ns-resize;z-index:3}'
-  +'.be-rack .rk-tag{position:absolute;left:6px;top:-30px;font-size:9px;font-weight:900;color:#fff;background:#10151f;padding:2px 7px;border-radius:5px;letter-spacing:.5px}'
+  +'.be-rack .rk-tag{position:absolute;left:50%;transform:translateX(-50%);top:14px;font-size:8.5px;font-weight:900;color:#fff;background:#10151f;padding:2px 8px;border-radius:5px;letter-spacing:.5px;white-space:nowrap}'
   +'.be-insp{width:230px;flex-shrink:0;background:#fff;border-left:1px solid #e4ebf3;display:flex;flex-direction:column}'
   +'.be-insp-h{padding:12px 14px 6px;font-size:11px;font-weight:900;letter-spacing:1px;color:#8aa0b8;text-transform:uppercase}'
   +'.be-insp-scroll{overflow-y:auto;padding:4px 14px 16px}'
@@ -6969,42 +7026,53 @@ function _beBuildPlanBG(){
   var lanes=BE.lanes;
   var fp='<svg id="be-svg" width="'+W+'" height="'+H+'" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">';
   fp+='<defs><marker id="be-a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#d32f2f" stroke-width="1.6"/></marker></defs>';
-  fp+='<rect x="2" y="'+(BE.HEAD)+'" width="'+(W-4)+'" height="'+(H-BE.HEAD-2)+'" fill="#fff" stroke="#111" stroke-width="2"/>';
-  // bandes de couloir alternées (meilleure lisibilité des lanes)
+  fp+='<rect x="2" y="2" width="'+(W-4)+'" height="'+(H-4)+'" fill="#fff" stroke="#111" stroke-width="2"/>';
+  // bandeau titre léger en haut (l'éditeur n'a pas le cartouche foncé du plan imprimé)
+  (function(){
+    var th=Math.max(0, BE.headerY-6);
+    if(th>14){
+      fp+='<rect x="2" y="2" width="'+(W-4)+'" height="'+(th)+'" fill="#0f1726"/>';
+      fp+='<text x="12" y="'+(Math.min(th-6,20))+'" font-size="11" font-weight="900" fill="#fff" letter-spacing=".5">BOX CREW</text>';
+      fp+='<text x="'+(W-10)+'" y="'+(Math.min(th-6,20))+'" text-anchor="end" font-size="9" font-weight="700" fill="#8aa0c0" letter-spacing="1">FLOOR · APERÇU</text>';
+    }
+  })();
+  // bandes de couloir alternées (depuis le bandeau d'en-tête jusqu'en bas)
+  var BANDTOP=BE.headerY-2;
   lanes.forEach(function(l,i){
     var lx=padX+i*(laneW+gap);
     var tint=(i%2===0)?'#f4f8fd':'#eef3fa';
-    fp+='<rect x="'+(lx-gap/2)+'" y="'+BE.HEAD+'" width="'+(laneW+gap)+'" height="'+(H-BE.HEAD-6)+'" fill="'+tint+'"/>';
+    fp+='<rect x="'+(lx-gap/2)+'" y="'+BANDTOP+'" width="'+(laneW+gap)+'" height="'+(H-BANDTOP-6)+'" fill="'+tint+'"/>';
   });
   lanes.forEach(function(l,i){
     var lx=padX+i*(laneW+gap), cx=lx+laneW/2;
     var num=(BE.numDir==='ltr')? l.ln : (lanes[lanes.length-1-i].ln);
     var team=(BE.numDir==='ltr')? l.team : lanes[lanes.length-1-i].team;
-    // séparateur de couloir bien visible (trait bleu plein)
-    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+BE.HEAD+'" x2="'+(lx-gap/2)+'" y2="'+(H-6)+'" stroke="#c7d2de" stroke-width="1.5" stroke-dasharray="2 4"/>';
+    // séparateur de couloir bien visible
+    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+BANDTOP+'" x2="'+(lx-gap/2)+'" y2="'+(H-6)+'" stroke="#c7d2de" stroke-width="1.5" stroke-dasharray="2 4"/>';
     // en-tête de couloir sur bandeau — N° de ligne + vrai nom d'équipe (sans séparateur si pas d'équipe)
     var _tm=String(team||'').trim();
     var hdrFull= _tm ? ('L'+num+' · '+_tm) : ('L'+num);
     var maxCh=Math.max(6, Math.floor((laneW-12)/6.2));
     var hdr=hdrFull.length>maxCh ? (hdrFull.slice(0,maxCh-1)+'…') : hdrFull;
-    fp+='<rect x="'+(lx+3)+'" y="'+(BE.HEAD-20)+'" width="'+(laneW-6)+'" height="17" rx="3" fill="#111"/>';
-    fp+='<text x="'+cx+'" y="'+(BE.HEAD-8)+'" text-anchor="middle" font-size="11" font-weight="900" fill="#fff" letter-spacing=".3">'+_beEsc(hdr)+'</text>';
+    fp+='<rect x="'+(lx+3)+'" y="'+BE.headerY+'" width="'+(laneW-6)+'" height="17" rx="3" fill="#111"/>';
+    fp+='<text x="'+cx+'" y="'+(BE.headerY+12)+'" text-anchor="middle" font-size="11" font-weight="900" fill="#fff" letter-spacing=".3">'+_beEsc(hdr)+'</text>';
     fp+='<rect x="'+(lx+4)+'" y="'+wallY+'" width="'+(laneW-8)+'" height="6" fill="#111"/>';
-    fp+='<text x="'+(lx+8)+'" y="'+(wallY-3)+'" font-size="8" fill="#111">MUR</text>';
     var sy=H-34;
     fp+='<g><rect x="'+(cx-34)+'" y="'+sy+'" width="68" height="20" rx="3" fill="#2e7d32"/><path d="M'+(cx-34)+' '+sy+' L'+(cx-42)+' '+(sy+10)+' L'+(cx-34)+' '+(sy+20)+' Z" fill="#2e7d32"/><text x="'+cx+'" y="'+(sy+13)+'" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff">ATHLETE START</text></g>';
   });
+  // label MUR unique, centré
+  fp+='<text x="'+(W/2)+'" y="'+(wallY-3)+'" text-anchor="middle" font-size="8.5" font-weight="800" fill="#111" letter-spacing="2">M U R</text>';
   // cote mur->rack
   var dxl=Math.max(4,padX-6);
   fp+='<line x1="'+dxl+'" y1="'+(wallY+6)+'" x2="'+dxl+'" y2="'+rackY+'" stroke="#d32f2f" stroke-width="1.4" marker-start="url(#be-a)" marker-end="url(#be-a)"/>';
   fp+='<text x="'+(dxl-3)+'" y="'+((wallY+6+rackY)/2)+'" font-size="9" fill="#d32f2f" font-weight="800" text-anchor="end" transform="rotate(-90 '+(dxl-3)+' '+((wallY+6+rackY)/2)+')">'+BE.L.rackDist+' m</text>';
-  // ★ CAMÉRAS : repères de prise de vue le long du mur (filment le floor vers le bas)
-  var camXs=[padX+40, W/2, W-padX-40];
-  camXs.forEach(function(camX){
-    var cy=BE.HEAD+13;
-    fp+='<g opacity=".9"><path d="M'+(camX-16)+' '+(cy+10)+' L'+camX+' '+(cy+26)+' L'+(camX+16)+' '+(cy+10)+' Z" fill="#111" opacity=".08"/>';
-    fp+='<rect x="'+(camX-9)+'" y="'+cy+'" width="18" height="11" rx="2" fill="#111"/><path d="M'+(camX+9)+' '+(cy+2)+' l5 -2 v11 l-5 -2 z" fill="#111"/><circle cx="'+(camX-2)+'" cy="'+(cy+5.5)+'" r="3" fill="#fff"/></g>';
-  });
+  // ★ CAMÉRAS : repères aux coins du floor (hors des lanes, dans la marge haute)
+  (function(){
+    var cy=wallY-13;
+    [padX+16, W-padX-16].forEach(function(camX){
+      fp+='<g opacity=".8"><rect x="'+(camX-8)+'" y="'+cy+'" width="16" height="10" rx="2" fill="#111"/><path d="M'+(camX+8)+' '+(cy+2)+' l4 -1.6 v9 l-4 -1.6 z" fill="#111"/><circle cx="'+(camX-2)+'" cy="'+(cy+5)+'" r="2.6" fill="#fff"/></g>';
+    });
+  })();
   fp+='</svg>';
 
   // lignes (tape lines) — dessinées dans leur propre SVG pour pouvoir changer de couleur
@@ -7015,7 +7083,7 @@ function _beBuildPlanBG(){
   // RACK continu (DOM, déplaçable verticalement)
   var rack=document.createElement('div'); rack.className='be-rack'; rack.id='be-rack'; rack.style.top=rackY+'px';
   var posts=''; for(var k=0;k<=lanes.length;k++){ posts+='<div style="position:absolute;top:0;width:3px;height:11px;background:#394150;left:'+Math.min(W-3,padX+k*(laneW+gap)-gap/2+ (k===0?6:0))+'px"></div>'; }
-  rack.innerHTML='<div class="rk-tag">RACK (SUSPENSION)</div>'+posts;
+  rack.innerHTML='<div class="rk-tag">RACK · SUSPENSION</div>'+posts;
   rack.addEventListener('pointerdown', _beRackDown);
   plan.appendChild(rack);
 
