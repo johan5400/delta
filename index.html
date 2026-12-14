@@ -6458,7 +6458,7 @@ function _beRenderShell(){
     +'<button class="be-btn be-save" onclick="_beSave()">💾 Sauvegarder</button>'
   +'</div>'
   +'<div class="be-body">'
-    +'<div class="be-lib"><div class="be-lib-head">Bibliothèque</div><div class="be-lib-scroll"><div class="be-hint">Glisse un élément sur le plan 👉</div>'+libHTML+'</div></div>'
+    +'<div class="be-lib'+(BE.hideLib?' be-collapsed':'')+'" id="be-lib"><div class="be-pan-head be-lib-head"><span style="flex:1">Bibliothèque</span><button class="be-collapse-btn" title="Replier" onclick="_beToggleLib()">⟨</button></div><div class="be-lib-scroll"><div class="be-hint">Glisse un élément sur le plan 👉</div>'+libHTML+'</div><div class="be-reopen" onclick="_beToggleLib()">⟩ BIBLIOTHÈQUE</div></div>'
     +'<div class="be-stage">'
       +'<div class="be-tools">'
         +'<span class="be-lab">Outil</span>'
@@ -6471,7 +6471,7 @@ function _beRenderShell(){
       +'</div>'
       +'<div class="be-canvas-wrap"><div class="be-plan" id="be-plan"></div></div>'
     +'</div>'
-    +'<div class="be-insp"><div class="be-insp-h">Propriétés</div><div class="be-insp-scroll" id="be-insp"></div></div>'
+    +'<div class="be-insp'+(BE.hideInsp?' be-collapsed':'')+'" id="be-insp-pan"><div class="be-pan-head be-insp-h"><span style="flex:1">Propriétés</span><button class="be-collapse-btn" title="Replier" onclick="_beToggleInsp()">⟩</button></div><div class="be-insp-scroll" id="be-insp"></div><div class="be-reopen" onclick="_beToggleInsp()">⟨ PROPRIÉTÉS</div></div>'
     +'<div class="be-montage" id="be-montage" style="display:none"><div class="be-insp-h">Montage par lane</div><div class="be-insp-scroll" id="be-montage-body"></div></div>'
   +'</div>'
   +'</div>';
@@ -6515,6 +6515,14 @@ function _beInjectStyle(){
   +'.be-btn.be-x{color:#ff9a8b}'
   +'.be-body{flex:1;display:flex;min-height:0}'
   +'.be-lib{width:224px;flex-shrink:0;background:#fff;border-right:1px solid #e4ebf3;display:flex;flex-direction:column}'
+  // panneaux repliés : on masque le contenu et on laisse une fine barre pour rouvrir
+  +'.be-lib.be-collapsed,.be-insp.be-collapsed{width:30px;min-width:30px}'
+  +'.be-lib.be-collapsed .be-lib-head,.be-lib.be-collapsed .be-lib-scroll,.be-insp.be-collapsed .be-insp-h,.be-insp.be-collapsed .be-insp-scroll{display:none}'
+  +'.be-reopen{display:none;flex:1;align-items:center;justify-content:center;cursor:pointer;color:#5a6b82;font-weight:900;font-size:13px;writing-mode:vertical-rl;letter-spacing:1px;background:#f6f9fc}'
+  +'.be-lib.be-collapsed .be-reopen,.be-insp.be-collapsed .be-reopen{display:flex}'
+  +'.be-collapse-btn{border:none;background:#eef3fa;color:#5a6b82;width:22px;height:22px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:900;line-height:1;flex-shrink:0}'
+  +'.be-collapse-btn:hover{background:#dfe9f4}'
+  +'.be-pan-head{display:flex;align-items:center;gap:6px}'
   +'.be-lib-head{padding:12px 14px 6px;font-size:11px;font-weight:900;letter-spacing:1px;color:#8aa0b8;text-transform:uppercase}'
   +'.be-lib-scroll{overflow-y:auto;padding:4px 10px 16px}'
   +'.be-hint{font-size:10.5px;color:#8aa0b8;padding:8px 6px;line-height:1.5}'
@@ -6590,7 +6598,7 @@ function _beBuildPlanBG(){
   //     confortablement, plafonné pour rester lisible.
   var fitW=availW/W, fitH=availH/H;
   var fit=Math.min(fitW,fitH);
-  var cap=(BE.full?2.4:1.6); // en plein écran on autorise un zoom plus fort
+  var cap=(BE.full?3.0:1.7); // en plein écran on autorise un zoom plus fort
   BE.scale = Math.max(0.2, Math.min(cap, fit));
   plan.style.transformOrigin='top center';
   plan.style.transform = 'scale('+BE.scale+')';
@@ -6817,17 +6825,64 @@ function _beChipDragStart(e, chip){
   document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
 }
 function _beSizeFor(k){ var m={bar:[90,40],plate:[34,40],db:[52,34],kb:[36,44],wb:[40,46],sled:[48,40],row:[60,36],bike:[52,44],assault:[54,44],echobike:[54,44],bikeerg:[54,44],runner:[50,40],ski:[44,48],box:[46,44],ghd:[52,38],rings:[36,44],cone:[30,40],zone:[70,48],note:[46,24]}; return m[k]||[50,44]; }
+// Quelle lane contient la position X (bord gauche + largeur de couloir) ?
+function _beLaneAtX(x){
+  var lanes=BE.lanes||[]; var best=null, bestD=1e9;
+  for(var i=0;i<lanes.length;i++){
+    var ln=lanes[i].ln; var left=_beLaneLeft(ln); var w=(BE.laneW||80);
+    var c=left+w/2; var d=Math.abs(x-c);
+    if(x>=left-(BE.gap||0) && x<=left+w+(BE.gap||0) && d<bestD){ best=ln; bestD=d; }
+    else if(best===null && d<bestD){ best=ln; bestD=d; } // repli : lane la plus proche
+  }
+  return best;
+}
+// Les équipements au sol se recopient sur toutes les lanes de la MÊME catégorie.
+//   Les repères libres (cône, zone, note) restent uniques là où on les dépose.
+var _BE_EXTRA_KINDS={cone:1,zone:1,note:1};
 function _beAdd(item,x,y){
   if(item.k==='susp'){ var sid='susp'+(BE.idc++); BE.susps.push({id:sid,name:item.n,x:Math.max(0,x-30),origin:'manual'}); _beRenderSusp(BE.susps[BE.susps.length-1]); _beSelect(sid,'susp'); _beDirty(); if(typeof toast==='function')toast('Sur le rack : '+item.n); return; }
-  var sz=_beSizeFor(item.k); var id='new'+(BE.idc++);
+  var sz=_beSizeFor(item.k);
   var top=(BE.HEAD!=null?BE.HEAD:26);
   var ny=Math.max(top, (y||0)-sz[1]/2); if(!isFinite(ny)) ny=top+10;
   var nx=Math.max(2, (x||0)-sz[0]/2); if(!isFinite(nx)) nx=10;
-  var o={id:id,k:item.k,name:item.n,val:item.val||'',x:nx,y:ny,w:sz[0],h:sz[1],rot:0,isNew:true};
-  if(item.k==='bar'){ o.kg=item.kg||60; o.barKg=item.barKg||20; o.plates=null; }
-  if(item.k==='kb'||item.k==='db'||item.k==='plate'){ o.kg=item.kg!=null?item.kg:_beNum(item.val); }
-  if(item.k==='cone'||item.k==='zone'||item.k==='note'){ o.isExtra=true; o.kind=(item.k==='note'?'note':'target'); }
-  BE.items.push(o); _beRenderItem(o); _beSelect(id,'item'); _beDirty(); if(typeof toast==='function')toast('Ajouté : '+item.n);
+  function mkObj(id){
+    var o={id:id,k:item.k,name:item.n,val:item.val||'',x:nx,y:ny,w:sz[0],h:sz[1],rot:0,isNew:true};
+    if(item.k==='bar'){ o.kg=item.kg||60; o.barKg=item.barKg||20; o.plates=null; }
+    if(item.k==='kb'||item.k==='db'||item.k==='plate'){ o.kg=item.kg!=null?item.kg:_beNum(item.val); }
+    if(item.k==='cone'||item.k==='zone'||item.k==='note'){ o.isExtra=true; o.kind=(item.k==='note'?'note':'target'); }
+    return o;
+  }
+  // repère libre → un seul exemplaire
+  if(_BE_EXTRA_KINDS[item.k]){
+    var o1=mkObj('new'+(BE.idc++));
+    BE.items.push(o1); _beRenderItem(o1); _beSelect(o1.id,'item'); _beDirty();
+    if(typeof toast==='function')toast('Ajouté : '+item.n); return;
+  }
+  // équipement → recopie sur toutes les lanes de la même catégorie
+  var dropLn=_beLaneAtX(nx);
+  var lanes=BE.lanes||[];
+  if(dropLn==null || !lanes.length){
+    var o0=mkObj('new'+(BE.idc++)); BE.items.push(o0); _beRenderItem(o0); _beSelect(o0.id,'item'); _beDirty();
+    if(typeof toast==='function')toast('Ajouté : '+item.n); return;
+  }
+  var dropCat=(BE.laneCat&&BE.laneCat[String(dropLn)])||'';
+  var relX=nx-_beLaneLeft(dropLn);                 // position relative dans la lane de dépôt
+  var role=(item.k)+'_'+(BE.idc++);                // rôle commun unique (sert à la synchro)
+  var createdInDrop=null, nAdded=0;
+  lanes.forEach(function(l){
+    var ln=l.ln;
+    if(((BE.laneCat&&BE.laneCat[String(ln)])||'') !== dropCat) return; // autre catégorie → on saute
+    var id=item.k+'_'+ln+'_'+role.split('_')[1];   // ex : db_1_7 → _beRoleOf = db_7, _beLaneOf = 1
+    var o=mkObj(id);
+    o.x=Math.max(2,_beLaneLeft(ln)+relX);           // même position relative dans chaque lane
+    BE.items.push(o); _beRenderItem(o); nAdded++;
+    if(ln===dropLn) createdInDrop=o;
+  });
+  if(createdInDrop) _beSelect(createdInDrop.id,'item');
+  _beDirty();
+  if(typeof toast==='function'){
+    toast(nAdded>1 ? ('Ajouté sur '+nAdded+' lignes : '+item.n) : ('Ajouté : '+item.n));
+  }
 }
 
 /* ---------- swatches / tools / numbering / grid ---------- */
@@ -7030,6 +7085,17 @@ function _beToggleFull(){
   try{ document.body.style.overflow = BE.full?'hidden':''; }catch(e){}
   _beRenderShell();   // re-rend au bon endroit avec la bonne classe
   setTimeout(function(){ try{ _beScale(); }catch(e){} }, 30);
+}
+// Replier / déplier les panneaux latéraux pour donner plus de place au plan.
+function _beToggleLib(){
+  BE.hideLib=!BE.hideLib;
+  var el=document.getElementById('be-lib'); if(el) el.classList.toggle('be-collapsed',BE.hideLib);
+  setTimeout(function(){ try{ _beBuildPlanBG(); _beRenderAllItems(); }catch(e){} }, 10);
+}
+function _beToggleInsp(){
+  BE.hideInsp=!BE.hideInsp;
+  var el=document.getElementById('be-insp-pan'); if(el) el.classList.toggle('be-collapsed',BE.hideInsp);
+  setTimeout(function(){ try{ _beBuildPlanBG(); _beRenderAllItems(); }catch(e){} }, 10);
 }
 function _beRenderMontage(){
   var host=document.getElementById('be-montage-body'); if(!host||!BE.L) return;
