@@ -5471,7 +5471,12 @@ function _fpErgoHTML(ico, label, unit){
 function _fpStatHTML(ico, label, sub){
   var svg=_fpStationSVG(ico);
   var s=sub?_buildEscape(sub):'';
-  if(!svg) return _fpLabel(_buildEscape(_beFullName(label||'Mouvement')), s); // inconnu : juste le nom (+ charge)
+  // mouvement SANS icône (poids de corps : push-up, deficit push up…) → pastille claire
+  //   au lieu d'un texte nu, pour un rendu homogène et plus pro.
+  if(!svg){
+    var nm=_buildEscape(_beFullName(label||'Mouvement'));
+    return '<span class="fp-bwchip">'+nm+(s?('<span class="fp-sub">'+s+'</span>'):'')+'</span>';
+  }
   return svg + _fpLabel(_buildEscape(_beFullName(label||'')), s);
 }
 // Repère JUGE pour le plan imprimé (icône pastille + "JUGE" + nom)
@@ -5776,10 +5781,14 @@ function renderBuildPlan(){
       fp+='<rect x="'+(px-1.5)+'" y="'+(ry-3)+'" width="3" height="16" rx="1" fill="#111"/>';
       fp+='<line x1="'+px+'" y1="'+(ry+3)+'" x2="'+px+'" y2="'+(ry+11)+'" stroke="#333" stroke-width="1.2"/>';
     }
-    // label unique — ancré à DROITE du rack, au-dessus de la barre (hors des labels d'ergo centrés)
-    var lblW=112, lblX=rx1-lblW;
-    fp+='<rect x="'+lblX+'" y="'+(ry-15)+'" width="'+lblW+'" height="12" rx="2" fill="#111"/>';
-    fp+='<text x="'+(lblX+lblW/2)+'" y="'+(ry-6)+'" text-anchor="middle" font-size="8" fill="#fff" font-weight="800" letter-spacing=".3">RACK · SUSPENSION</text>';
+    // Pas de libellé flottant sur la barre (il chevauchait wall ball / tractions selon
+    //   la hauteur du rack) : la barre noire à montants est explicite et la légende en
+    //   bas indique déjà « Rack / suspension ». On pose juste un petit picto discret à
+    //   l'extrême droite, au-dessus de la barre, dans la marge (toujours libre).
+    var tagW=58, tagX=rx1-tagW;
+    var tagY=Math.max(wallY+16, ry-14);
+    fp+='<rect x="'+tagX+'" y="'+tagY+'" width="'+tagW+'" height="11" rx="2" fill="#111" opacity=".85"/>';
+    fp+='<text x="'+(tagX+tagW/2)+'" y="'+(tagY+8)+'" text-anchor="middle" font-size="7" fill="#fff" font-weight="800" letter-spacing=".3">RACK</text>';
   })();
   // (caméras retirées)
   // légende (bande horizontale sous la zone des lanes)
@@ -5883,6 +5892,7 @@ function renderBuildPlan(){
     + '.bld-it{position:absolute;cursor:grab;touch-action:none;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1px}.bld-it:active{cursor:grabbing}.bld-it:hover{outline:1px dashed #c0c7d0;outline-offset:2px;border-radius:5px}.bld-it.sel{outline:2px solid #d32f2f;outline-offset:2px;border-radius:5px}'
     + '.fp-lab{font-size:9px;font-weight:700;color:#14213a;line-height:1.12;margin-top:2px;max-width:98px}'
     + '.fp-sub{display:block;font-size:8px;font-weight:600;color:#7a8699}'
+    + '.fp-bwchip{display:inline-block;font-size:8.5px;font-weight:800;color:#33425a;background:#eef3fa;border:1px solid #d7e0ea;border-radius:7px;padding:3px 9px;line-height:1.15;box-shadow:0 1px 2px rgba(20,40,70,.06);max-width:112px;text-align:center}.fp-bwchip .fp-sub{margin-top:0;color:#8aa0b8}'
     + '.fp-erg,.fp-gear,.fp-stat{color:#14213a}'
     + '.fp-ceil{color:#5a3fb0}.fp-ceil .fp-lab{color:#5a3fb0}'
     + '.fp-rig{z-index:5}.fp-rigpill{display:inline-block;font-size:8px;font-weight:800;letter-spacing:.3px;color:#fff;background:#111;border:1px solid #000;border-radius:9px;padding:1px 7px;white-space:nowrap}'
@@ -6037,7 +6047,7 @@ function _buildComputeAutoPos(ctx){
   var ceilTop=wallY+6;               // plafond, sous le mur
   var wallBandY=wallY+30;            // bande juste sous le mur (1er poste si mur libre)
   var flowTop=rackY+26;              // le flux au sol commence sous le rack
-  var flowBot=startY-20;             // et s'arrête avant l'athlete start
+  var flowBot=startY-104;            // s'arrête AU-DESSUS du repère juge + athlete start (évite le chevauchement)
 
   ctx.lanes.forEach(function(l){
     var laneL=ctx.padX + l.i*colW;
@@ -6100,10 +6110,13 @@ function _buildComputeAutoPos(ctx){
     flow.sort(function(a,b){ return (a.seq-b.seq) || (a._k-b._k); });
     var N=flow.length;
     if(N){
-      // si le mur porte déjà des postes, le flux démarre un peu plus bas pour aérer
+      // Flux au sol rangé par ordre du WOD. On RÉPARTIT régulièrement les postes dans
+      //   la bande disponible (rack → athlete start) et on CENTRE le bloc, pour un
+      //   espacement homogène sans gros vide en bas (rendu plus pro).
       var availH=Math.max(60, flowBot-flowTop);
-      var rowGap=Math.min(56, availH/Math.max(N,1));
-      var yTop=(N>1) ? flowTop : Math.round((flowTop+flowBot)/2 - 16);
+      var rowGap=Math.min(70, availH/N);          // pas vertical régulier (borné)
+      var blockH=rowGap*(N-1);                     // hauteur occupée par le bloc
+      var yTop=(N>1) ? Math.round(flowTop + (availH-blockH)/2) : Math.round((flowTop+flowBot)/2 - 16);
       flow.forEach(function(it, k){ pos[it.id]={ x:sideX, y:Math.round(yTop + k*rowGap) }; });
     }
   });
@@ -7146,6 +7159,7 @@ function buildExportPDF(){
     + '.bld-it{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}'
     + '.fp-lab{font-size:8px;font-weight:700;color:#14213a;line-height:1.1;margin-top:2px;max-width:98px}'
     + '.fp-sub{display:block;font-size:7px;font-weight:600;color:#7a8699}'
+    + '.fp-bwchip{display:inline-block;font-size:7.5px;font-weight:800;color:#33425a;background:#eef3fa;border:1px solid #d7e0ea;border-radius:6px;padding:2px 7px;line-height:1.1;max-width:104px}.fp-bwchip .fp-sub{margin-top:0;color:#8aa0b8}'
     + '.fp-erg,.fp-gear,.fp-stat{color:#14213a}'
     + '.fp-ceil,.fp-ceil .fp-lab{color:#5a3fb0}'
     + '.fp-rigpill{display:inline-block;font-size:7px;font-weight:800;color:#fff;background:#111;border-radius:9px;padding:1px 6px;white-space:nowrap}'
@@ -7175,6 +7189,7 @@ function _buildPlansCss(){
     + '.bld-it{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}'
     + '.fp-lab{font-size:8px;font-weight:700;color:#14213a;line-height:1.1;margin-top:2px;max-width:98px}'
     + '.fp-sub{display:block;font-size:7px;font-weight:600;color:#7a8699}'
+    + '.fp-bwchip{display:inline-block;font-size:7.5px;font-weight:800;color:#33425a;background:#eef3fa;border:1px solid #d7e0ea;border-radius:6px;padding:2px 7px;line-height:1.1;max-width:104px}.fp-bwchip .fp-sub{margin-top:0;color:#8aa0b8}'
     + '.fp-erg,.fp-gear,.fp-stat{color:#14213a}.fp-ceil,.fp-ceil .fp-lab{color:#5a3fb0}'
     + '.fp-rigpill{display:inline-block;font-size:7px;font-weight:800;color:#fff;background:#111;border-radius:9px;padding:1px 6px;white-space:nowrap}'
     + '.fp-note{background:#fff;border:1px dashed #9fb3c8;border-radius:6px;color:#14213a;font-size:8px;font-weight:700;padding:3px 5px}'
