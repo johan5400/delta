@@ -4461,6 +4461,9 @@ function _cfgMiniRefresh(){
 window._cfgMiniRefresh=_cfgMiniRefresh;
 
 function show(id,btn){
+  // ★ Éditeur Build en plein écran : si on change d'onglet, on le ferme proprement
+  //   (l'overlay est monté sur <body> en plein écran, il faut le retirer et rétablir le scroll).
+  if(id!=='build'){ var _beov=document.getElementById('be-overlay'); if(_beov && _beov.classList.contains('be-full')){ _beov.remove(); try{ document.body.style.overflow=''; }catch(e){} if(window.BE) BE.open=false; } }
   if(id==='accueil') setTimeout(_accueilRefresh,0);
   if(id==='config') setTimeout(_cfgMiniRefresh,0);
   if(id==='sponsors' && typeof loadSponsors==='function'){ setTimeout(loadSponsors,0); }
@@ -6304,6 +6307,7 @@ function openBuildEditor(){
   // index du heat courant (pour le sélecteur intégré)
   var _hs=document.getElementById('build-heat-select'); BE._heatIdx=_hs?parseInt(_hs.value||0,10):(BE._heatIdx||0);
   BE.open=true; BE.dirty=false; BE.sel=null; BE.selKind=null; BE.tool='select'; BE.idc=1;
+  if(BE.full===undefined) BE.full=true;   // l'éditeur s'ouvre en PLEIN ÉCRAN par défaut (on garde le choix ensuite)
   BE.hKey=L.hKey; BE.L=L;
   BE.numDir = (window.__BUILD_NUMDIR && window.__BUILD_NUMDIR[L.hKey]) || 'ltr';
 
@@ -6433,12 +6437,13 @@ function _beRenderShell(){
   }).join('');
 
   var html=''
-  +'<div id="be-overlay" class="be-inline">'
+  +'<div id="be-overlay" class="'+(BE.full?'be-full':'be-inline')+'">'
   +'<div class="be-top">'
     +'<div class="be-brand"><div class="be-dot">📦</div> BOX CREW</div>'
     +'<span class="be-lab" style="margin-left:6px">Heat</span>'
     +'<select id="be-heatsel" class="be-heatsel" onchange="_beSwitchHeat(this.value)">'+heatOpts+'</select>'
     +'<div style="flex:1"></div>'
+    +'<button class="be-btn be-ghost" id="be-fullbtn" onclick="_beToggleFull()">'+(BE.full?'🗕 Réduire':'⛶ Plein écran')+'</button>'
     +'<button class="be-btn be-ghost" onclick="_beToggleMontage()">📋 Montage</button>'
     +'<button class="be-btn be-save" onclick="_beSave()">💾 Sauvegarder</button>'
   +'</div>'
@@ -6461,8 +6466,15 @@ function _beRenderShell(){
   +'</div>'
   +'</div>';
 
-  var host=document.getElementById('build-body');
-  if(host){ host.innerHTML=html; } else { document.body.insertAdjacentHTML('beforeend', html); }
+  // En PLEIN ÉCRAN : on monte l'overlay directement sur <body> pour qu'il passe AU-DESSUS
+  //   de la barre de navigation (sinon il reste piégé sous elle). En intégré : dans #build-body.
+  if(BE.full){
+    var stray=document.getElementById('be-overlay'); if(stray) stray.remove();
+    document.body.insertAdjacentHTML('beforeend', html);
+  } else {
+    var host=document.getElementById('build-body');
+    if(host){ host.innerHTML=html; } else { document.body.insertAdjacentHTML('beforeend', html); }
+  }
   _beInjectStyle();
   _beRenderMontage();
   _beBuildPlanBG();
@@ -6477,6 +6489,7 @@ function _beInjectStyle(){
   if(document.getElementById('be-style')) return;
   var css=''
   +'#be-overlay{position:fixed;inset:0;z-index:99999;background:#eef2f7;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#0f1726}'
+  +'#be-overlay.be-full{position:fixed;inset:0;z-index:99999;height:100vh;border-radius:0}'
   +'#be-overlay.be-inline{position:relative;inset:auto;z-index:1;height:calc(100vh - 150px);min-height:560px;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12);border:1px solid #e4ebf3}'
   +'.be-heatsel{padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font-size:12.5px;font-weight:700;max-width:340px;outline:none}'
   +'.be-heatsel option{color:#0f1726}'
@@ -6987,6 +7000,18 @@ function _beSwitchHeat(idx){
 
 /* ---------- panneau « Montage par lane » ---------- */
 function _beToggleMontage(){ var m=document.getElementById('be-montage'); if(!m)return; m.style.display=(m.style.display==='none')?'flex':'none'; }
+// Bascule plein écran ⇄ intégré (l'éditeur a plus de place pour travailler).
+//   On remonte l'overlay sur le bon hôte (body en plein écran, #build-body en intégré)
+//   puis on refait tenir le plan à l'échelle de la nouvelle largeur.
+function _beToggleFull(){
+  BE.full=!BE.full;
+  // nettoyer l'ancien emplacement
+  var stray=document.getElementById('be-overlay'); if(stray) stray.remove();
+  var host=document.getElementById('build-body'); if(host) host.innerHTML='';
+  try{ document.body.style.overflow = BE.full?'hidden':''; }catch(e){}
+  _beRenderShell();   // re-rend au bon endroit avec la bonne classe
+  setTimeout(function(){ try{ _beScale(); }catch(e){} }, 30);
+}
 function _beRenderMontage(){
   var host=document.getElementById('be-montage-body'); if(!host||!BE.L) return;
   var lanes=BE.L.lanes||[];
