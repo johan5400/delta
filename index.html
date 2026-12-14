@@ -5503,7 +5503,7 @@ function _buildEquipForCat(wod, catId, catNom){
     { re:rx('muscle.?up|\\bmu\\b|pull.?up|pull up|traction|chin.?up|toes.?to.?bar|\\bt2b\\b|chest.?to.?bar|\\bc2b\\b|knee.?to.?elbow|\\bk2e\\b|bar\\s*hang|kipping|butterfly|\\bcftb\\b|\\bctb\\b'), ico:'rig', key:'rig', label:'Barre de traction (rig)' },
     { re:rx('\\bghd\\b|back\\s*ext|hip\\s*ext|ghd\\s*sit'), ico:'ghd', key:'ghd', label:'GHD' },
     // Box : box jump (over), step-up, burpee box jump (BBJ/BBJO), saut de box…
-    { re:rx('box\\s*jump|box\\s*step|step.?up|burpee.*box|box.*burpee|\\bbbjo?\\b|\\bbbj\\s*sync|saut.*box|\\bbox\\b|jump\\s*over\\s*box'), ico:'box', key:'box', label:'Box' },
+    { re:rx('box\\s*jump|box\\s*step|step.?up|burpee.*box|box.*burpee|\\bbbjo?\\b|\\bbbj\\s*sync|saut.*box|\\bbox\\b|jump\\s*over\\s*box'), ico:'box', key:'box', label:'Box jump' },
     { re:rx('double.?under|single.?under|triple.?under|\\bdus?\\b|\\bsus?\\b|\\btus?\\b|cross.?over|corde.*saut|jump\\s*rope|skipping|\\bskip\\b|saut.*corde|\\bju?mp\\s*rope\\b'), ico:'skip', key:'rope_skip', label:'Corde à sauter' },
     { re:rx('battle\\s*rope'), ico:'battle', key:'battle', label:'Battle rope' }
   ];
@@ -5558,7 +5558,7 @@ function _buildEquipForCat(wod, catId, catNom){
         case 'rig':  addStation('rig','rig','Barre de traction (rig)'+(hasKg?(' (lesté '+charge+')'):'')); return;
         case 'anneaux': addStation('rings','rings','Anneaux (plafond)',true); return;
         case 'corde':   addStation('rope','rope','Corde (plafond)',true); return;
-        case 'box':  addStation('box','box','Box'); return;
+        case 'box':  addStation('box','box','Box jump'); return;
         case 'mur':  res.wall=true; if(/wall\s*ball/i.test(nomL)){ res.gear.push({type:'wb', label:nom||'Wall ball', kg:charge||''}); } else { addStation('wall_mur','wall','Mur (gymnastique)'); } return;
         case 'corde_saut': addStation('rope_skip','skip','Corde à sauter'); return;
         case 'ghd':  addStation('ghd','ghd','GHD'); return;
@@ -5848,24 +5848,27 @@ function _fpGearHTML(g){
 // Dessins vus de dessus pour ergos et stations (fond blanc, sans cadre).
 function _fpStationSVG(key){
   switch(key){
-    case 'row': // rameur vu de dessus : rail + siège + guidon
-      return '<svg width="58" height="30" viewBox="0 0 58 30" style="display:block;margin:0 auto">'
-        + '<rect x="3" y="12" width="50" height="6" rx="3" fill="#cfd6e0" stroke="#9aa4b0" stroke-width="0.8"/>'
-        + '<rect x="30" y="8" width="12" height="14" rx="2" fill="#2b2b2b"/>'               // ventilateur/boîtier
-        + '<rect x="20" y="10" width="8" height="10" rx="2" fill="#555"/>'                   // siège
-        + '<line x1="6" y1="15" x2="16" y2="15" stroke="#1c1c1c" stroke-width="2"/>'         // poignée/chaîne
-        + '<rect x="3" y="12" width="4" height="6" rx="1.5" fill="#1c1c1c"/></svg>';
-    case 'bike': // assault bike vu de dessus
-      return '<svg width="48" height="30" viewBox="0 0 48 30" style="display:block;margin:0 auto">'
-        + '<circle cx="18" cy="15" r="11" fill="none" stroke="#2b2b2b" stroke-width="2.4"/>'
-        + '<circle cx="18" cy="15" r="2.4" fill="#2b2b2b"/>'
-        + '<rect x="30" y="7" width="5" height="16" rx="2" fill="#555"/>'
-        + '<rect x="36" y="10" width="4" height="10" rx="2" fill="#555"/></svg>';
-    case 'ski': // ski erg vu de dessus
-      return '<svg width="34" height="30" viewBox="0 0 34 30" style="display:block;margin:0 auto">'
-        + '<rect x="12" y="4" width="10" height="9" rx="2" fill="#2b2b2b"/>'
-        + '<line x1="14" y1="13" x2="12" y2="26" stroke="#1c1c1c" stroke-width="2"/>'
-        + '<line x1="20" y1="13" x2="22" y2="26" stroke="#1c1c1c" stroke-width="2"/></svg>';
+    case 'row': // rameur vu de dessus — style plan officiel (net, 2 tons)
+      return '<svg width="110" height="32" viewBox="0 0 110 32" style="display:block;margin:0 auto">'
+        + '<rect x="2" y="12" width="74" height="8" rx="4" fill="#1b2430"/>'                 // rail
+        + '<rect x="74" y="4" width="24" height="24" rx="3" fill="#0b0f16"/>'                // boîtier/ventilateur
+        + '<circle cx="86" cy="16" r="7.5" fill="none" stroke="#5b6b7e" stroke-width="2"/>'
+        + '<rect x="98" y="9" width="10" height="14" rx="2" fill="#374152"/>'               // écran
+        + '<rect x="0" y="11" width="7" height="10" rx="2" fill="#5b6b7e"/></svg>';          // poignée
+    case 'bike': // assault bike vu de dessus — net
+      return '<svg width="64" height="36" viewBox="0 0 64 36" style="display:block;margin:0 auto">'
+        + '<circle cx="18" cy="18" r="14" fill="none" stroke="#0b0f16" stroke-width="3.2"/>'
+        + '<path d="M10 8 L26 28 M26 8 L10 28" stroke="#0b0f16" stroke-width="1.3"/>'
+        + '<circle cx="18" cy="18" r="2.8" fill="#0b0f16"/>'
+        + '<rect x="37" y="7" width="6" height="24" rx="3" fill="#1b2430"/>'
+        + '<rect x="43" y="10" width="12" height="5" rx="2" fill="#374152"/>'
+        + '<rect x="43" y="24" width="10" height="5" rx="2" fill="#374152"/></svg>';
+    case 'ski': // ski erg vu de dessus — net
+      return '<svg width="38" height="34" viewBox="0 0 38 34" style="display:block;margin:0 auto">'
+        + '<rect x="13" y="3" width="12" height="11" rx="2" fill="#0b0f16"/>'
+        + '<rect x="6" y="3" width="26" height="4" rx="2" fill="#5b6b7e"/>'
+        + '<line x1="15" y1="14" x2="13" y2="30" stroke="#1b2430" stroke-width="2.4"/>'
+        + '<line x1="23" y1="14" x2="25" y2="30" stroke="#1b2430" stroke-width="2.4"/></svg>';
     case 'rig': // barre de traction (rig) : montants + barre haute
       return '<svg width="56" height="26" viewBox="0 0 56 26" style="display:block;margin:0 auto">'
         + '<rect x="6" y="5" width="44" height="4" rx="2" fill="#1c1c1c"/>'
@@ -5879,10 +5882,10 @@ function _fpStationSVG(key){
       return '<svg width="26" height="36" viewBox="0 0 26 36" style="display:block;margin:0 auto">'
         + '<rect x="3" y="2" width="20" height="3" rx="1.5" fill="#1c1c1c"/>'
         + '<path d="M13 5 c-4 4 4 6 0 10 s4 6 0 10 s4 6 0 9" fill="none" stroke="#a9792f" stroke-width="3.4" stroke-linecap="round"/></svg>';
-    case 'box': // box (plyo) : carré noir vu de dessus
-      return '<svg width="38" height="30" viewBox="0 0 38 30" style="display:block;margin:0 auto">'
-        + '<rect x="5" y="3" width="28" height="24" rx="2" fill="#1c1c1c"/>'
-        + '<rect x="11" y="9" width="16" height="12" rx="1.5" fill="none" stroke="#555" stroke-width="1.6"/></svg>';
+    case 'box': // box (plyo) : bloc noir vu de dessus — style officiel
+      return '<svg width="56" height="46" viewBox="0 0 56 46" style="display:block;margin:0 auto">'
+        + '<rect x="3" y="3" width="50" height="40" rx="3" fill="#0b0f16"/>'
+        + '<path d="M3 18 H53 M3 30 H53" stroke="#2b3542" stroke-width="1.4"/></svg>';
     case 'ghd': // GHD vu de dessus
       return '<svg width="48" height="26" viewBox="0 0 48 26" style="display:block;margin:0 auto">'
         + '<rect x="4" y="10" width="40" height="5" rx="2.5" fill="#555"/>'
@@ -5914,13 +5917,18 @@ function _fpStationSVG(key){
 // Ergo top-down + label
 function _fpErgoHTML(ico, label, unit){
   // l'unité seule (· m / · cal) sans nombre n'apporte rien → on ne garde que le nom.
-  return _fpStationSVG(ico||'row') + _fpLabel(_buildEscape(label||'Ergo'), '');
+  return _fpStationSVG(ico||'row') + _fpLabel(_buildEscape(_beFullName(label||'Ergo')), '');
 }
 // Station top-down + label (rig, box, mur, tapis, anneaux, corde…). Inconnu → juste le nom.
 function _fpStatHTML(ico, label){
   var svg=_fpStationSVG(ico);
-  if(!svg) return _fpLabel(_buildEscape(label||'Mouvement'), ''); // inconnu : juste le nom
-  return svg + _fpLabel(_buildEscape(label||''), '');
+  if(!svg) return _fpLabel(_buildEscape(_beFullName(label||'Mouvement')), ''); // inconnu : juste le nom
+  return svg + _fpLabel(_buildEscape(_beFullName(label||'')), '');
+}
+// Repère JUGE pour le plan imprimé (icône pastille + "JUGE" + nom)
+function _fpJugeHTML(nom){
+  var ic='<svg width="34" height="34" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#7C3AED" stroke="#fff" stroke-width="2"/><circle cx="20" cy="13.5" r="4.6" fill="#fff"/><path d="M11 30 Q20 20 29 30 Z" fill="#fff"/><path d="M27 16 l6 2.2 -1.4 3.6 -6 -2.2 z" fill="#FFD54F" stroke="#7C3AED" stroke-width="0.8"/></svg>';
+  return ic + '<div class="fp-lab" style="color:#7C3AED;font-weight:800">JUGE'+(nom?('<span class="fp-sub" style="color:#7C3AED">'+_buildEscape(nom)+'</span>'):'')+'</div>';
 }
 
 function renderBuildPlan(){
@@ -5972,30 +5980,57 @@ function renderBuildPlan(){
     if(/^lane\s*\d+$/i.test(t) || /^ligne\s*\d+$/i.test(t) || t==='—') return ''; // placeholder
     return t;
   }
+  // ★ Catégorie PROPRE d'une lane : une équipe invitée (isGuest) garde sa catégorie
+  //   d'origine (teamCatId/teamCatName) → son matériel/poids et sa synchro suivent SA
+  //   catégorie, pas celle du heat hôte. Sinon on retombe sur la catégorie du heat.
+  function _laneCat(l){
+    var cid = (l&&(l.teamCatId||l.catId||l.origCatId));
+    var cnm = (l&&(l.teamCatName||l.catName||l.catNom));
+    if(cid==null && cnm==null) return {id:catIdForWod, nom:catNomForWod};
+    // retrouver l'objet catégorie pour avoir id ET nom exacts
+    var co=(window.CATEGORIES||[]).find(function(c){ return String(c.id)===String(cid) || String(c.nom)===String(cnm); });
+    return { id:(co&&co.id!=null)?co.id:(cid!=null?cid:catIdForWod), nom:(co&&co.nom)||cnm||catNomForWod };
+  }
+  // ★ Juge affecté à une lane : nom lisible (prénom) depuis primaryJuge, sinon
+  //   depuis jugeId résolu dans BENEVOLES. Sert à placer le repère JUGE sur le plan.
+  function _laneJuge(l){
+    if(!l) return {id:'', nom:''};
+    var nm=(l.primaryJuge||'');
+    var id=(l.jugeId!=null?String(l.jugeId):'');
+    if(!nm && id){
+      var b=(window.BENEVOLES||[]).find(function(x){ return String(x.id)===id; });
+      if(b) nm=((b.prenom||'')+(b.nom?(' '+String(b.nom).charAt(0)+'.'):'')).trim();
+    }
+    return {id:id, nom:nm};
+  }
   var lanes=[];
   var LH = h.lanes;
   if(LH && !Array.isArray(LH) && typeof LH==='object'){
     Object.keys(LH).sort(function(a,b){return (parseInt(a,10)||0)-(parseInt(b,10)||0);}).forEach(function(k){
       var l=LH[k]; if(!l) return;
       var t=_realTeam(l); if(!t) return;          // ignore lignes vides / placeholders
-      lanes.push({ ln:(parseInt(k,10)|| (l.ligne!=null?l.ligne:lanes.length+1)), team:t, eq:_buildEquipForCat(wod, catIdForWod, catNomForWod) });
+      var lc=_laneCat(l); var lj=_laneJuge(l);
+      lanes.push({ ln:(parseInt(k,10)|| (l.ligne!=null?l.ligne:lanes.length+1)), team:t, catId:lc.id, catNom:lc.nom, jugeId:lj.id, jugeNom:lj.nom, eq:_buildEquipForCat(wod, lc.id, lc.nom) });
     });
   } else if(Array.isArray(LH)){
     LH.forEach(function(l, i){
       if(!l) return; var t=_realTeam(l); if(!t) return;
-      lanes.push({ ln:(l.ligne!=null?l.ligne:(l.ln||i+1)), team:t, eq:_buildEquipForCat(wod, catIdForWod, catNomForWod) });
+      var lc=_laneCat(l); var lj=_laneJuge(l);
+      lanes.push({ ln:(l.ligne!=null?l.ligne:(l.ln||i+1)), team:t, catId:lc.id, catNom:lc.nom, jugeId:lj.id, jugeNom:lj.nom, eq:_buildEquipForCat(wod, lc.id, lc.nom) });
     });
   }
-  // Fallback : aucune ligne occupée connue → nb de lignes de la catégorie (numérotation 1..n)
+  // Fallback : aucune ligne occupée connue → nb de lignes de la catégorie (numérotation 1..n).
+  //   Pas de nom d'équipe (heat vide) → l'en-tête n'affiche que le N° de ligne.
   if(!lanes.length){
     var nbL=6; var cat=(CATEGORIES||[]).find(function(c){return String(c.id)===String(catId);}); if(cat) nbL=parseInt(cat.nbLignes||cat.lignes||6,10)||6;
-    for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'Ligne '+i, eq:_buildEquipForCat(wod, catIdForWod, catNomForWod)}); }
+    for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'', catId:catIdForWod, catNom:catNomForWod, jugeId:'', jugeNom:'', eq:_buildEquipForCat(wod, catIdForWod, catNomForWod)}); }
   }
 
   // ===== PLAN STYLE "FLOOR PLAN OFFICIEL" (fond blanc, 1 colonne par lane) =====
-  var padX=14, gap=14, laneW=150, LANE_H=450, HEAD=26;
+  var padX=14, gap=14, laneW=150, LANE_H=450, HEAD=26, LEG_H=26;
   var PLAN_W=Math.max(520, padX*2 + lanes.length*laneW + (lanes.length-1)*gap);
-  var PLAN_H=HEAD + LANE_H + 12;
+  var LANE_BOTTOM=HEAD + LANE_H;               // bas de la zone des lanes
+  var PLAN_H=LANE_BOTTOM + 12 + LEG_H;          // + bande légende sous le plan
   var pxPerMX=PLAN_W/(zLong||20), pxPerMY=LANE_H/(zLarg||12);
   // position du mur + cote : le mur est en haut de chaque lane ; le rack à rackDist du mur.
   var wallY=HEAD+6;                 // ligne de mur (haut de lane)
@@ -6031,6 +6066,8 @@ function renderBuildPlan(){
         fN++;
       }
     });
+    // ★ repère JUGE de la lane (positionnable ; même défaut que l'éditeur)
+    items.push({id:'juge_'+l.ln, cls:'fp-juge', html:_fpJugeHTML(l.jugeNom||''), x:lx+4, y:LANE_BOTTOM-82, w:54, isJuge:true});
   });
   // extras (repères / cibles / pastilles de suspension ajoutées dans l'éditeur plein écran)
   extras.forEach(function(ex){
@@ -6092,22 +6129,26 @@ function renderBuildPlan(){
   fp+='<rect x="2" y="2" width="'+(PLAN_W-4)+'" height="'+(PLAN_H-4)+'" fill="#ffffff" stroke="#111" stroke-width="2"/>';
   lanes.forEach(function(l,i){
     var lx=padX+i*(laneW+gap), cx=lx+laneW/2, rightX=lx+laneW;
+    // bande de couloir alternée (lisibilité)
+    var tint=(i%2===0)?'#f4f8fd':'#eef3fa';
+    fp+='<rect x="'+(lx-gap/2)+'" y="'+HEAD+'" width="'+(laneW+gap)+'" height="'+(LANE_BOTTOM-HEAD)+'" fill="'+tint+'"/>';
     // séparateur de lane
-    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+HEAD+'" x2="'+(lx-gap/2)+'" y2="'+(PLAN_H-6)+'" stroke="#d8dee6" stroke-width="1" stroke-dasharray="3 4"/>';
-    // en-tête lane
-    fp+='<text x="'+cx+'" y="16" text-anchor="middle" font-size="12" font-weight="800" fill="#111">L'+l.ln+' · '+_fpEsc(l.team)+'</text>';
+    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+HEAD+'" x2="'+(lx-gap/2)+'" y2="'+LANE_BOTTOM+'" stroke="#c7d2de" stroke-width="1.2" stroke-dasharray="2 4"/>';
+    // en-tête lane (bandeau NOIR, style officiel) — N° de ligne + vrai nom d'équipe
+    var _tm=String(l.team||'').trim();
+    var hdrFull= _tm ? ('L'+l.ln+' · '+_tm) : ('L'+l.ln);
+    var maxCh=Math.max(6, Math.floor((laneW-12)/6.2));
+    var hdr=hdrFull.length>maxCh ? (hdrFull.slice(0,maxCh-1)+'…') : hdrFull;
+    fp+='<rect x="'+(lx+3)+'" y="4" width="'+(laneW-6)+'" height="17" rx="3" fill="#111"/>';
+    fp+='<text x="'+cx+'" y="16" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">'+_fpEsc(hdr)+'</text>';
     // MUR (trait noir épais) en haut
     fp+='<rect x="'+(lx+4)+'" y="'+wallY+'" width="'+(laneW-8)+'" height="6" fill="#111"/>';
     fp+='<text x="'+(lx+8)+'" y="'+(wallY-3)+'" font-size="8" fill="#111">MUR</text>';
-    // ATHLETE START (fanion vert) en bas
-    var sy=PLAN_H-34;
+    // ATHLETE START (fanion vert) en bas de la zone des lanes
+    var sy=LANE_BOTTOM-26;
     fp+='<g><rect x="'+(cx-34)+'" y="'+sy+'" width="68" height="20" rx="3" fill="#2e7d32"/>'
       + '<path d="M'+(cx-34)+' '+sy+' L'+(cx-42)+' '+(sy+10)+' L'+(cx-34)+' '+(sy+20)+' Z" fill="#2e7d32"/>'
       + '<text x="'+cx+'" y="'+(sy+13)+'" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff">ATHLETE START</text></g>';
-    // cote largeur (8 ft / 2.44 m repère) à droite de la 1re lane seulement
-    if(i===lanes.length-1){
-      fp+='<text x="'+(PLAN_W-8)+'" y="'+(PLAN_H-8)+'" text-anchor="end" font-size="8" fill="#9aa4b0">Zone '+zone+' · '+zLong+'×'+zLarg+' m</text>';
-    }
   });
   // ===== Cote distance mur -> rack : UNE SEULE fois, sur le côté gauche =====
   (function(){
@@ -6131,10 +6172,37 @@ function renderBuildPlan(){
     fp+='<rect x="'+(rx0)+'" y="'+(ry-16)+'" width="118" height="12" rx="2" fill="#f0f0f0" stroke="#111" stroke-width="1"/>';
     fp+='<text x="'+(rx0+6)+'" y="'+(ry-7)+'" font-size="8" fill="#111" font-weight="800">RACK (SUSPENSION)</text>';
   })();
-  // caméras dans 2 coins (comme les plans officiels)
-  fp+='<g font-size="7.5" fill="#1565c0" font-weight="700">'
-    + '<rect x="6" y="'+(PLAN_H-20)+'" width="40" height="13" rx="2" fill="#dbeafe"/><text x="10" y="'+(PLAN_H-10)+'">CAMÉRA</text>'
-    + '</g>';
+  // caméras le long du mur (filment le floor vers le bas) — comme les plans officiels
+  (function(){
+    var camXs=[padX+40, PLAN_W/2, PLAN_W-padX-40];
+    camXs.forEach(function(camX){
+      var cy=HEAD+13;
+      fp+='<g opacity=".9"><path d="M'+(camX-16)+' '+(cy+10)+' L'+camX+' '+(cy+26)+' L'+(camX+16)+' '+(cy+10)+' Z" fill="#111" opacity=".07"/>';
+      fp+='<rect x="'+(camX-9)+'" y="'+cy+'" width="18" height="11" rx="2" fill="#111"/><path d="M'+(camX+9)+' '+(cy+2)+' l5 -2 v11 l-5 -2 z" fill="#111"/><circle cx="'+(camX-2)+'" cy="'+(cy+5.5)+'" r="3" fill="#fff"/></g>';
+    });
+  })();
+  // légende (bande horizontale sous la zone des lanes)
+  (function(){
+    var ly=LANE_BOTTOM+12+LEG_H/2, lx0=padX+4;
+    var x=lx0;
+    fp+='<rect x="'+lx0+'" y="'+(ly-11)+'" width="'+(PLAN_W-2*lx0+4)+'" height="22" rx="4" fill="#fff" stroke="#e4ebf3" stroke-width="1"/>';
+    x+=8;
+    fp+='<text x="'+x+'" y="'+(ly+3.5)+'" font-size="8" font-weight="900" fill="#8aa0b8" letter-spacing=".5">LÉGENDE</text>'; x+=52;
+    // dimensions de la zone
+    var dimTxt=(zLong&&zLarg)?(zLong+' × '+zLarg+' m'):'';
+    if(dimTxt){ var dw=dimTxt.length*5.2+12; fp+='<rect x="'+x+'" y="'+(ly-8)+'" width="'+dw+'" height="16" rx="3" fill="#eef3fa" stroke="#d7e0ea" stroke-width="1"/><text x="'+(x+dw/2)+'" y="'+(ly+3)+'" text-anchor="middle" font-size="8.5" font-weight="900" fill="#0f1726">'+dimTxt+'</text>'; x+=dw+14; }
+    var parts=[['juge','Position juge'], ['rk','Rack / suspension'], ['mur','Mur · caméra'], ['start','Athlete start'], ['cote','Cote (m)']];
+    parts.forEach(function(pz){
+      if(pz[0]==='juge') fp+='<circle cx="'+(x+5)+'" cy="'+ly+'" r="5.5" fill="#7C3AED"/>';
+      else if(pz[0]==='rk') fp+='<rect x="'+x+'" y="'+(ly-4)+'" width="11" height="8" rx="1.5" fill="#10151f"/>';
+      else if(pz[0]==='mur') fp+='<rect x="'+x+'" y="'+(ly-4)+'" width="11" height="8" rx="1.5" fill="#111"/>';
+      else if(pz[0]==='start') fp+='<rect x="'+x+'" y="'+(ly-4)+'" width="11" height="8" rx="1.5" fill="#2e7d32"/>';
+      else if(pz[0]==='cote') fp+='<line x1="'+x+'" y1="'+ly+'" x2="'+(x+13)+'" y2="'+ly+'" stroke="#d32f2f" stroke-width="1.6" stroke-dasharray="3 2"/>';
+      x+=16;
+      fp+='<text x="'+x+'" y="'+(ly+3)+'" font-size="8" font-weight="700" fill="#334">'+pz[1]+'</text>';
+      x+=pz[1].length*4.6+14;
+    });
+  })();
 
   // lignes / tape lines A->B (style officiel gris épais + poignées)
   var svgLines=lines.map(function(ln,i){
@@ -6208,6 +6276,7 @@ function renderBuildPlan(){
     + '.fp-erg,.fp-gear,.fp-stat{color:#14213a}'
     + '.fp-ceil{color:#5a3fb0}.fp-ceil .fp-lab{color:#5a3fb0}'
     + '.fp-rig{z-index:5}.fp-rigpill{display:inline-block;font-size:8px;font-weight:800;letter-spacing:.3px;color:#fff;background:#111;border:1px solid #000;border-radius:9px;padding:1px 7px;white-space:nowrap}'
+    + '.fp-juge{z-index:6}.fp-juge .fp-lab{color:#7C3AED;font-weight:800}'
     + '.fp-note{background:#fff;border:1px dashed #9fb3c8;border-radius:6px;color:#14213a;font-size:9px;font-weight:700;padding:3px 7px}'
     + '.fp-target{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,#d32f2f 0 30%,#fff 30% 55%,#d32f2f 55% 70%,#fff 70%);border:1px solid #d32f2f}'
     + '.bld-btn{font-size:11px;padding:7px 11px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#cdd9e8;cursor:pointer}'
@@ -6517,6 +6586,8 @@ function _beIcon(k, o){
   if(k==='cone') return '<svg width="22" height="24" viewBox="0 0 22 24"><path d="M11 3 L18 21 H4 Z" fill="#F57C00"/></svg>';
   if(k==='zone') return '<svg width="34" height="24" viewBox="0 0 34 24"><rect x="3" y="4" width="28" height="16" rx="3" fill="none" stroke="#F57C00" stroke-width="2" stroke-dasharray="4 3"/></svg>';
   if(k==='note') return '<svg width="26" height="20" viewBox="0 0 26 20"><rect x="2" y="2" width="22" height="16" rx="2" fill="#fff" stroke="#9fb3c8" stroke-dasharray="3 2"/></svg>';
+  // JUGE : pastille ronde distincte (silhouette + sifflet) — repère de position du juge
+  if(k==='juge') return '<svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#7C3AED" stroke="#fff" stroke-width="2"/><circle cx="20" cy="13.5" r="4.6" fill="#fff"/><path d="M11 30 Q20 20 29 30 Z" fill="#fff"/><path d="M27 16 l6 2.2 -1.4 3.6 -6 -2.2 z" fill="#FFD54F" stroke="#7C3AED" stroke-width="0.8"/></svg>';
   // pile de disques (vue de dessus) : une paire de disques posée au sol, couleur IWF
   if(k==='plate'){ var pc=(BUILD_PLATE[o.kg]||'#888'); var hh=14+(BUILD_PLATE_H[o.kg]||30)/5; return '<svg width="30" height="34" viewBox="0 0 30 34"><rect x="6" y="'+((34-hh)/2).toFixed(1)+'" width="8" height="'+hh.toFixed(1)+'" rx="2" fill="'+pc+'" stroke="#0a1322" stroke-width="1"/><rect x="16" y="'+((34-hh)/2).toFixed(1)+'" width="8" height="'+hh.toFixed(1)+'" rx="2" fill="'+pc+'" stroke="#0a1322" stroke-width="1"/></svg>'; }
   return '<span style="font-size:10px;color:#4a5568">'+_beEsc(o.n||k)+'</span>';
@@ -6607,6 +6678,12 @@ function _beLibrary(){
 
 // HTML interne d'un élément posé (réutilise les rendus du plan quand on peut)
 function _beItemInner(it){
+  if(it.isJuge){
+    var jn=(it.name&&it.name!=='Juge')?it.name:'';
+    return '<div class="be-box be-nobox">'+_beIcon('juge',it)+'</div>'
+         + '<div class="be-cap" style="color:#7C3AED">JUGE</div>'
+         + (jn?'<div class="be-sub">'+_beEsc(jn)+'</div>':'');
+  }
   if(it.k==='bar'){
     var side = it.plates ? it.plates.slice() : _fpPlatesList(it.kg, it.barKg);
     var total = it.plates ? _fpPlatesTotal(it.plates, it.barKg) : it.kg;
@@ -6614,9 +6691,18 @@ function _beItemInner(it){
     return '<div class="be-box be-nobox">'+ _fpBarbellSVGFromPlates(side,{W:Math.max(78,it.w||96),H:36,barKg:it.barKg}) +'</div>'
          + '<div class="be-cap">'+_beEsc(it.name||'Barre')+'</div><div class="be-sub">'+total+' kg</div>';
   }
-  if(it.html){ return '<div class="be-box">'+it.html+'</div>'+(it.name?'<div class="be-cap">'+_beEsc(it.name)+'</div>':'')+(it.val?'<div class="be-sub">'+_beEsc(it.val)+'</div>':''); }
+  if(it.html){
+    // ★ it.html (issu du plan lecture seule) contient le SVG + un label inline (_fpLabel).
+    //   Dans l'éditeur on ne garde QUE le dessin (le 1er <svg>…</svg> ou <div class=fp-rigpill>)
+    //   et on remet un libellé propre dessous (be-cap/be-sub). Sinon label en double / à côté.
+    var draw='';
+    var mm=/<svg[\s\S]*?<\/svg>/i.exec(it.html);
+    if(mm) draw=mm[0];
+    else { var pm=/<span class="fp-rigpill[\s\S]*?<\/span>/i.exec(it.html); if(pm) draw=pm[0]; else draw=it.html; }
+    return '<div class="be-box be-nobox">'+draw+'</div>'+(it.name?'<div class="be-cap">'+_beEsc(it.name)+'</div>':'')+(it.val?'<div class="be-sub">'+_beEsc(it.val)+'</div>':'');
+  }
   var ic=_beIcon(it.k,it);
-  return '<div class="be-box">'+ic+'</div><div class="be-cap">'+_beEsc(it.name||'')+'</div>'+(it.val?'<div class="be-sub">'+_beEsc(it.val)+'</div>':'');
+  return '<div class="be-box be-nobox">'+ic+'</div><div class="be-cap">'+_beEsc(it.name||'')+'</div>'+(it.val?'<div class="be-sub">'+_beEsc(it.val)+'</div>':'');
 }
 
 // ouvre l'éditeur (intégré dans l'onglet Build) pour le heat courant
@@ -6635,8 +6721,8 @@ function openBuildEditor(){
   BE.wallY=L.wallY; BE.rackLineY=L.rackLineY; BE.lanes=L.lanes; BE.HEAD=(L.HEAD!=null?L.HEAD:26);
   // ★ Position X du bord gauche de chaque lane (par numéro de ligne) — sert à la
   //   synchronisation inter-lanes (même position relative dans chaque couloir).
-  BE.laneLeft={};
-  (L.lanes||[]).forEach(function(l,i){ BE.laneLeft[String(l.ln)]=L.padX+i*(L.laneW+L.gap); });
+  BE.laneLeft={}; BE.laneCat={}; BE.laneJuge={};
+  (L.lanes||[]).forEach(function(l,i){ BE.laneLeft[String(l.ln)]=L.padX+i*(L.laneW+L.gap); BE.laneCat[String(l.ln)]=String(l.catId!=null?l.catId:''); BE.laneJuge[String(l.ln)]=l.jugeNom||''; });
 
   // items éditables = ceux résolus par renderBuildPlan, SANS le rig-pill "tractions"
   //   (il devient une pastille de suspension) et en séparant les barres.
@@ -6662,6 +6748,21 @@ function openBuildEditor(){
   // extras sauvegardés (repères/cibles) → items éditables simples
   (L.extras||[]).forEach(function(ex){ BE.items.push({id:ex.id, k:(ex.kind==='target'?'cone':'note'), name:ex.label||'', x:ex.x, y:ex.y, w:(ex.w||40), h:(ex.h||24), rot:0, isExtra:true, kind:ex.kind}); });
 
+  // ★ Repère JUGE : une pastille par lane, placée par défaut à côté de l'athlete
+  //   start (bas de la lane), déplaçable comme tout le reste. Position mémorisée.
+  (L.lanes||[]).forEach(function(l,i){
+    var lx=L.padX+i*(L.laneW+L.gap);
+    var id='juge_'+l.ln;
+    var sp=saved[id]||{};
+    // par défaut : collé au bord gauche de la lane, à hauteur de la zone start
+    //   (le juge se tient sur le côté, face à l'athlète) — hors du badge ATHLETE START.
+    var defX=lx+4, defY=(L.PLAN_H-108);
+    BE.items.push({ id:id, k:'juge', isJuge:true,
+      name:(l.jugeNom||'Juge'),
+      x:(sp.x!=null?sp.x:defX), y:(sp.y!=null?sp.y:defY),
+      w:(sp.w!=null?sp.w:54), h:(sp.h!=null?sp.h:50), rot:(sp.rot||0) });
+  });
+
   _beRenderShell();
 }
 function _beKindFromId(it){
@@ -6673,7 +6774,16 @@ function _beKindFromId(it){
 function _beNameFromItem(it){
   // extraire un libellé lisible depuis le html (fallback) ; sinon vide
   var m=(it.html||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
-  return m.slice(0,28);
+  return _beFullName(m.slice(0,28));
+}
+// Normalise les libellés courts/anglais vers un nom complet lisible sur le plan
+function _beFullName(s){
+  if(!s) return s;
+  var t=s.trim(), tl=t.toLowerCase();
+  var map={ 'row':'Rameur', 'rower':'Rameur', 'ski':'SkiErg', 'skierg':'SkiErg',
+            'bike':'BikeErg', 'bikeerg':'BikeErg', 'box':'Box jump', 'run':'Course',
+            'rig':'Barre de traction', 'ghd':'GHD', 'wb':'Wall ball' };
+  return map[tl] || t;
 }
 function _beGearForId(id, L){
   // id = gear_<ln>_<idx> → retrouver l'objet gear correspondant dans les lanes
@@ -6800,7 +6910,7 @@ function _beInjectStyle(){
   +'.be-seg button{border:none;background:#fff;padding:7px 11px;font-size:12px;font-weight:700;color:#5a6b82;cursor:pointer}.be-seg button.on{background:#1565C0;color:#fff}.be-seg button+button{border-left:1px solid #e4ebf3}'
   +'.be-lab{font-size:11px;font-weight:800;color:#8aa0b8;text-transform:uppercase;letter-spacing:.5px;margin-left:4px}'
   +'.be-sws{display:inline-flex;gap:5px;align-items:center}.be-sw{width:19px;height:19px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1.5px #e4ebf3}.be-sw.on{box-shadow:0 0 0 2.5px #0f1726}'
-  +'.be-canvas-wrap{flex:1;overflow:auto;padding:26px;display:flex;align-items:flex-start;justify-content:center}'
+  +'.be-canvas-wrap{flex:1;overflow:auto;padding:26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}'
   +'.be-plan{position:relative;background:#fff;border:1px solid #d7e0ea;border-radius:6px;box-shadow:0 18px 50px rgba(20,40,70,.13)}'
   +'.be-it{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:move;touch-action:none;z-index:4}'
   +'.be-box{background:#fff;border:1.5px solid #cfdbe8;border-radius:8px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(20,40,70,.08);overflow:hidden}'
@@ -6830,7 +6940,14 @@ function _beInjectStyle(){
   +'.be-bartotal{text-align:center;font-size:17px;font-weight:900;margin:2px 0}.be-barside{text-align:center;font-size:10.5px;color:#8aa0b8;margin-bottom:8px}'
   +'.be-ppick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}'
   +'.be-pbtn{border:1.5px solid rgba(0,0,0,.12);border-radius:8px;padding:6px 2px;font-size:11px;font-weight:900;cursor:pointer;color:#fff;text-align:center;text-shadow:0 1px 1px rgba(0,0,0,.25)}.be-pbtn.lp{color:#333;text-shadow:none}'
-  +'.be-maqnote{position:absolute;left:12px;bottom:10px;font-size:10px;font-weight:700;color:#8aa0b8}';
+  +'.be-maqnote{position:absolute;left:12px;bottom:10px;font-size:10px;font-weight:700;color:#8aa0b8}'
+  +'.be-legend{align-self:center;display:flex;flex-wrap:wrap;align-items:center;gap:7px 16px;background:#fff;border:1px solid #e4ebf3;border-radius:10px;padding:9px 14px;margin:14px auto 4px;box-shadow:0 3px 10px rgba(20,40,70,.07)}'
+  +'.be-leg-h{font-size:9.5px;font-weight:900;color:#8aa0b8;text-transform:uppercase;letter-spacing:.8px}'
+  +'.be-leg-row{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:#334;white-space:nowrap}'
+  +'.be-leg-ic{display:inline-flex;width:18px;height:18px}.be-leg-ic svg{width:18px;height:18px}'
+  +'.be-leg-sw{width:14px;height:10px;border-radius:2px;display:inline-block}'
+  +'.be-leg-ln{width:16px;height:0;border-top:1.8px dashed #d32f2f;display:inline-block}'
+  +'.be-leg-dim{font-size:10.5px;font-weight:900;color:#0f1726;background:#eef3fa;border:1px solid #d7e0ea;border-radius:6px;padding:2px 8px}';
   var st=document.createElement('style'); st.id='be-style'; st.textContent=css; document.head.appendChild(st);
 }
 
@@ -6864,13 +6981,14 @@ function _beBuildPlanBG(){
     var num=(BE.numDir==='ltr')? l.ln : (lanes[lanes.length-1-i].ln);
     var team=(BE.numDir==='ltr')? l.team : lanes[lanes.length-1-i].team;
     // séparateur de couloir bien visible (trait bleu plein)
-    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+BE.HEAD+'" x2="'+(lx-gap/2)+'" y2="'+(H-6)+'" stroke="#9db8d6" stroke-width="2"/>';
-    // en-tête de couloir sur bandeau — texte tronqué pour ne jamais dépasser la lane
-    var hdrFull='L'+num+' · '+String(team||'');
+    if(i>0) fp+='<line x1="'+(lx-gap/2)+'" y1="'+BE.HEAD+'" x2="'+(lx-gap/2)+'" y2="'+(H-6)+'" stroke="#c7d2de" stroke-width="1.5" stroke-dasharray="2 4"/>';
+    // en-tête de couloir sur bandeau — N° de ligne + vrai nom d'équipe (sans séparateur si pas d'équipe)
+    var _tm=String(team||'').trim();
+    var hdrFull= _tm ? ('L'+num+' · '+_tm) : ('L'+num);
     var maxCh=Math.max(6, Math.floor((laneW-12)/6.2));
     var hdr=hdrFull.length>maxCh ? (hdrFull.slice(0,maxCh-1)+'…') : hdrFull;
-    fp+='<rect x="'+(lx+3)+'" y="'+(BE.HEAD-20)+'" width="'+(laneW-6)+'" height="17" rx="4" fill="#1565C0"/>';
-    fp+='<text x="'+cx+'" y="'+(BE.HEAD-8)+'" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">'+_beEsc(hdr)+'</text>';
+    fp+='<rect x="'+(lx+3)+'" y="'+(BE.HEAD-20)+'" width="'+(laneW-6)+'" height="17" rx="3" fill="#111"/>';
+    fp+='<text x="'+cx+'" y="'+(BE.HEAD-8)+'" text-anchor="middle" font-size="11" font-weight="900" fill="#fff" letter-spacing=".3">'+_beEsc(hdr)+'</text>';
     fp+='<rect x="'+(lx+4)+'" y="'+wallY+'" width="'+(laneW-8)+'" height="6" fill="#111"/>';
     fp+='<text x="'+(lx+8)+'" y="'+(wallY-3)+'" font-size="8" fill="#111">MUR</text>';
     var sy=H-34;
@@ -6880,6 +6998,13 @@ function _beBuildPlanBG(){
   var dxl=Math.max(4,padX-6);
   fp+='<line x1="'+dxl+'" y1="'+(wallY+6)+'" x2="'+dxl+'" y2="'+rackY+'" stroke="#d32f2f" stroke-width="1.4" marker-start="url(#be-a)" marker-end="url(#be-a)"/>';
   fp+='<text x="'+(dxl-3)+'" y="'+((wallY+6+rackY)/2)+'" font-size="9" fill="#d32f2f" font-weight="800" text-anchor="end" transform="rotate(-90 '+(dxl-3)+' '+((wallY+6+rackY)/2)+')">'+BE.L.rackDist+' m</text>';
+  // ★ CAMÉRAS : repères de prise de vue le long du mur (filment le floor vers le bas)
+  var camXs=[padX+40, W/2, W-padX-40];
+  camXs.forEach(function(camX){
+    var cy=BE.HEAD+13;
+    fp+='<g opacity=".9"><path d="M'+(camX-16)+' '+(cy+10)+' L'+camX+' '+(cy+26)+' L'+(camX+16)+' '+(cy+10)+' Z" fill="#111" opacity=".08"/>';
+    fp+='<rect x="'+(camX-9)+'" y="'+cy+'" width="18" height="11" rx="2" fill="#111"/><path d="M'+(camX+9)+' '+(cy+2)+' l5 -2 v11 l-5 -2 z" fill="#111"/><circle cx="'+(camX-2)+'" cy="'+(cy+5.5)+'" r="3" fill="#fff"/></g>';
+  });
   fp+='</svg>';
 
   // lignes (tape lines) — dessinées dans leur propre SVG pour pouvoir changer de couleur
@@ -6895,6 +7020,23 @@ function _beBuildPlanBG(){
   plan.appendChild(rack);
 
   _beRenderLines();
+  _beRenderLegend();
+}
+// Légende horizontale SOUS le plan (dans la zone de travail, ne recouvre aucune lane)
+function _beRenderLegend(){
+  var plan=document.getElementById('be-plan'); if(!plan) return;
+  var wrap=plan.parentNode; if(!wrap) return;
+  var old=wrap.querySelector('.be-legend'); if(old) old.remove();
+  var leg=document.createElement('div'); leg.className='be-legend';
+  var dims=(BE.L&&BE.L.zLong&&BE.L.zLarg)?('<span class="be-leg-dim">'+BE.L.zLong+' × '+BE.L.zLarg+' m</span>'):'';
+  leg.innerHTML=''
+    +'<span class="be-leg-h">Légende</span>'+dims
+    +'<span class="be-leg-row"><span class="be-leg-ic">'+_beIcon('juge',{})+'</span> Position juge</span>'
+    +'<span class="be-leg-row"><span class="be-leg-sw" style="background:#10151f"></span> Rack / suspension</span>'
+    +'<span class="be-leg-row"><span class="be-leg-sw" style="background:#111"></span> Mur · caméra</span>'
+    +'<span class="be-leg-row"><span class="be-leg-sw" style="background:#2e7d32"></span> Athlete start</span>'
+    +'<span class="be-leg-row"><span class="be-leg-ln"></span> Cote (mètres)</span>';
+  wrap.appendChild(leg);
 }
 
 /* ---------- items ---------- */
@@ -6943,11 +7085,14 @@ function _beSyncSiblings(o){
   }
   var role=_beRoleOf(o.id); if(!role) return;
   var ln=_beLaneOf(o.id); if(ln==null) return;
+  var myCat=(BE.laneCat&&BE.laneCat[String(ln)])||'';
   var relX=o.x-_beLaneLeft(ln);
   BE.items.forEach(function(it){
     if(it===o) return;
     if(_beRoleOf(it.id)!==role) return;
     var il=_beLaneOf(it.id); if(il==null) return;
+    // ★ Ne synchroniser qu'entre lignes de la MÊME catégorie (2 catégories sur un floor)
+    if(((BE.laneCat&&BE.laneCat[String(il)])||'') !== myCat) return;
     it.x=_beLaneLeft(il)+relX;
     it.y=o.y; it.w=o.w; it.h=o.h; it.rot=o.rot;
     if(o.k==='bar'){ it.kg=o.kg; it.barKg=o.barKg; it.plates=o.plates?o.plates.slice():null; it.barMode=o.barMode; }
