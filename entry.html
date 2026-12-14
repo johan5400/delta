@@ -334,7 +334,7 @@ body{padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-l
 
   <!-- MODE NORMAL -->
   <div id="mode-normal" style="width:100%;max-width:400px;">
-    <div style="text-align:center;"><div class="mode-badge normal">ACCES JUGE</div></div>
+    <div style="text-align:center;"><div class="mode-badge normal">ACCÈS JUGE</div></div>
     <div class="card">
       <div class="card-title">Selectionne ton nom</div>
       <div class="load-wrap" id="load-wrap">
@@ -344,7 +344,7 @@ body{padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-l
       <div id="select-section" style="display:none">
         <div class="select-wrap">
           <select id="judge-select" onchange="onJudgeChange()">
-            <option value="">Ton prenom</option>
+            <option value="">Ton prénom</option>
           </select>
           <div class="select-arrow">v</div>
         </div>
@@ -391,9 +391,9 @@ body{padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-l
     <div class="steps">
       <div class="step active" id="bk-step1"><div class="step-num">1</div><div class="step-lbl">Lane</div></div>
       <div class="step-line" id="bk-line12"></div>
-      <div class="step" id="bk-step2"><div class="step-num">2</div><div class="step-lbl">Prenom</div></div>
+      <div class="step" id="bk-step2"><div class="step-num">2</div><div class="step-lbl">Prénom</div></div>
       <div class="step-line" id="bk-line23"></div>
-      <div class="step" id="bk-step3"><div class="step-num">3</div><div class="step-lbl">Acces</div></div>
+      <div class="step" id="bk-step3"><div class="step-num">3</div><div class="step-lbl">Accès</div></div>
     </div>
     <div class="card" id="bk-card-lane">
       <div class="card-title">Quelle lane est sans juge ?</div>
@@ -405,13 +405,13 @@ body{padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-l
       </div>
     </div>
     <div class="card" id="bk-card-prenom" style="display:none">
-      <div class="card-title">Ton prenom</div>
+      <div class="card-title">Ton prénom</div>
       <div class="judge-preview" style="display:block;margin-bottom:14px;">
         <div class="jp-row"><span class="jp-lbl">Lane</span><span class="jp-val hi" id="bk-recap-lane">-</span></div>
         <div class="jp-row"><span class="jp-lbl">Equipe</span><span class="jp-val" id="bk-recap-team">-</span></div>
         <div class="jp-row"><span class="jp-lbl">WOD</span><span class="jp-val" id="bk-recap-wod">-</span></div>
       </div>
-      <input type="text" id="bk-prenom" class="input-field" placeholder="Ton prenom..."
+      <input type="text" id="bk-prenom" class="input-field" placeholder="Ton prénom..."
         maxlength="30" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"
         oninput="bkOnPrenom()" onkeydown="if(event.key==='Enter')bkGoStep3()">
       <div class="msg" id="bk-prenom-msg"></div>
@@ -1202,18 +1202,18 @@ function enhanceEntryUX(){
     hero.id='entry-fast-card';
     hero.style.cssText='background:linear-gradient(135deg,rgba(30,136,229,.18),rgba(255,90,31,.14));border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:16px 18px;margin:0 0 14px 0;box-shadow:0 10px 24px rgba(0,0,0,.18);';
     hero.innerHTML=''
-      +'<div style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:5px 10px;font-size:10px;font-weight:900;letter-spacing:1px;color:#9BD2FF;text-transform:uppercase;margin-bottom:10px;">Acces direct</div>'
-      +'<div style="font-family:var(--ff);font-size:28px;letter-spacing:2px;color:#fff;line-height:1;">Connexion juge simplifiee</div>'
-      +'<div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-top:8px;">Choisis simplement ton prenom puis appuie sur <b style="color:#fff;">Acceder</b>. Aucun mot de passe n&rsquo;est demande sur ce flux.</div>'
+      +'<div style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:5px 10px;font-size:10px;font-weight:900;letter-spacing:1px;color:#9BD2FF;text-transform:uppercase;margin-bottom:10px;">Accès direct</div>'
+      +'<div style="font-family:var(--ff);font-size:28px;letter-spacing:2px;color:#fff;line-height:1;">Connexion juge simplifiée</div>'
+      +'<div style="font-size:12px;color:var(--ink2);line-height:1.8;margin-top:8px;">Choisis simplement ton prénom puis appuie sur <b style="color:#fff;">Accéder</b>. Aucun mot de passe n&rsquo;est demandé sur ce flux.</div>'
       +'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;">'
-        +'<div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;"><div style="font-size:10px;font-weight:900;color:#FFB089;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">Etape 1</div><div style="font-size:12px;font-weight:800;color:#fff;">Selection du juge</div></div>'
-        +'<div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;"><div style="font-size:10px;font-weight:900;color:#89F0C2;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">Etape 2</div><div style="font-size:12px;font-weight:800;color:#fff;">Ouverture de l&rsquo;interface</div></div>'
+        +'<div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;"><div style="font-size:10px;font-weight:900;color:#FFB089;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">Étape 1</div><div style="font-size:12px;font-weight:800;color:#fff;">Sélection du juge</div></div>'
+        +'<div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;"><div style="font-size:10px;font-weight:900;color:#89F0C2;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;">Étape 2</div><div style="font-size:12px;font-weight:800;color:#fff;">Ouverture de l&rsquo;interface</div></div>'
       +'</div>';
     normal.insertBefore(hero, normal.firstChild);
   }
 
   var title=document.querySelector('#mode-normal .card-title');
-  if(title) title.textContent='Choisis ton prenom et entre directement';
+  if(title) title.textContent='Choisis ton prénom et entre directement';
   var btn=document.getElementById('btn-go');
   if(btn) btn.textContent='ACCEDER A MON INTERFACE';
   // footer : suit la config (pas de nom en dur)

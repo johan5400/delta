@@ -256,13 +256,13 @@ td.mine-cell{
 <div class="hero">
   <div class="hero-card">
     <div>
-      <div class="hero-title">Classement general et par WOD</div>
-      <div class="hero-copy">Affichage synchronise avec les scores validés. Le général reste dynamique par catégorie, avec détail WOD par WOD et prise en compte du tiebreak.</div>
+      <div class="hero-title">Classement général et par WOD</div>
+      <div class="hero-copy">Affichage synchronisé avec les scores validés. Le général reste dynamique par catégorie, avec détail WOD par WOD et prise en compte du tiebreak.</div>
     </div>
     <div class="hero-badges">
-      <div class="hero-badge"><div class="k">General</div><div class="v">Categorie complete</div></div>
-      <div class="hero-badge"><div class="k">WOD</div><div class="v">Lecture immediate</div></div>
-      <div class="hero-badge"><div class="k">Tie break</div><div class="v">Departage integre</div></div>
+      <div class="hero-badge"><div class="k">Général</div><div class="v">Catégorie complète</div></div>
+      <div class="hero-badge"><div class="k">WOD</div><div class="v">Lecture immédiate</div></div>
+      <div class="hero-badge"><div class="k">Tie break</div><div class="v">Départage intégré</div></div>
       <div class="hero-badge"><div class="k">Live</div><div class="v" id="stamp">En attente</div></div>
     </div>
   </div>
@@ -1208,7 +1208,7 @@ function getAllTeamsForCat(catName){
 
 function renderTotal(catName){
   var result=totalRanking(catName,SEL_ZONE),teams=result.teams,names=result.wods;
-  if(!teams.length)return '<div class="empty">Aucune equipe validee pour cette categorie.</div>';
+  if(!teams.length)return '<div class="empty">Aucune équipe validée pour cette catégorie.</div>';
   var leader=teams[0];
   var html='<div class="cat-head"><div><div class="cat-name">'+escH(catName)+'</div><div class="cat-sub">'+teams.length+' equipes · '+names.length+' WOD'+(names.length>1?'s':'')+' · maj '+LAST_UPDATE+'</div></div>'
     +(leader?'<div class="winner"><div class="k">Leader</div><div class="v">'+escH(leader.teamName)+'</div></div>':'')
@@ -1414,7 +1414,7 @@ function renderHeatBreakdown(catName,wodNames){
 
 function renderSingle(catName,wodName){
   var wod=(wodsForCat(catName,SEL_ZONE)||{})[wodName]||{}, ranked=rankWod(catName,wodName,SEL_ZONE);
-  if(!ranked.length)return '<div class="empty">Aucune equipe pour ce WOD.</div>';
+  if(!ranked.length)return '<div class="empty">Aucune équipe pour ce WOD.</div>';
   // Récupérer le classement général pour les badges podiums
   var totalResult=totalRanking(catName,SEL_ZONE);
   var teamsRanked=totalResult.teams||[];
