@@ -1050,6 +1050,163 @@ function p2(n){ return String(n).padStart(2,'0'); }
 function fmtT(s){ s=Math.max(0,Math.floor(s||0)); return Math.floor(s/60)+':'+p2(s%60); }
 function escH(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
+/* ═══════════════════════════════════════════════════════════════════
+   STANDARDS DE MOUVEMENT CROSSFIT (auto) — affichés au juge via le « ? ».
+   _cfStandard(nom) devine le standard depuis le nom du mouvement.
+   L'organisateur peut surcharger : un mouvement peut porter m.std =
+   { criteres:[...], norep:[...] } (prioritaire sur l'auto).
+   ═══════════════════════════════════════════════════════════════════ */
+(function(global){
+  if(global._cfStandard) return;
+  function rx(p){ return new RegExp(p,'i'); }
+  var STD=[
+    { key:'thruster', re:rx('thruster'), titre:'Thruster',
+      criteres:['Départ en front squat, hanches sous le haut des genoux en bas','Mouvement continu squat → press (pas de pause à l’épaule)','En haut : bras tendus, coudes verrouillés, barre au-dessus du centre, hanches/genoux ouverts'],
+      norep:['Squat non complet (hanches au-dessus des genoux)','Coudes non verrouillés en haut','Barre finie en avant de la tête'] },
+    { key:'wallball', re:rx('wall\\s*ball|wallball|\\bwb\\b|ball\\s*to\\s*target'), titre:'Wall ball',
+      criteres:['En bas : squat complet, hanches sous le haut des genoux','La balle touche la cible à la hauteur réglementaire','Mouvement issu du squat (pas un lancer debout)'],
+      norep:['Squat non complet','Balle n’atteint pas la cible','Réception non contrôlée'] },
+    { key:'boxjump', re:rx('box\\s*jump|box\\s*step|step.?up|saut.*box|jump\\s*over\\s*box|\\bbbjo?\\b|\\bbjo\\b'), titre:'Box jump',
+      criteres:['Les deux pieds quittent le sol (sauf box step-up)','Réception deux pieds sur la box','Extension complète hanches/genoux au sommet'],
+      norep:['Hanches/genoux non verrouillés au sommet','Un pied pose avant l’autre','Descente sans extension complète'] },
+    { key:'pullup', re:rx('pull.?up|traction|chin.?up|chest.?to.?bar|\\bc2b\\b|\\bctb\\b'), titre:'Traction (pull-up / C2B)',
+      criteres:['Départ bras tendus (dead hang), coudes verrouillés','Pull-up : menton au-dessus de la barre','Chest-to-bar : la poitrine touche la barre'],
+      norep:['Bras non tendus en bas','Menton pas au-dessus (ou poitrine ne touche pas en C2B)'] },
+    { key:'ttb', re:rx('toes.?to.?bar|\\bt2b\\b|pieds.*barre|knee.?to.?elbow|\\bk2e\\b'), titre:'Toes-to-bar',
+      criteres:['Départ bras tendus, hollow','Les deux pieds touchent la barre entre les mains'],
+      norep:['Un seul pied touche','Les pieds ne touchent pas','Pas d’extension entre les reps'] },
+    { key:'hspu', re:rx('hspu|handstand\\s*push|pompe.*poirier|poirier.*pompe'), titre:'Handstand push-up',
+      criteres:['Départ appui renversé, bras verrouillés, talons au mur','En bas : la tête touche le sol (ou l’abmat)','En haut : bras tendus, hanches ouvertes, talons au mur'],
+      norep:['Tête ne touche pas','Bras non verrouillés en haut','Talons quittent le mur (si requis)'] },
+    { key:'wallwalk', re:rx('wall\\s*walk|marche.*mur'), titre:'Wall walk',
+      criteres:['Départ poitrine/cuisses au sol, mains sur la ligne','Monter les mains au mur jusqu’à la ligne haute','Redescendre contrôlé'],
+      norep:['Mains ne touchent pas la ligne haute','Corps ne redescend pas au sol'] },
+    { key:'muscleup', re:rx('muscle.?up|\\bmu\\b'), titre:'Muscle-up',
+      criteres:['Départ bras tendus (anneaux) ou sous la barre','Transition sans kip au sol','Finir en appui bras verrouillés (lockout)'],
+      norep:['Pas de lockout en haut','Pieds touchent le sol (strict/ring)','Transition en plusieurs tentatives'] },
+    { key:'snatch', re:rx('snatch|arrach'), titre:'Snatch (arraché)',
+      criteres:['Barre du sol au-dessus de la tête en un mouvement','Réception bras tendus et verrouillés','Finir debout, barre contrôlée au-dessus'],
+      norep:['Press-out (ré-extension des bras)','Barre non verrouillée','Debout non atteint'] },
+    { key:'cleanjerk', re:rx('clean\\s*(and\\s*|&\\s*|\\+\\s*)?jerk|[ée]paul[ée].?jet[ée]|\\bc&?j\\b'), titre:'Clean & Jerk',
+      criteres:['Clean : sol → épaules (front rack)','Jerk : épaules → au-dessus de la tête, bras verrouillés','Finir debout, tout verrouillé'],
+      norep:['Bras non verrouillés en haut','Pas de debout final','Press-out au jerk'] },
+    { key:'clean', re:rx('\\bclean\\b|[ée]paul[ée]|power\\s*clean|hang\\s*clean|squat\\s*clean'), titre:'Clean (épaulé)',
+      criteres:['Barre du sol aux épaules (front rack)','Réception coudes hauts','Finir debout, hanches/genoux ouverts'],
+      norep:['Barre non réceptionnée en rack','Coudes bas (curl)','Debout non atteint'] },
+    { key:'jerk', re:rx('\\bjerk\\b|push\\s*jerk|split\\s*jerk|jet[ée]'), titre:'Jerk',
+      criteres:['Barre des épaules au-dessus de la tête','Réception bras verrouillés','Finir debout, pieds alignés'],
+      norep:['Bras non verrouillés','Press-out','Pieds non ramenés (split)'] },
+    { key:'ohsquat', re:rx('overhead\\s*squat|\\bohs\\b'), titre:'Overhead squat',
+      criteres:['Barre au-dessus de la tête, bras verrouillés tout du long','En bas : hanches sous le haut des genoux','Finir debout, bras verrouillés'],
+      norep:['Squat non complet','Bras fléchissent','Barre chute'] },
+    { key:'frontsquat', re:rx('front\\s*squat'), titre:'Front squat',
+      criteres:['Barre en front rack','En bas : hanches sous le haut des genoux','Finir debout, ouvert'],
+      norep:['Squat non complet','Barre quitte le rack','Debout non atteint'] },
+    { key:'backsquat', re:rx('back\\s*squat'), titre:'Back squat',
+      criteres:['Barre sur le haut du dos','En bas : hanches sous le haut des genoux','Finir debout, ouvert'],
+      norep:['Squat non complet','Debout non verrouillé'] },
+    { key:'deadlift', re:rx('deadlift|soulev[ée]\\s*de\\s*terre|\\bsdl\\b|sumo\\s*deadlift|\\bsdhp\\b'), titre:'Deadlift',
+      criteres:['Barre part du sol','Finir debout : hanches/genoux ouverts, épaules au-dessus/derrière la barre','Dos gainé'],
+      norep:['Hanches/genoux non verrouillés en haut','Épaules en avant de la barre en haut'] },
+    { key:'press', re:rx('push\\s*press|shoulder\\s*press|strict\\s*press|overhead\\s*press|\\bpress\\b|dev[ée]lopp[ée]'), titre:'Press / Push press',
+      criteres:['Barre des épaules au-dessus de la tête','En haut : bras tendus, coudes verrouillés, barre au-dessus du centre','Finir hanches/genoux ouverts'],
+      norep:['Coudes non verrouillés','Barre en avant de la tête','Dip de jambes sur un strict press'] },
+    { key:'kbswing', re:rx('kettlebell\\s*swing|\\bkb\\s*swing|swing|balanc.*kettle'), titre:'Kettlebell swing',
+      criteres:['La KB monte à la hauteur requise (yeux / au-dessus de la tête — American)','Hanches/genoux ouverts en haut','Hip drive, bras tendus en haut'],
+      norep:['Hauteur non atteinte','Hanches non ouvertes','Squat au lieu d’un hip hinge'] },
+    { key:'burpee', re:rx('burpee'), titre:'Burpee',
+      criteres:['Poitrine/cuisses touchent le sol en bas','Saut + extension complète en haut (cible selon variante)','Les deux pieds décollent au saut'],
+      norep:['Poitrine/cuisses ne touchent pas','Pas de saut / extension incomplète','Cible non atteinte'] },
+    { key:'ghdsitup', re:rx('ghd'), titre:'GHD sit-up',
+      criteres:['En bas : les mains touchent le sol derrière la tête','En haut : buste au-dessus de la parallèle'],
+      norep:['Amplitude basse non atteinte','Amplitude haute non atteinte'] },
+    { key:'situp', re:rx('sit.?up|abdo|redress'), titre:'Sit-up',
+      criteres:['Omoplates touchent le sol en bas','En haut : le buste dépasse la verticale, mains aux pieds/cible'],
+      norep:['Omoplates ne touchent pas en bas','Amplitude haute non atteinte'] },
+    { key:'pushup', re:rx('push.?up|pompe'), titre:'Push-up',
+      criteres:['En bas : poitrine/cuisses au sol, corps gainé','En haut : bras tendus, hanches et épaules montent ensemble'],
+      norep:['Poitrine ne touche pas','Corps non gainé','Bras non tendus en haut'] },
+    { key:'lunge', re:rx('lunge|fente'), titre:'Lunge (fente)',
+      criteres:['Le genou arrière touche le sol','Extension complète en haut','Charge maintenue si requis (overhead/rack)'],
+      norep:['Genou arrière ne touche pas','Extension haute incomplète','Perte de la charge'] },
+    { key:'pistol', re:rx('pistol|squat.*une\\s*jambe'), titre:'Pistol (squat 1 jambe)',
+      criteres:['Descente sur une jambe, hanche sous le haut du genou','Jambe libre tendue devant','Finir debout sur une jambe'],
+      norep:['Profondeur non atteinte','Jambe libre touche le sol','Appui de l’autre pied'] },
+    { key:'dubs', re:rx('double.?under|\\bdus?\\b'), titre:'Double-under',
+      criteres:['La corde passe DEUX fois sous les pieds par saut','Un seul saut par double passage'],
+      norep:['La corde ne passe qu’une fois (single)','Pied touche la corde'] },
+    { key:'rowerg', re:rx('\\brow\\b|rameur|row\\s*erg'), titre:'Rameur (row)',
+      criteres:['Atteindre la distance / les calories au moniteur','Le moniteur fait foi'],
+      norep:['Objectif moniteur non atteint'] },
+    { key:'bikeerg', re:rx('bike\\s*erg|assault\\s*bike|air\\s*bike|\\bbike\\b|v[ée]lo'), titre:'Bike erg / Assault bike',
+      criteres:['Atteindre les calories / la distance au moniteur','Le moniteur fait foi'],
+      norep:['Objectif moniteur non atteint'] },
+    { key:'skierg', re:rx('ski\\s*erg|\\bski\\b'), titre:'Ski erg',
+      criteres:['Atteindre la distance / les calories au moniteur','Le moniteur fait foi'],
+      norep:['Objectif moniteur non atteint'] },
+    { key:'run', re:rx('\\brun\\b|course|\\bcourir\\b'), titre:'Course (run)',
+      criteres:['Parcourir la distance complète balisée','Franchir la ligne / le demi-tour'],
+      norep:['Demi-tour ou ligne non franchis'] },
+    { key:'ropeclimb', re:rx('rope\\s*climb|mont[ée]e?.*corde|legless'), titre:'Rope climb (corde)',
+      criteres:['Toucher la marque en haut (hauteur réglementaire)','Legless : sans les jambes si requis','Descente contrôlée'],
+      norep:['Marque haute non touchée','Usage des jambes sur un legless'] },
+    { key:'airsquat', re:rx('air\\s*squat|\\bsquat\\b'), titre:'Air squat',
+      criteres:['En bas : hanches sous le haut des genoux','En haut : hanches et genoux ouverts','Talons au sol, dos gainé'],
+      norep:['Profondeur non atteinte','Debout non verrouillé en haut'] }
+  ];
+  function _cfStandard(nom){ if(!nom) return null; var s=String(nom); for(var i=0;i<STD.length;i++){ if(STD[i].re.test(s)) return STD[i]; } return null; }
+  global._cfStandard = _cfStandard;
+  global._CF_STANDARDS = STD;
+})(window);
+
+/* Résout le standard d'un mouvement : surcharge organisateur (m.std) prioritaire,
+   sinon standard auto deviné depuis le nom. Renvoie {titre,criteres,norep,auto} ou null. */
+function cfStandardFor(m){
+  if(!m) return null;
+  var nom=(m.n||m.nom||'');
+  var o=m.std;
+  if(o && (( o.criteres&&o.criteres.length) || (o.norep&&o.norep.length) || o.txt)){
+    var base=(typeof _cfStandard==='function')?_cfStandard(nom):null;
+    return {
+      titre:(o.titre||(base&&base.titre)||nom||'Standard'),
+      criteres:(o.criteres&&o.criteres.length)?o.criteres:(o.txt?[o.txt]:(base?base.criteres:[])),
+      norep:(o.norep&&o.norep.length)?o.norep:(base?base.norep:[]),
+      auto:false
+    };
+  }
+  var st=(typeof _cfStandard==='function')?_cfStandard(nom):null;
+  if(!st) return null;
+  return { titre:st.titre, criteres:st.criteres, norep:st.norep, auto:true };
+}
+
+/* Popup standard (déclenché par le « ? » sur le brief). Lecture seule, non bloquant. */
+function openStdPopup(titre, std){
+  closeStdPopup();
+  if(!std){ return; }
+  var ov=document.createElement('div'); ov.id='std-popup-ov';
+  ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(5,10,20,.72);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px)';
+  ov.addEventListener('click',function(e){ if(e.target===ov) closeStdPopup(); });
+  var crit=(std.criteres||[]).map(function(c){ return '<li style="margin:5px 0;color:#DDE6F2;font-size:15px;line-height:1.4">'+escH(c)+'</li>'; }).join('');
+  var nrep=(std.norep||[]).map(function(c){ return '<li style="margin:5px 0;color:#FFC9C9;font-size:15px;line-height:1.4">'+escH(c)+'</li>'; }).join('');
+  ov.innerHTML='<div style="background:#0F1726;border:1px solid #27354B;border-radius:18px;max-width:440px;width:100%;max-height:86vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;padding:16px 18px;background:linear-gradient(135deg,#1565C0,#1E88E5);border-radius:18px 18px 0 0">'
+      +'<div style="color:#fff;font-weight:900;font-size:17px;display:flex;align-items:center;gap:8px">⚖️ '+escH(std.titre||'Standard')+'</div>'
+      +'<button onclick="closeStdPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;width:30px;height:30px;border-radius:8px;font-size:18px;cursor:pointer;flex-shrink:0">✕</button>'
+    +'</div>'
+    +'<div style="padding:16px 18px">'
+      +(std.auto?'<div style="font-size:11px;color:#7E93B0;margin-bottom:12px">Standard CrossFit automatique · indicatif</div>':'<div style="font-size:11px;color:#FFB020;margin-bottom:12px">Standard défini par l’organisateur</div>')
+      +(crit?'<div style="font-size:12px;font-weight:900;color:#4ADE80;letter-spacing:.5px;margin-bottom:4px">✅ VALIDE SI</div><ul style="margin:0 0 16px;padding-left:20px">'+crit+'</ul>':'')
+      +(nrep?'<div style="font-size:12px;font-weight:900;color:#FF6B6B;letter-spacing:.5px;margin-bottom:4px">❌ NO-REP SI</div><ul style="margin:0;padding-left:20px">'+nrep+'</ul>':'')
+    +'</div>'
+  +'</div>';
+  document.body.appendChild(ov);
+}
+function closeStdPopup(){ var e=document.getElementById('std-popup-ov'); if(e) e.remove(); }
+// buffer des mouvements du brief courant pour que le « ? » retrouve son mouvement
+var _briefMovesStd=[];
+function openStdForBrief(i){ var m=_briefMovesStd[i]; if(!m) return; var s=cfStandardFor(m); if(s) openStdPopup(s.titre, s); }
+document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeStdPopup(); });
+
 /* ── État global ── */
 var SC=null, moveIdx=0, moveReps=0, totalReps=0, noReps=0, currentRound=1;
 // ★ AMRAP STEPH : passe à true une fois que le juge a saisi les calories finales de
@@ -1644,7 +1801,8 @@ function wodToScenario(wod){
       qui: m.qui||'',
       comment: m.comment||'',
       note: m.note||'',
-      tour: parseInt(m.tour||0,10)||0
+      tour: parseInt(m.tour||0,10)||0,
+      std: m.std||null   // ★ surcharge de standard définie par l'organisateur (sinon auto par nom)
     };
   });
   if(!moves.length) moves = [{n: wod.description||wod.desc||'Reps', q:0, type:'reps', poids:'', temps:''}];
@@ -2379,6 +2537,7 @@ function fillBriefScreen(next){
     var wnEl=$('brief-wod-name'); if(wnEl) wnEl.textContent=scen.wod||'WOD';
     var wfEl=$('brief-wod-fmt'); if(wfEl) wfEl.textContent=fmtLine;
 
+    _briefMovesStd = scen.moves.slice();   // pour le bouton « ? » (standards)
     var movesHtml = scen.moves.map(function(m,i){
       // ★ TOURS PERSO : séparateur quand on change de tour
       var sep='';
@@ -2403,11 +2562,15 @@ function fillBriefScreen(next){
       if(m.note) tags.push('<span style="color:#C8D2E0;font-size:13px;font-family:var(--fc)">📝 '+escH(m.note)+'</span>');
       var tagsHtml = tags.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">'+tags.join('')+'</div>' : '';
 
+      // ★ Bouton « ? » : standard de validation du mouvement (auto ou défini par l'orga)
+      var _hasStd = !!(typeof cfStandardFor==='function' && cfStandardFor(m));
+      var stdBtn = _hasStd ? '<button onclick="openStdForBrief('+i+')" title="Standard de validation" style="flex-shrink:0;width:30px;height:30px;border-radius:50%;border:1px solid rgba(77,166,255,.5);background:rgba(77,166,255,.14);color:#9CCCFF;font-weight:900;font-size:16px;cursor:pointer;line-height:1">?</button>' : '';
       return sep+'<div style="padding:14px 16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:14px">'
         +'<div style="display:flex;align-items:center;gap:14px">'
         +'<div style="background:var(--fire);color:#fff;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--ff);font-size:18px;flex-shrink:0">'+(i+1)+'</div>'
         +'<div style="flex:1;font-size:18px;font-weight:800;color:#fff">'+escH(m.n||'Mouv '+(i+1))+poidsStr+'</div>'
         +(qStr?'<div style="font-family:var(--ff);font-size:28px;color:var(--fire);letter-spacing:1px">'+qStr+'</div>':'')
+        +stdBtn
         +'</div>'
         +tagsHtml
         +'</div>';
