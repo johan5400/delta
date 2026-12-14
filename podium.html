@@ -80,6 +80,12 @@ body{
   padding:6px 30px 20px; position:relative;
 }
 .stage.show{display:flex}
+/* Confettis : canvas plein écran au-dessus du podium, non bloquant */
+#confetti-canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:40;display:block}
+/* Flash lumineux bref à la révélation du 1er */
+#podium-flash{position:fixed;inset:0;pointer-events:none;z-index:39;background:radial-gradient(ellipse at 50% 60%,rgba(255,220,120,.55),transparent 60%);opacity:0}
+#podium-flash.go{animation:podflash 620ms ease-out}
+@keyframes podflash{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
 .stage .catlabel{
   font-family:var(--ff); font-size:clamp(30px,5vw,58px); letter-spacing:2px; line-height:1;
   text-align:center;
@@ -172,6 +178,8 @@ body{
 
 <!-- Scène cérémonie -->
 <div class="stage" id="stage">
+  <canvas id="confetti-canvas"></canvas>
+  <div id="podium-flash"></div>
   <div class="catlabel" id="stage-cat">—</div>
   <div class="catsub" id="stage-sub"></div>
   <div class="podium" id="podium">
@@ -746,6 +754,72 @@ function reveal(step){
   renderSteps();
   var helps={1:'→ révéler le 2e',2:'→ révéler le 1er',3:'🏆 podium complet · → catégorie suivante'};
   document.getElementById('foot-help').textContent=helps[step]||'';
+  // ★ Effet : apothéose sur le 1er (confettis dorés + flash), étincelles légères sur 3e/2e
+  if(step===3){ podiumFlash(); confettiBurst('win'); setTimeout(function(){ confettiBurst('win'); }, 260); }
+  else { confettiBurst('light'); }
+}
+
+/* ============ CONFETTIS (canvas, autonome, non bloquant) ============ */
+var _confCv, _confCtx, _confParts=[], _confRAF=null, _confDPR=1;
+function _confInit(){
+  _confCv=document.getElementById('confetti-canvas'); if(!_confCv) return false;
+  _confCtx=_confCv.getContext('2d');
+  _confDPR=Math.min(2, window.devicePixelRatio||1);
+  _confCv.width=Math.floor(innerWidth*_confDPR); _confCv.height=Math.floor(innerHeight*_confDPR);
+  _confCtx.setTransform(_confDPR,0,0,_confDPR,0,0);
+  return true;
+}
+addEventListener('resize', function(){ if(_confCv){ _confInit(); } });
+function podiumFlash(){
+  var f=document.getElementById('podium-flash'); if(!f) return;
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+}
+function confettiBurst(mode){
+  if(!_confCtx && !_confInit()) return;
+  var GOLD=['#FFD166','#FFC233','#FFE08A','#F4A62A','#FFB800','#FFEFC2','#E8912A'];
+  var MULTI=['#FF6B6B','#4DA6FF','#00E5A0','#FFD166','#B06EFF','#FF8A00','#5AD1FF'];
+  var win=(mode==='win');
+  var pal=win?GOLD:MULTI;
+  var count=win?170:46;
+  var cx=innerWidth/2, cyTop=innerHeight*0.30;
+  for(var i=0;i<count;i++){
+    // le gros tir du 1er part du bas-centre (vers le haut) ; les légers tombent du haut
+    var fromBottom=win;
+    var ang = fromBottom ? (-Math.PI/2 + (Math.random()-0.5)*1.5) : (Math.PI/2 + (Math.random()-0.5)*0.7);
+    var spd = (fromBottom? (7+Math.random()*9) : (2+Math.random()*3));
+    _confParts.push({
+      x: fromBottom ? (cx + (Math.random()-0.5)*160) : (Math.random()*innerWidth),
+      y: fromBottom ? (innerHeight*0.92) : (-20 - Math.random()*40),
+      vx: Math.cos(ang)*spd,
+      vy: Math.sin(ang)*spd,
+      g: 0.16+Math.random()*0.10,
+      s: 5+Math.random()*7,
+      rot: Math.random()*Math.PI, vr:(Math.random()-0.5)*0.3,
+      col: pal[(Math.random()*pal.length)|0],
+      life: 0, max: 150+Math.random()*90,
+      shape: Math.random()<0.5?'rect':'circ'
+    });
+  }
+  if(!_confRAF) _confRAF=requestAnimationFrame(_confTick);
+}
+function _confTick(){
+  if(!_confCtx){ _confRAF=null; return; }
+  _confCtx.clearRect(0,0,innerWidth,innerHeight);
+  for(var i=_confParts.length-1;i>=0;i--){
+    var p=_confParts[i];
+    p.vy+=p.g; p.x+=p.vx; p.y+=p.vy; p.vx*=0.995; p.rot+=p.vr; p.life++;
+    var a=1-(p.life/p.max); if(a<0)a=0;
+    if(p.life>=p.max || p.y>innerHeight+30){ _confParts.splice(i,1); continue; }
+    _confCtx.save();
+    _confCtx.globalAlpha=a;
+    _confCtx.translate(p.x,p.y); _confCtx.rotate(p.rot);
+    _confCtx.fillStyle=p.col;
+    if(p.shape==='rect') _confCtx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);
+    else { _confCtx.beginPath(); _confCtx.arc(0,0,p.s/2,0,6.283); _confCtx.fill(); }
+    _confCtx.restore();
+  }
+  if(_confParts.length) _confRAF=requestAnimationFrame(_confTick);
+  else { _confCtx.clearRect(0,0,innerWidth,innerHeight); _confRAF=null; }
 }
 
 function renderSteps(){
@@ -767,6 +841,7 @@ function nextCatAfterCurrent(){
 function closeStage(){
   document.getElementById('stage').classList.remove('show');
   document.getElementById('picker').classList.remove('hidden');
+  _confParts=[]; if(_confCtx) _confCtx.clearRect(0,0,innerWidth,innerHeight);  // stop confettis
   renderCats(); // pour rafraîchir les coches ✓
 }
 
