@@ -5540,8 +5540,28 @@ function renderBuildPlan(){
   //   depuis jugeId résolu dans BENEVOLES. Sert à placer le repère JUGE sur le plan.
   function _laneJuge(l){
     if(!l) return {id:'', nom:''};
-    var nm=(l.primaryJuge||'');
-    var id=(l.jugeId!=null?String(l.jugeId):'');
+    // nom lisible à partir d'un juge qui peut être :
+    //   - une CHAÎNE (prénom direct, ex planning local)
+    //   - un OBJET {id, prenom, nom} (heats PUBLIÉS → "Générer et publier")
+    function _nameOf(j){
+      if(!j) return '';
+      if(typeof j==='string') return j.trim();
+      if(typeof j==='object'){
+        var p=(j.prenom||j.name||'').toString().trim();
+        var n=(j.nom||'').toString().trim();
+        return (p + (n?(' '+n.charAt(0)+'.'):'')).trim();
+      }
+      return '';
+    }
+    var pj=l.primaryJuge;
+    var nm=_nameOf(pj);
+    var id=(l.jugeId!=null?String(l.jugeId): (pj&&typeof pj==='object'&&pj.id!=null?String(pj.id):''));
+    // repli : premier juge de assignedJuges (présent dans les heats publiés)
+    if(!nm && Array.isArray(l.assignedJuges) && l.assignedJuges.length){
+      nm=_nameOf(l.assignedJuges[0]);
+      if(!id && l.assignedJuges[0] && l.assignedJuges[0].id!=null) id=String(l.assignedJuges[0].id);
+    }
+    // repli : résoudre le jugeId dans BENEVOLES
     if(!nm && id){
       var b=(window.BENEVOLES||[]).find(function(x){ return String(x.id)===id; });
       if(b) nm=((b.prenom||'')+(b.nom?(' '+String(b.nom).charAt(0)+'.'):'')).trim();
