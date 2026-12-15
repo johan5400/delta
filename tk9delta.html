@@ -4150,7 +4150,9 @@ function deleteCurrentAdaptationMovement(zone){
 }
 
 function renderHeatRank(zone,hid,h){
-  var root=g('z'+zone+'HeatRank'), wod=h.wodInfo||{};
+  h=h||{};                                        // garde : heat absent
+  var root=g('z'+zone+'HeatRank'); if(!root) return;
+  var wod=h.wodInfo||{};
   var fmt=String(wod.wodFormat||wod.type||'amrap').toLowerCase();
   var isFortime=fmt==='fortime';
   var st=heatStatus(h), isLive=st==='live'&&h.startTimestamp;
@@ -4210,6 +4212,7 @@ function renderHeatRank(zone,hid,h){
 }
 function renderCatRank(zone,catName){
   var root=g('z'+zone+'CatRank');
+  if(!root) return;                               // garde : zone sans conteneur DOM
   var title=g('z'+zone+'CatRankTitle');
   if(title) title.textContent=catName ? ('CLASSEMENT GÉNÉRAL VIRTUEL · '+String(catName).toUpperCase()) : 'CLASSEMENT GÉNÉRAL VIRTUEL';
   if(!catName){root.innerHTML='<div class="empty">AUCUNE DONNEE</div>'; return;}
@@ -4331,7 +4334,9 @@ function renderCatRank(zone,catName){
   }).join('');
 }
 function renderLanes(zone,hid,h){
-  var root=g('z'+zone+'Lanes'), wod=h.wodInfo||{}, st=heatStatus(h);
+  h=h||{};                                        // garde : heat absent
+  var root=g('z'+zone+'Lanes'); if(!root) return;
+  var wod=h.wodInfo||{}, st=heatStatus(h);
   var fmt=String(wod.wodFormat||wod.type||'amrap').toLowerCase();
   var isFortime=fmt==='fortime';
   var isAmrap=fmt==='amrap'||fmt==='open';

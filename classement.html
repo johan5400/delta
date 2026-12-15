@@ -1004,12 +1004,14 @@ function renderZoneNav(){
 }
 
 function renderCatNav(catNames){
+  if(!Array.isArray(catNames)) catNames=[];
   document.getElementById('cat-nav').innerHTML=catNames.map(function(name){
     return '<button class="pill'+(name===SEL_CAT?' active':'')+'" onclick="selectCat(\''+escQ(name)+'\')">'+escH(name)+'</button>';
   }).join('');
 }
 
 function renderWodNav(names){
+  if(!Array.isArray(names)) names=[];
   var html='<button class="pill'+(SEL_WOD==='__total__'&&SEL_VIEW==='teams'?' active':'')+'" onclick="selectView(\'teams\')" style="border-color:rgba(0,229,160,.4)">👥 Par équipe</button>';
   html+='<button class="pill'+(SEL_WOD==='__total__'&&SEL_VIEW==='total'?' active':'')+'" onclick="selectView(\'total\')" style="'+(SEL_VIEW==='total'?'':'border-color:rgba(255,209,102,.3)')+'"  >🏆 Général</button>';
   html+='<span style="display:inline-block;width:1px;height:20px;background:rgba(255,255,255,.1);margin:0 4px;vertical-align:middle"></span>';
@@ -1474,6 +1476,7 @@ function render(){
 
 /* Classement WOD Final — par heat uniquement, pas par catégorie */
 function renderFinalRanking(finalHeats){
+  if(!Array.isArray(finalHeats)) finalHeats=[];
   var wodInfo=finalHeats[0]&&finalHeats[0].wodInfo||{};
   var nomFinal=wodInfo.nom||'WOD Final';
 
