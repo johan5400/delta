@@ -1101,17 +1101,19 @@ function scoreVal(sc,w){
   return parseInt(sc.reps)||0;
 }
 function getSc(hid,h,ln){
-  var hS=(HEATS[hid]&&HEATS[hid].scores)||h.scores||{};
+  h=h||{};
+  var SCO=SCORES||{};                               // ★ garde : SCORES peut être null transitoirement
+  var hS=(HEATS&&HEATS[hid]&&HEATS[hid].scores)||h.scores||{};
   var lnS=String(ln), lnI=parseInt(ln)||0;
   // Chercher dans HEATS scores d'abord
   var sc=hS[lnS]||hS[lnI]||hS[ln]||null;
   if(sc) return sc;
   // Chercher dans SCORES avec le hid exact (string)
-  sc=SCORES[hid+'_'+lnS]||SCORES[hid+'_'+lnI]||null;
+  sc=SCO[hid+'_'+lnS]||SCO[hid+'_'+lnI]||null;
   if(sc) return sc;
   // Fallback numérique
   var n=parseInt(String(hid).replace(/\D/g,''))||0;
-  return SCORES[n+'_'+lnS]||SCORES[n+'_'+lnI]||{};
+  return SCO[n+'_'+lnS]||SCO[n+'_'+lnI]||{};
 }
 
 // ════ HEAT ACTIF ════
@@ -3113,8 +3115,8 @@ function renderZone(zone){
 
   if(!data){
     // Détecter fin J1 : tous les heats J1 done ET des heats J2 existent non démarrés
-    var _j1Heats=Object.values(HEATS).filter(function(h){return (parseInt(h.catJour||h.jour||1)===1)&&(parseInt(h.catZone!=null?h.catZone:h.zone)||1)===zone;});
-    var _j2Heats=Object.values(HEATS).filter(function(h){return (parseInt(h.catJour||h.jour||1)===2)&&(parseInt(h.catZone!=null?h.catZone:h.zone)||1)===zone;});
+    var _j1Heats=Object.values(HEATS||{}).filter(function(h){return h&&(parseInt(h.catJour||h.jour||1)===1)&&(parseInt(h.catZone!=null?h.catZone:h.zone)||1)===zone;});
+    var _j2Heats=Object.values(HEATS||{}).filter(function(h){return h&&(parseInt(h.catJour||h.jour||1)===2)&&(parseInt(h.catZone!=null?h.catZone:h.zone)||1)===zone;});
     var _j1AllDone=_j1Heats.length>0&&_j1Heats.every(function(h){return h.status==='done'||h.status==='timecap';});
     var _j2HasPending=_j2Heats.some(function(h){return h.status==='pending'||h.status==='pre';});
     var _showEndJ1=_j1AllDone&&_j2HasPending;

@@ -1635,7 +1635,7 @@ function normalizeFortimeScore(hid,ln,sc,h,lane,fallbackTs){
   var changed=(parseInt(sc.finalTime||0,10)||0)!==secs || (parseInt(sc.finishTs||0,10)||0)!==next.finishTs || next.teamName!==sc.teamName;
   return {sc:next,changed:changed};
 }
-function scoreObj(hid,ln){var h=HD[hid]||{}, n=(h.scores||{})[ln]||null, f=SC[hid+'_'+ln]||null; return mergeScoreRecord(n,f);}
+function scoreObj(hid,ln){var h=HD[hid]||{}, n=(h.scores||{})[ln]||null, f=(SC||{})[hid+'_'+ln]||null; return mergeScoreRecord(n,f);}
 /* ★ CLEAN LADDER v2 — départage TK : en course avant éliminé, puis plus avancé. a/b = {sc}. */
 function clTieBreakTK(aSc,bSc,wod){
   if(String((wod&&(wod.wodFormat||wod.type))||'').toLowerCase()!=='cleanladder') return 0;
