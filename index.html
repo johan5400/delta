@@ -7248,7 +7248,13 @@ function _ensureBuildHeatsLoaded(cb){
   try{ if(typeof generateHeatsSilent==='function') generateHeatsSilent(); }catch(e){}
   var heats=(window.HEATS_RESULT||[]).filter(Boolean);
   if(heats.length){ window.__BUILD_HEATS=heats; cb(); return; }
-  if(typeof _buildLoadPublishedHeats==='function'){ _buildLoadPublishedHeats(function(fb){ if(fb&&fb.length) window.__BUILD_HEATS=fb; cb(); }); }
+  if(typeof _buildLoadPublishedHeats==='function'){
+    // ★ FIX "rien ne se passe" : garantir que cb() est appelé même si la lecture
+    //   Firebase (.once) ne rappelle jamais (promesse qui ne résout ni ne rejette).
+    var _cbDone=false; var _fin=function(fb){ if(_cbDone) return; _cbDone=true; if(fb&&fb.length) window.__BUILD_HEATS=fb; cb(); };
+    try{ _buildLoadPublishedHeats(_fin); }catch(e){ _fin([]); }
+    setTimeout(function(){ _fin([]); }, 2500);
+  }
   else cb();
 }
 function printBuildPlans(mode){
@@ -7284,8 +7290,18 @@ function printBuildPlans(mode){
       if(typeof printHtmlInHiddenFrame==='function') printHtmlInHiddenFrame(html);
       else { var w=window.open('','_blank'); w.document.write(html); w.document.close(); setTimeout(function(){w.print();},400); }
     };
-    if(typeof _buildLoadPositions==='function' && !window._buildPosLoaded){ window._buildPosLoaded=true; _buildLoadPositions(go); }
-    else go();
+    // ★ FIX "rien ne se passe au clic" : on garantit que go() s'exécute, même si le
+    //   chargement des positions (Firebase .once) ne rappelle jamais son callback
+    //   (connexion dans un état bizarre → promesse qui ne résout ni ne rejette).
+    //   Filet de sécurité : timeout qui déclenche l'impression quand même.
+    var _done=false;
+    var _run=function(){ if(_done) return; _done=true; try{ go(); }catch(e){ if(typeof toast==='function')toast('Erreur impression plan : '+(e&&e.message||e),'#D32F2F'); } };
+    if(typeof _buildLoadPositions==='function' && !window._buildPosLoaded){
+      var _fired=false;
+      try{ _buildLoadPositions(function(){ window._buildPosLoaded=true; _fired=true; _run(); }); }
+      catch(e){ _run(); }
+      setTimeout(function(){ if(!_fired) _run(); }, 1500);   // si Firebase traîne → on imprime sans les positions
+    } else { _run(); }
   });
 }
 // remplit le menu "un heat précis" du centre d'impression
