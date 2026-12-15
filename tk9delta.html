@@ -5105,7 +5105,7 @@ tkLog('INIT','TK connecté · FOC 2026 Delta','ok');
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
     <span style="font-family:var(--ff);font-size:11px;color:#4A7099;letter-spacing:2px">LOG ACTIONS</span>
     <span style="flex:1"></span>
-    <button onclick="this.closest('div[style]').querySelector('#tk-log-list').style.display=this.closest('div[style]').querySelector('#tk-log-list').style.display==='none'?'block':'none'" style="font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#7FB8E0;cursor:pointer">▼</button>
+    <button onclick="(function(el){if(!el)return;el.style.display=el.style.display==='none'?'block':'none';})(document.getElementById('tk-log-list'))" style="font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#7FB8E0;cursor:pointer">▼</button>
   </div>
   <div id="tk-log-list" style="display:none;max-height:120px;overflow-y:auto"></div>
 </div>
