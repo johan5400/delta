@@ -5385,9 +5385,11 @@ function _fpGearHTML(g){
       + _fpLabel('Haltère', _buildEscape(g.kg));
   }
   if(g.type==='wb'){
-    return '<svg width="28" height="28" viewBox="0 0 28 28" style="display:block;margin:0 auto">'
-      + '<circle cx="14" cy="14" r="11" fill="#c62828" stroke="#7a1414" stroke-width="1.5"/>'
-      + '<path d="M14 3v22M3 14h22" stroke="#fff" stroke-width="0.8" opacity=".45"/></svg>'
+    // wall ball sobre : ballon anthracite posé contre une cible/mur (gris), pas de rouge criard
+    return '<svg width="32" height="30" viewBox="0 0 32 30" style="display:block;margin:0 auto">'
+      + '<path d="M27 3 v24" stroke="#9aa4b0" stroke-width="2" stroke-linecap="round"/>'    // mur
+      + '<circle cx="14" cy="17" r="9.5" fill="#2b3542" stroke="#0b0f16" stroke-width="1.4"/>'
+      + '<path d="M14 7.5 v19 M4.5 17 h19" stroke="#5b6b7e" stroke-width="1" opacity=".6"/></svg>'
       + _fpLabel('Wall ball', _buildEscape(g.kg));
   }
   // autre : juste le nom (pas de cadre)
@@ -5479,10 +5481,17 @@ function _fpStatHTML(ico, label, sub){
   }
   return svg + _fpLabel(_buildEscape(_beFullName(label||'')), s);
 }
-// Repère JUGE pour le plan imprimé (icône pastille + "JUGE" + nom)
+// Repère JUGE pour le plan imprimé — pictogramme SOBRE (pastille anthracite + sifflet),
+//   plus d'émoji violet. Accent orange discret, cohérent avec le reste du plan.
 function _fpJugeHTML(nom){
-  var ic='<svg width="34" height="34" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#7C3AED" stroke="#fff" stroke-width="2"/><circle cx="20" cy="13.5" r="4.6" fill="#fff"/><path d="M11 30 Q20 20 29 30 Z" fill="#fff"/><path d="M27 16 l6 2.2 -1.4 3.6 -6 -2.2 z" fill="#FFD54F" stroke="#7C3AED" stroke-width="0.8"/></svg>';
-  return ic + '<div class="fp-lab" style="color:#7C3AED;font-weight:800">JUGE'+(nom?('<span class="fp-sub" style="color:#7C3AED">'+_buildEscape(nom)+'</span>'):'')+'</div>';
+  var ic='<svg width="30" height="30" viewBox="0 0 30 30" style="display:block;margin:0 auto">'
+    + '<circle cx="15" cy="15" r="13" fill="#1b2430" stroke="#f08a1d" stroke-width="1.6"/>'
+    // sifflet minimaliste
+    + '<path d="M9 13 h7 a3 3 0 0 1 0 6 h-4 a3 3 0 0 1 -3 -3 z" fill="#f08a1d"/>'
+    + '<rect x="15.5" y="11.5" width="3.6" height="3" rx="1" fill="#f08a1d"/>'
+    + '<circle cx="12.5" cy="16" r="1.5" fill="#1b2430"/></svg>';
+  return ic + '<div class="fp-lab" style="color:#1b2430;font-weight:800;letter-spacing:.04em">JUGE'
+    + (nom?('<span class="fp-sub" style="color:#5b6b7e">'+_buildEscape(nom)+'</span>'):'')+'</div>';
 }
 
 function renderBuildPlan(){
@@ -5750,24 +5759,24 @@ function renderBuildPlan(){
     fp+='<text x="'+cx+'" y="'+(TOP+16)+'" text-anchor="middle" font-size="11" font-weight="900" fill="#fff">'+_fpEsc(hdr)+'</text>';
     // MUR (trait noir épais) en haut de chaque lane (label unique ajouté après la boucle)
     fp+='<rect x="'+(lx+4)+'" y="'+wallY+'" width="'+(laneW-8)+'" height="6" fill="#111"/>';
-    // ATHLETE START (fanion vert) en bas de la zone des lanes
+    // ATHLETE START (repère départ) en bas — sobre (anthracite, liseré orange)
     var sy=LANE_BOTTOM-26;
-    fp+='<g><rect x="'+(cx-34)+'" y="'+sy+'" width="68" height="20" rx="3" fill="#2e7d32"/>'
-      + '<path d="M'+(cx-34)+' '+sy+' L'+(cx-42)+' '+(sy+10)+' L'+(cx-34)+' '+(sy+20)+' Z" fill="#2e7d32"/>'
-      + '<text x="'+cx+'" y="'+(sy+13)+'" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff">ATHLETE START</text></g>';
+    fp+='<g><rect x="'+(cx-36)+'" y="'+sy+'" width="72" height="19" rx="9.5" fill="#1b2430" stroke="#f08a1d" stroke-width="1.2"/>'
+      + '<circle cx="'+(cx-23)+'" cy="'+(sy+9.5)+'" r="3" fill="#f08a1d"/>'
+      + '<text x="'+(cx+6)+'" y="'+(sy+13)+'" text-anchor="middle" font-size="8" font-weight="800" fill="#fff" letter-spacing=".04em">DÉPART</text></g>';
     // flèche de sens de course (du départ, en bas, vers le mur, en haut) — discrète
     var arX=lx+9, arTop=rackLineY+16, arBot=sy-6;
     if(arBot-arTop>40){
       fp+='<line x1="'+arX+'" y1="'+arBot+'" x2="'+arX+'" y2="'+arTop+'" stroke="#b9c6d6" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#fp-dir)"/>';
     }
   });
-  // label MUR unique, centré au-dessus de la ligne de mur
-  fp+='<text x="'+(PLAN_W/2)+'" y="'+(wallY-3)+'" text-anchor="middle" font-size="8.5" font-weight="800" fill="#111" letter-spacing="2">M U R</text>';
+  // label MUR discret, aligné à GAUCHE sur la ligne de mur (ne barre plus le plan)
+  fp+='<text x="'+(padX)+'" y="'+(wallY-4)+'" text-anchor="start" font-size="8" font-weight="700" fill="#8a94a0" letter-spacing="1.5">MUR</text>';
   // ===== Cote distance mur -> rack : UNE SEULE fois, sur le côté gauche =====
   (function(){
     var dxl=padX-6; if(dxl<4) dxl=4;
-    fp+='<line x1="'+dxl+'" y1="'+(wallY+6)+'" x2="'+dxl+'" y2="'+rackLineY+'" stroke="#d32f2f" stroke-width="1.4" marker-start="url(#fp-a)" marker-end="url(#fp-a)"/>';
-    fp+='<text x="'+(dxl-3)+'" y="'+((wallY+6+rackLineY)/2)+'" font-size="9" fill="#d32f2f" font-weight="800" text-anchor="end" transform="rotate(-90 '+(dxl-3)+' '+((wallY+6+rackLineY)/2)+')">'+rackDist+' m</text>';
+    fp+='<line x1="'+dxl+'" y1="'+(wallY+6)+'" x2="'+dxl+'" y2="'+rackLineY+'" stroke="#8a94a0" stroke-width="1.4" marker-start="url(#fp-a)" marker-end="url(#fp-a)"/>';
+    fp+='<text x="'+(dxl-3)+'" y="'+((wallY+6+rackLineY)/2)+'" font-size="9" fill="#5b6b7e" font-weight="800" text-anchor="end" transform="rotate(-90 '+(dxl-3)+' '+((wallY+6+rackLineY)/2)+')">'+rackDist+' m</text>';
   })();
   // ===== RACK À SUSPENSION (NOIR) : UNE SEULE structure continue sur TOUTE la largeur =====
   (function(){
@@ -5781,14 +5790,9 @@ function renderBuildPlan(){
       fp+='<rect x="'+(px-1.5)+'" y="'+(ry-3)+'" width="3" height="16" rx="1" fill="#111"/>';
       fp+='<line x1="'+px+'" y1="'+(ry+3)+'" x2="'+px+'" y2="'+(ry+11)+'" stroke="#333" stroke-width="1.2"/>';
     }
-    // Pas de libellé flottant sur la barre (il chevauchait wall ball / tractions selon
-    //   la hauteur du rack) : la barre noire à montants est explicite et la légende en
-    //   bas indique déjà « Rack / suspension ». On pose juste un petit picto discret à
-    //   l'extrême droite, au-dessus de la barre, dans la marge (toujours libre).
-    var tagW=58, tagX=rx1-tagW;
-    var tagY=Math.max(wallY+16, ry-14);
-    fp+='<rect x="'+tagX+'" y="'+tagY+'" width="'+tagW+'" height="11" rx="2" fill="#111" opacity=".85"/>';
-    fp+='<text x="'+(tagX+tagW/2)+'" y="'+(tagY+8)+'" text-anchor="middle" font-size="7" fill="#fff" font-weight="800" letter-spacing=".3">RACK</text>';
+    // Plus de libellé flottant "RACK" : il chevauchait le wall ball / les tractions.
+    //   La barre noire à montants est explicite et la légende en bas indique déjà
+    //   « Rack / suspension ».
   })();
   // (caméras retirées)
   // légende (bande horizontale sous la zone des lanes)
@@ -5801,12 +5805,12 @@ function renderBuildPlan(){
     // dimensions de la zone
     var dimTxt=(zLong&&zLarg)?(zLong+' × '+zLarg+' m'):'';
     if(dimTxt){ var dw=dimTxt.length*5.2+12; fp+='<rect x="'+x+'" y="'+(ly-8)+'" width="'+dw+'" height="16" rx="3" fill="#eef3fa" stroke="#d7e0ea" stroke-width="1"/><text x="'+(x+dw/2)+'" y="'+(ly+3)+'" text-anchor="middle" font-size="8.5" font-weight="900" fill="#0f1726">'+dimTxt+'</text>'; x+=dw+14; }
-    var parts=[['juge','Position juge'], ['rk','Rack / suspension'], ['start','Athlete start'], ['cote','Cote (m)']];
+    var parts=[['juge','Position juge'], ['rk','Rack / suspension'], ['start','Départ athlète'], ['cote','Cote (m)']];
     parts.forEach(function(pz){
-      if(pz[0]==='juge') fp+='<circle cx="'+(x+5)+'" cy="'+ly+'" r="5.5" fill="#7C3AED"/>';
+      if(pz[0]==='juge') fp+='<circle cx="'+(x+5)+'" cy="'+ly+'" r="5.5" fill="#1b2430" stroke="#f08a1d" stroke-width="1.4"/>';
       else if(pz[0]==='rk') fp+='<rect x="'+x+'" y="'+(ly-4)+'" width="11" height="8" rx="1.5" fill="#10151f"/>';
-      else if(pz[0]==='start') fp+='<rect x="'+x+'" y="'+(ly-4)+'" width="11" height="8" rx="1.5" fill="#2e7d32"/>';
-      else if(pz[0]==='cote') fp+='<line x1="'+x+'" y1="'+ly+'" x2="'+(x+13)+'" y2="'+ly+'" stroke="#d32f2f" stroke-width="1.6" stroke-dasharray="3 2"/>';
+      else if(pz[0]==='start') fp+='<rect x="'+x+'" y="'+(ly-5)+'" width="12" height="10" rx="5" fill="#1b2430" stroke="#f08a1d" stroke-width="1.2"/>';
+      else if(pz[0]==='cote') fp+='<line x1="'+x+'" y1="'+ly+'" x2="'+(x+13)+'" y2="'+ly+'" stroke="#8a94a0" stroke-width="1.6" stroke-dasharray="3 2"/>';
       x+=16;
       fp+='<text x="'+x+'" y="'+(ly+3)+'" font-size="8" font-weight="700" fill="#334">'+pz[1]+'</text>';
       x+=pz[1].length*4.6+14;
@@ -5833,7 +5837,7 @@ function renderBuildPlan(){
   }).join('');
 
   var svg='<svg id="bld-svg" width="'+PLAN_W+'" height="'+PLAN_H+'" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">'
-    + '<defs><marker id="fp-a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#d32f2f" stroke-width="1.6"/></marker>'
+    + '<defs><marker id="fp-a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#8a94a0" stroke-width="1.6"/></marker>'
     + '<marker id="fp-dir" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#b9c6d6"/></marker></defs>'
     + fp + svgLines + '</svg>';
 
