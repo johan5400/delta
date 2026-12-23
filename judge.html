@@ -2749,7 +2749,9 @@ function showNextScreen(){
   //   le score du heat en cours n'a pas été validé (évite de déconcentrer le juge
   //   pendant le WOD). Le flag est armé dans validate() et remis à zéro à chaque heat.
   if(!_scoreValidated) return;
-  var info=judgeBuildNextInstruction();
+  // Planning du juge pas (encore) chargé → écran d'attente. Avant : plantage, juge coincé sur
+  //   l'écran du score après « Vu par l'équipe ».
+  var info=judgeBuildNextInstruction() || {kind:'wait', title:'', body:'Tu seras notifié automatiquement au départ du prochain heat.'};
   var pair=judgeFindCurrentAndNextAssignments();
   var next=pair.next;
 

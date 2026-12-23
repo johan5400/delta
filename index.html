@@ -2794,7 +2794,7 @@ function checkPassword(){
         </div>
       </div>
       <div style="display:flex;gap:8px">
-        <button onclick="syncJudgeAssignmentsNow()" style="padding:7px 14px;background:var(--ok-bg);border:1px solid var(--ok-brd);border-radius:8px;color:var(--ok);font-size:11px;font-weight:700;cursor:pointer">📱 Sync QR Juges</button>
+        <button onclick="syncJudgeAssignmentsNow(true)" style="padding:7px 14px;background:var(--ok-bg);border:1px solid var(--ok-brd);border-radius:8px;color:var(--ok);font-size:11px;font-weight:700;cursor:pointer">📱 Sync QR Juges</button>
         <button onclick="setTimeout(renderQRSheet,50);toast('🔄 Actualisation...')" style="padding:7px 14px;background:#EBF0FA;border:1px solid var(--brd2);border-radius:8px;color:var(--ink2);font-size:11px;font-weight:700;cursor:pointer">🔄 Actualiser</button>
         <button onclick="printQRSheet()" style="padding:7px 14px;background:#EBF0FA;border:1px solid var(--brd2);border-radius:8px;color:var(--ink2);font-size:11px;font-weight:700;cursor:pointer">🖨️ Imprimer</button>
       </div>
@@ -12971,11 +12971,12 @@ function _buildInternalRotation(heats){
   return data;
 }
 
-async function syncJudgeAssignmentsNow(){
+async function syncJudgeAssignmentsNow(manuel){
   // ★ FIX CRITIQUE : ne pas publier d'assignations tant que Firebase n'a pas chargé
   //   (elles seraient calculées sur un roster/heats périmés).
   if(!window._deltaBackupLoadedOnce){
     console.warn('syncJudgeAssignmentsNow: publication ignorée — Firebase pas encore chargé (protection anti-écrasement)');
+    if(manuel===true) toast('Données pas encore chargées : attends quelques secondes et réessaie','#E65100');
     return;
   }
   // Debug : afficher l'état actuel
@@ -21754,8 +21755,9 @@ function renderWodFinalTeamOptions() {
 
 function addFinalTeam() {
   var sel = document.getElementById('wf-add-team');
-  if (!sel || !sel.value) return;
-  var id = parseInt(sel.value);
+  if (!sel) return;
+  if (!sel.value) { toast(sel.options.length>1 ? 'Choisis d\'abord une équipe dans la liste' : 'Aucune équipe disponible : ajoute des équipes dans Catégories', '#E65100'); sel.focus(); return; }
+  var id = String(sel.value);      // les identifiants ont des décimales : ne jamais les arrondir
   var found = null;
   CATEGORIES.forEach(function(cat) {
     var list = cat.equipes || cat.teams || [];
@@ -21765,7 +21767,7 @@ function addFinalTeam() {
       }
     });
   });
-  if (!found) return;
+  if (!found) { toast('Équipe introuvable, recharge la liste', '#E65100'); return; }
   if (WOD_FINAL.equipes.some(function(e){ return String(e.id) === String(found.id); })) {
     toast('Équipe déjà ajoutée', '#E65100'); return;
   }
@@ -31622,7 +31624,7 @@ function lsBuildScorecardHTML(heat, slot, wod, sc, nomEv, timeStr) {
     +'<div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #E2E8F0">'
     +  '<div style="padding:9px 12px;border-right:1px solid #E2E8F0"><div style="font-size:8px;font-weight:900;color:var(--ink);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">TIEBREAK TIME</div>'
     +  (function(){
-         var _lines=_tbLinesForScorecard(wod, h.catId);
+         var _lines=_tbLinesForScorecard(wod, heat.catId);
          if(_lines.length<=1){
            var _d=_lines.length?'<div style="font-size:7.5px;color:var(--ink2);font-style:italic;margin-bottom:2px">'+escHtml(_lines[0].detail)+'</div>':'';
            return _d+(sc.tiebreak>0?'<div style="font-size:18px;font-weight:900;color:'+catColor+'">'+fmtT(sc.tiebreak)+'</div>':'<div style="height:22px;border-bottom:1.5px solid #CBD5E1"></div>');
