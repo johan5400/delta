@@ -5696,7 +5696,7 @@ function renderBuildPlan(calcIdx){
       o.x=a.x; o.y=a.y; o.dy=a.dy||0;
       if(s){ if(s.del) return;
         if(s.x!=null) o.x=s.x; if(s.y!=null) o.y=s.y; if(s.w!=null) o.w=s.w; if(s.h!=null) o.h=s.h;
-        if(s.rot) o.rot=s.rot; if(s.sc) o.sc=s.sc; if(s.nm!=null) o.name=s.nm; if(s.vl!=null) o.sub=s.vl;
+        if(s.rot) o.rot=s.rot; if(s.sc) o.sc=s.sc; if(s.sx) o.sx=s.sx; if(s.sy) o.sy=s.sy; if(s.nm!=null) o.name=s.nm; if(s.vl!=null) o.sub=s.vl;
         if(o.k==='bar' && (s.kg>0||s.plates) && s.kg0===o.kg0){ o.kg=s.kg; if(s.barKg!=null)o.barKg=s.barKg; o.plates=s.plates||null; }
       }
       if(o.cls==='fp-rig') o.y=rackLineY+12+(o.dy||0);
@@ -5709,16 +5709,16 @@ function renderBuildPlan(calcIdx){
   });
   // matériel ajouté à la main depuis la bibliothèque (enregistré avec le plan)
   Object.keys(savedPos).forEach(function(id){ var s=savedPos[id]; if(!s||!s.man||!sigOK) return;
-    items.push({id:id, cls:'fp-man', isMan:true, k:s.k, name:s.name||'', sub:s.val||'', kg:s.kg, barKg:s.barKg, plates:s.plates||null, x:s.x, y:s.y, w:s.w||80, h:s.h||44, rot:s.rot||0, sc:s.sc||1}); });
+    items.push({id:id, cls:'fp-man', isMan:true, k:s.k, name:s.name||'', sub:s.val||'', kg:s.kg, barKg:s.barKg, plates:s.plates||null, x:s.x, y:s.y, w:s.w||80, h:s.h||44, rot:s.rot||0, sc:s.sc||1, sx:s.sx||1, sy:s.sy||1}); });
   extras.forEach(function(ex){
     if(ex.kind==='susp') items.push({id:ex.id, cls:'fp-rig', k:'susp', name:ex.label||'Tractions', x:ex.x, y:rackLineY+12, w:ex.w||104, isExtra:true});
-    else items.push({id:ex.id, cls:'fp-note', k:ex.k||(ex.kind==='target'?'cone':'note'), name:ex.label||'', x:ex.x, y:ex.y, w:ex.w||0, sc:ex.sc||1, isExtra:true});
+    else items.push({id:ex.id, cls:'fp-note', k:ex.k||(ex.kind==='target'?'cone':'note'), name:ex.label||'', x:ex.x, y:ex.y, w:ex.w||0, sc:ex.sc||1, sx:ex.sx||1, sy:ex.sy||1, isExtra:true});
   });
   var hLabel=(h.wodNom||(wod&&wod.nom)||'WOD')+' · Heat '+(h.catHeatNum||h.wodHeatNum||(idx+1))+' · '+(cats.map(function(c){return c.nom;}).filter(Boolean).join(' + ')||catNomForWod);
   if(calc) return Object.assign(_bpRecap(items,lanes), {label:hLabel, start:_bpStart(h)});
   items.forEach(function(it){ if(it.isMan&&it.k==='bar'){ var lm=/^[a-z]+_(.+)_\d+$/.exec(it.id), ll=lm&&lanes.find(function(l){return String(l.ln)===lm[1];}); _bpFixBar(it, ll&&ll.catNom); } it.html=_bpItemHTML(it); });
   var nx=_bpNextHeatIdx(idx), next=nx>=0?renderBuildPlan(nx):null;
-  if(next){ next.zone=zone; next.gap=_bpGap(h, heats[nx]); }
+  if(next){ next.zone=zone; next.gap=_bpGap(h, heats[nx]); try{ var cp=_bpCrewPlan(), ce=cp.by[idx]; next.team=ce?ce.who:[]; next.nbLog=cp.nb; }catch(e){ next.team=[]; } }
   var recap=_bpRecap(items,lanes,next);
   PLAN_H+=_bpCart({recap:recap, padX:0, cartY:0}, nLn*laneW).h;
 
@@ -5898,7 +5898,7 @@ function _bpTeamN(nom,id){ var t=String(nom||''), m;
 // ★ RÉGLAGE par WOD et par catégorie : {sl:mètres} = longueur de la bande shuttle / portage.
 function _bpKey(t){ return String(t==null?'':t).toLowerCase().replace(/[.#$\[\]\/\s]+/g,'_'); }
 function _bpOpt(wodId,catId){ var w=(window.__BUILD_OPT||{})['w'+_bpKey(wodId)]; return (w&&w[_bpCatKey(catId)])||{}; }
-function _bpSetOpt(wodId,catId,fn){ var O=window.__BUILD_OPT=window.__BUILD_OPT||{}, a='w'+_bpKey(wodId), b=_bpCatKey(catId); O[a]=O[a]||{}; O[a][b]=O[a][b]||{}; fn(O[a][b]);
+function _bpSetOpt(wodId,catId,fn){ var O=window.__BUILD_OPT=window.__BUILD_OPT||{}, a='w'+_bpKey(wodId), b=_bpCatKey(catId); O[a]=O[a]||{}; O[a][b]=O[a][b]||{}; fn(O[a][b]); window.__bpPlan=null;
   // petite écriture ciblée : seulement les réglages, pas tous les plans
   try{ var db=getDb(); if(db&&typeof db.ref==='function') db.ref('system/buildPlans/opt/'+a+'/'+b).set(O[a][b]); else if(typeof toast==='function') toast('Réglage non enregistré : Firebase indisponible','#E65100'); }catch(e){ if(typeof toast==='function') toast('Réglage non enregistré','#E65100'); } }
 // charges successives écrites dans un même mouvement : « 60-80-100kg », « 60 → 80 kg », « 60/70/80 »
@@ -6076,6 +6076,10 @@ function _bpDraw1(o){
 }
 // poids en kg lu dans « 2×24 kg », « KB 24 kg »…
 function _bpKg(t){ var m=/(?:\d\s*[x×*]\s*)?(\d+(?:[.,]\d+)?)/i.exec(String(t||'')); return m?parseFloat(m[1].replace(',','.')):0; }
+// étire un dessin : X = largeur, Y = hauteur (1 = normal). Les dessins imbriqués suivent tout seuls.
+function _bpStretch(d,X,Y){ if(!d||(X===1&&Y===1)) return d;
+  return d.replace(/<svg ([^>]*?)width="([\d.]+)" height="([\d.]+)"/g,function(m,a,w,h){ return /(^| )x="/.test(a)?m:'<svg '+a+'preserveAspectRatio="none" width="'+(w*X).toFixed(1)+'" height="'+(h*Y).toFixed(1)+'"'; })
+    .replace(/height:26px/g,'height:'+(26*Y).toFixed(1)+'px'); }
 function _bpItemHTML(o){
   var st=o.step?'<b class="bp-st">'+_buildEscape(o.step)+'</b>':'', nm=_buildEscape(o.name||'');
   if(o.isJuge||o.k==='juge') return '<div class="bp-jg"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="3.2" r="2.6" fill="#fff"/><path d="M1 12 a5 5 0 0 1 10 0 z" fill="#fff"/></svg><span>'+(nm&&nm!=='Juge'?nm:'Juge')+'</span></div>';
@@ -6083,9 +6087,9 @@ function _bpItemHTML(o){
   if(o.k==='note') return '<div class="fp-note">'+nm+'</div>';
   var sub=o.sub||''; if(o.k==='bar') sub=_bpLoadTxt(o)||sub;
   if(o.nb>1) sub=sub?(o.nb+' × '+sub):('× '+o.nb);
-  var d=_bpDraw(o), s=sub?'<div class="bp-sb">'+_buildEscape(sub)+'</div>':'';
+  var d=_bpStretch(_bpDraw(o),(o.sc||1)*(o.sx||1),(o.sc||1)*(o.sy||1)), s=sub?'<div class="bp-sb">'+_buildEscape(sub)+'</div>':'';
   if(!d) return '<div class="bp-bw"><div class="bp-nm">'+st+nm+'</div>'+s+'</div>';
-  return '<div class="be-box be-nobox bp-dr" style="'+(o.sc&&o.sc!==1?'zoom:'+o.sc+';':'')+(o.rot?'transform:rotate('+o.rot+'deg)':'')+'">'+d+'</div>'+(nm?'<div class="bp-nm">'+st+nm+'</div>':'')+s;
+  return '<div class="be-box be-nobox bp-dr" style="'+(o.rot?'transform:rotate('+o.rot+'deg)':'')+'">'+d+'</div>'+(nm?'<div class="bp-nm">'+st+nm+'</div>':'')+s;
 }
 function _bpItemCss(){
   return '.bld-it{position:absolute;display:block;text-align:center;font-family:Inter,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
@@ -6193,6 +6197,44 @@ function _bpChange(A,B,gap){
   var est=T(c); if(gap!=null&&est>gap) return {crew:12, est:T(12), gap:gap, st:'court', miss:T(12)-gap};
   return {crew:c, est:est, gap:gap, st:gap==null?'na':'ok'};
 }
+// ════ ÉQUIPE MONTAGE : quels bénévoles font quel changement ════
+//   Rôles : 0 = logistique / plateau ; 1 = renfort (polyvalent, runner) si l'équipe ne suffit pas.
+function _bpLogRole(b){ var r=String((b&&b.role)||'').toLowerCase(); if(/juge|judge/.test(r)) return -1;
+  if(/\blog\b|logis|mat[ée]riel|plateau|barbell|chargeur|montage/.test(r)) return 0; return /polyvalent|runner|coursier/.test(r)?1:-1; }
+function _bpBenName(b){ return (String(b.prenom||'').trim()+(b.nom?' '+String(b.nom).trim().charAt(0).toUpperCase()+'.':'')).trim()||'Bénévole'; }
+// libre sur la fenêtre [a,b] (minutes) : présent, dans son créneau, et pas en train de concourir
+function _bpBenFree(b,day,a,z){
+  try{ if(typeof benOnDay==='function'&&!benOnDay(b,day)) return false; if(typeof getPres==='function'&&getPres(b.id,day)==='absent') return false; }catch(e){}
+  var sl=getJudgeSlotForDayGlobal(b,day); if(!sl||sl==='absent') return false;
+  if(sl!=='Journée'){ var t=getSlotTimes(day)[sl]; if(t&&(a<t.start||z>t.end)) return false; }
+  if(b.isAthlete&&(String(b.raceDay||'1')==='12'||String(b.raceDay||'1')===String(day))){ var cat=String(b.wave||'').trim();
+    if(cat&&(window.__BUILD_HEATS||[]).some(function(h){ if(!h||(parseInt(h.catJour||h.jour||1,10)||1)!==day||String(h.catNom||h.catName||'').trim()!==cat) return false; var w=_bpHor(h); return w&&a<Number(w.fin)+15&&z>Number(w.debut)-30; })) return false; }
+  return true; }
+// Affectation de TOUTE la compétition, dans l'ordre des horaires : sa zone d'abord, puis celui
+//   qui a le moins porté. Personne n'est sur deux zones en même temps.
+function _bpCrewPlan(){
+  var H=window.__BUILD_HEATS||[], c=window.__bpPlan; if(c&&c.H===H&&Date.now()-c.t<4000) return c.r;
+  var pool=(window.BENEVOLES||BENEVOLES||[]).filter(function(b){return b&&_bpLogRole(b)>=0;}), r={by:{},list:[],nb:pool.filter(function(b){return _bpLogRole(b)===0;}).length};
+  var M=H.map(function(h,i){return h?renderBuildPlan(i):null;}), load={}, busy={};
+  H.forEach(function(h,i){ var j=_bpNextHeatIdx(i); if(!h||j<0||!M[i]||!M[j]) return; var t=_bpChange(M[i].byLn,M[j].byLn,_bpGap(h,H[j])), w=_bpHor(h);
+    r.list.push({i:i,j:j,z:parseInt(h.zone||h.catZone||1,10)||1,d:parseInt(h.catJour||h.jour||1,10)||1,at:w?Number(w.fin):null,t:t,A:M[i].byLn,B:M[j].byLn,from:M[i].label,to:M[j].label}); });
+  r.list.sort(function(a,b){return (a.d-b.d)||((a.at==null?1e6:a.at)-(b.at==null?1e6:b.at))||(a.z-b.z);});
+  r.list.forEach(function(x){ x.who=[]; r.by[x.i]=x; if(!x.t.crew) return;
+    var a=x.at, z=a==null?null:a+x.t.est/60;
+    var cand=pool.filter(function(b){ if(a==null) return true; return _bpBenFree(b,x.d,a,z)&&!(busy[b.id]||[]).some(function(q){return q.d===x.d&&a<q.z&&z>q.a;}); });
+    function zn(b){ var g=String(b.zoneAssign||b.zone||''); return new RegExp('(^|\\D)'+x.z+'(\\D|$)').test(g)||!/\d/.test(g)?0:1; }
+    cand.sort(function(p,q){ return (_bpLogRole(p)-_bpLogRole(q))||(zn(p)-zn(q))||((load[p.id]||0)-(load[q.id]||0))||String(_bpBenName(p)).localeCompare(_bpBenName(q)); });
+    var team=cand.slice(0,x.t.crew); x.miss=x.t.crew-team.length;
+    team.forEach(function(b){ load[b.id]=(load[b.id]||0)+1; if(a!=null)(busy[b.id]=busy[b.id]||[]).push({d:x.d,a:a,z:z}); });
+    x.who=_bpShare(team,x.A,x.B); });
+  window.__bpPlan={t:Date.now(),H:H,r:r}; return r; }
+// Partage des couloirs : le travail est réparti le plus également possible
+function _bpShare(team,A,B){ var L={}, ks={}; Object.keys(A).concat(Object.keys(B)).forEach(function(l){ if(l!=='') ks[l]=1; });
+  Object.keys(ks).forEach(function(l){ var d=_bpDiff(A[l]||{},B[l]||{}), w=0; d.add.concat(d.rem).forEach(function(x){w+=x.n*_bpSecOf(x.key);}); if(w) L[l]=w; });
+  var ln=Object.keys(L).sort(function(a,b){return (L[b]-L[a])||(a-b);}), P=team.map(function(b){return {n:_bpBenName(b),id:b.id,ln:[],w:0};}); if(!P.length||!ln.length) return P;
+  if(P.length<=ln.length){ ln.forEach(function(l){ var p=P.slice().sort(function(a,b){return a.w-b.w;})[0]; p.ln.push(l); p.w+=L[l]; }); }
+  else { var c={}; P.forEach(function(p){ var l=ln.slice().sort(function(a,b){return L[b]/((c[b]||0)+1)-L[a]/((c[a]||0)+1);})[0]; c[l]=(c[l]||0)+1; p.ln.push(l); }); }
+  P.forEach(function(p){ p.ln.sort(function(a,b){return a-b;}); }); return P.sort(function(a,b){return (a.ln[0]-b.ln[0])||a.n.localeCompare(b.n);}); }
 function _bpDur(t){ var h=Math.floor(t/3600), m=Math.floor(t%3600/60), c=Math.round(t%60); return h?(h+' h'+(m?' '+(m<10?'0':'')+m:'')):(m?(m+' min'+(c?' '+(c<10?'0':'')+c:'')):c+' s'); }
 // Catégories présentes sur le heat, avec leurs couloirs et une couleur chacune
 function _bpCats(lanes){
@@ -6243,7 +6285,7 @@ function _bpRecap(items, lanes, next){
     Object.keys(lns).sort(function(x,y){return (+x)-(+y);}).forEach(function(l){ var d=_bpDiff(byLn[l]||{},next.byLn[l]||{}), g={keep:_bpList(d.keep),add:_bpList(d.add),rem:_bpList(d.rem),load:_bpReload(byLn[l]||{},next.byLn[l]||{})}, k=JSON.stringify(g);
       if(!idx[k]){ g.ln=[]; idx[k]=g; gr.push(g); } idx[k].ln.push(l); });
     var nb={}; next.phys.forEach(function(p){nb[p.key]=p;}); var T=_bpDiff(phys,nb);
-    R.next={label:next.label, start:next.start, lanes:gr, fetch:_bpList(T.add), store:_bpList(T.rem), time:_bpChange(byLn,next.byLn,next.gap)};
+    R.next={label:next.label, start:next.start, lanes:gr, fetch:_bpList(T.add), store:_bpList(T.rem), time:_bpChange(byLn,next.byLn,next.gap), team:(next.team||[]).map(function(p){return {n:p.n,ln:p.ln};}), nbLog:next.nbLog};
   } else R.next=null;
   return R;
 }
@@ -6283,6 +6325,13 @@ function _bpCart(f,w){
       var l1=bad?'Pause trop courte de '+_bpDur(t.miss)+', même à '+t.crew:'Prévoir '+t.crew+' bénévoles',
           l2='Changement ≈ '+_bpDur(t.est)+(t.gap!=null?'  ·  pause prévue '+_bpDur(t.gap):'  ·  horaires pas calculés');
       s+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="38" fill="'+tb+'"/>'+T(x+14,y+16,l1,{s:12.5,w:800,f:tc})+T(x+14,y+31,l2,{s:10.5,w:600}); y+=38; }
+    // qui fait quoi
+    if(t&&t.crew){ var TM=N.team||[], miss=t.crew-TM.length, col2=w<480?2:Math.max(2,Math.floor(w/230)), pw2=(w-20)/col2;
+      if(TM.length){ s+=T(x+14,y+16,'Équipe montage',{s:10.5,w:800}); y+=20;
+        TM.forEach(function(p,q){ var gx=x+14+(q%col2)*pw2, gy=y+Math.floor(q/col2)*15+10, nw=_bpW(p.n,10.5,700); s+=T(gx,gy,p.n,{s:10.5,w:700})+T(gx+nw+6,gy,(p.ln.length>1?'couloirs ':'couloir ')+p.ln.join(', '),{s:10,w:500,f:C.mut}); });
+        y+=Math.ceil(TM.length/col2)*15+4; }
+      if(miss>0){ s+=T(x+14,y+13,TM.length?('Il manque '+miss+' personne'+(miss>1?'s':'')+' à cette heure-là'):(N.nbLog?'Aucun bénévole logistique libre à cette heure-là':'Aucun bénévole avec le rôle Logistique'),{s:10.5,w:800,f:'#b3261e'}); y+=20; }
+      s+='<line x1="'+x+'" y1="'+y+'" x2="'+(x+w)+'" y2="'+y+'" stroke="'+C.line+'"/>'; }
     // écrit « Verbe : a, b, c » en revenant à la ligne si besoin
     var para=function(verb,list,col,px,pw){ var vw=_bpW(verb,10.5,800)+8, tk=[], cx=px+vw, first=true;
       list.forEach(function(t,i){ var end=i<list.length-1?',':'', m=/^disques (.*) kg$/.exec(t);
@@ -6515,7 +6564,7 @@ function openBuildEditor(){
   BE.lines=(L.lines||[]).map(function(l){return Object.assign({},l);});
   L.items.forEach(function(it){
     if(it.k==='susp'){ BE.susps.push({id:it.id, name:it.name, name0:it.name, mat:it.mat||'', step:it.step||'', x:it.x, w:it.w||104, dy:it.dy||0, origin:it.isExtra?'manual':'auto', k:'susp'}); return; }
-    var o={ id:it.id, k:it.k, ico:it.ico, step:it.step||'', name:it.name||'', val:it.sub||'', x:it.x, y:it.y, w:it.w||0, h:it.h||44, rot:it.rot||0, sc:it.sc||1, isJuge:!!it.isJuge, isMan:!!it.isMan, isExtra:!!it.isExtra };
+    var o={ id:it.id, k:it.k, ico:it.ico, step:it.step||'', name:it.name||'', val:it.sub||'', x:it.x, y:it.y, w:it.w||0, h:it.h||44, rot:it.rot||0, sc:it.sc||1, sx:it.sx||1, sy:it.sy||1, isJuge:!!it.isJuge, isMan:!!it.isMan, isExtra:!!it.isExtra };
     if(it.kg!=null) o.kg=it.kg;
     if(it.pl) o.pl=it.pl.slice();
     if(it.k==='bar'){ o.kg=it.kg||0; o.barKg=it.barKg||20; o.barKg0=o.barKg; o.np=it.np||null; o.loads=it.loads||null; o.kg0=(it.kg0!=null?it.kg0:o.kg); o.plates=it.plates?it.plates.slice():null; if(o.plates) o.barMode='man'; }
@@ -6613,6 +6662,7 @@ function _beRenderShell(){
         +'<button class="be-btn be-ghost" onclick="_beToggleGrid()">Grille</button>'
         +'<span class="be-lab">Taille</span><div class="be-seg"><button title="Plus petit" onclick="_beZoom(-1)">−</button><button title="Ajuster à l’écran" onclick="_beZoom(0)">Ajuster</button><button title="Plus grand" onclick="_beZoom(1)">+</button></div>'
         +'<button class="be-btn be-ghost" onclick="_beAutoFill()">Replacer auto</button>'
+        +'<button class="be-btn be-ghost" onclick="printLogPlanning()" title="Qui fait quel changement, et la feuille de chaque bénévole">Planning log</button>'
         +'<span class="be-need" id="be-need" title="Calculé d’après le matériel à bouger et les pauses de la journée"></span>'
       +'</div>'
       +'<div class="be-canvas-wrap"><div class="be-plan" id="be-plan"></div></div>'
@@ -6692,7 +6742,7 @@ function _beInjectStyle(){
   +'.be-plan{position:relative;background:#fff;box-shadow:0 2px 14px rgba(20,40,70,.16)}'
   +'.be-it{position:absolute;cursor:move;touch-action:none;z-index:4}'+_bpItemCss()
   +'.be-it.sel .be-wrap,.be-susp.sel{outline:1.5px solid #1565C0;outline-offset:3px;border-radius:3px}'
-  +'.be-h{position:absolute;width:18px;height:18px;border-radius:5px;background:#fff;border:2.5px solid #1565C0;right:-10px;bottom:-10px;cursor:nwse-resize;display:none;touch-action:none;box-shadow:0 1px 4px rgba(0,0,0,.25);box-sizing:border-box;z-index:3}.be-h:before{content:"";position:absolute;inset:-9px}.be-it.nosize .be-h{display:none!important}'
+  +'.be-h,.be-hx,.be-hy{position:absolute;background:#1565C0;border:2px solid #fff;display:none;touch-action:none;box-shadow:0 1px 5px rgba(0,0,0,.4);box-sizing:border-box;z-index:3}.be-h{width:20px;height:20px;border-radius:5px;right:-12px;bottom:-12px;cursor:nwse-resize}.be-hx{width:12px;height:30px;border-radius:6px;right:-9px;top:50%;margin-top:-15px;cursor:ew-resize}.be-hy{width:30px;height:12px;border-radius:6px;left:50%;margin-left:-15px;bottom:-9px;cursor:ns-resize}.be-h:before,.be-hx:before,.be-hy:before{content:"";position:absolute;inset:-7px}.be-it.sel .be-hx,.be-it.sel .be-hy{display:block}.be-it.nosize .be-h,.be-it.nosize .be-hx,.be-it.nosize .be-hy{display:none!important}'
   +'.be-r{position:absolute;width:15px;height:15px;border-radius:50%;background:#1565C0;border:2px solid #fff;left:50%;transform:translateX(-50%);top:-20px;cursor:grab;display:none;box-shadow:0 2px 5px rgba(0,0,0,.25)}'
   +'.be-d{position:absolute;width:17px;height:17px;border-radius:50%;background:#E53935;color:#fff;font-size:11px;font-weight:900;right:-9px;top:-9px;display:none;align-items:center;justify-content:center;cursor:pointer;line-height:1}'
   +'.be-it.sel .be-h,.be-it.sel .be-r,.be-it.sel .be-d{display:flex}'
@@ -6773,7 +6823,7 @@ function _beRenderAllItems(){
 function _beRenderItem(o){
   var plan=document.getElementById('be-plan'); var el=document.getElementById('be-'+o.id);
   if(!el){ el=document.createElement('div'); el.className='be-it'+((o.isJuge||o.k==='note')?' nosize':''); el.id='be-'+o.id; plan.appendChild(el);
-    el.innerHTML='<div class="be-wrap"></div><div class="be-r"></div><div class="be-h"></div><div class="be-d">✕</div>';
+    el.innerHTML='<div class="be-wrap"></div><div class="be-r" title="Tourner"></div><div class="be-h" title="Agrandir (double-clic : taille normale)"></div><div class="be-hx" title="Étirer en largeur"></div><div class="be-hy" title="Étirer en hauteur"></div><div class="be-d">✕</div>';
     _beWireItem(el,o);
   }
   el.style.left=o.x+'px'; el.style.top=o.y+'px';
@@ -6783,7 +6833,7 @@ function _beRenderItem(o){
 // même matériel dans un autre couloir, quelle que soit la catégorie (la charge peut différer)
 function _beTwins(o){ var nm=function(x){return String(x.name||'').replace(/\s*[♂♀]$/,'').toLowerCase();};
   return BE.items.filter(function(x){ return x!==o && !x.isJuge && x.k===o.k && (x.ico||'')===(o.ico||'') && (x.isExtra?x.id===o.id:true) && (o.k==='bar'||o.k==='plates'||nm(x)===nm(o)) && _beLaneOf(x.id)!==_beLaneOf(o.id); }); }
-function _beSizeAll(o){ _beTwins(o).forEach(function(x){ x.sc=o.sc; _beRenderItem(x); }); }
+function _beSizeAll(o){ _beTwins(o).forEach(function(x){ x.sc=o.sc; x.sx=o.sx; x.sy=o.sy; _beRenderItem(x); }); }
 // Taille du dessin : la même dans TOUS les couloirs, le matériel dessous s'écarte
 function _beSetSize(o,sc){ o.sc=Math.max(.5,Math.min(3,sc||1)); _beRenderItem(o); _beSyncSiblings(o); _beSizeAll(o); _beReflowAfterTransform(o); _beTwins(o).forEach(_beReflowBelow); _beDirty(); _beSyncInsp(); }
 // Hauteur réellement occupée (en px plan) par un élément, rotation comprise.
@@ -6843,11 +6893,11 @@ function _beZoom(d){ BE.zoom=d?Math.max(.5,Math.min(3,(BE.zoom||1)*(d>0?1.2:1/1.
 function _beMarkHeats(){
   clearTimeout(window.__bpMark); window.__bpMark=setTimeout(function(){ try{
     var H=window.__BUILD_HEATS||[], sel=document.getElementById('be-heatsel'); if(!sel) return;
-    var M=H.map(function(h,i){ return h?renderBuildPlan(i):null; }), Z=function(h){return parseInt(h.zone||h.catZone||1,10)||1;}, D=function(h){return parseInt(h.catJour||h.jour||1,10)||1;}, cu=H[+sel.value], need=0, court=0;
-    [].forEach.call(sel.options,function(o){ var i=+o.value, j=_bpNextHeatIdx(i), t=(M[i]&&j>=0&&M[j])?_bpChange(M[i].byLn,M[j].byLn,_bpGap(H[i],H[j])):null, bad=!!t&&t.st==='court';
-      o.textContent=o.textContent.replace(/  ⚠ pause trop courte$/,'')+(bad?'  ⚠ pause trop courte':'');
-      if(t&&cu&&Z(H[i])===Z(cu)&&D(H[i])===D(cu)){ if(bad) court++; else need=Math.max(need,t.crew); } });
-    var el=document.getElementById('be-need'); if(el&&cu) el.innerHTML=(need||court)?('Zone '+Z(cu)+(need?' : <b>'+need+' bénévoles</b> au montage':' :')+(court?' <i>'+court+' pause'+(court>1?'s':'')+' trop courte'+(court>1?'s':'')+'</i>':'')):'';
+    var cp=_bpCrewPlan(), cu=H[+sel.value], cz=parseInt((cu&&(cu.zone||cu.catZone))||1,10)||1, cd=parseInt((cu&&(cu.catJour||cu.jour))||1,10)||1, need=0, court=0, miss=0;
+    [].forEach.call(sel.options,function(o){ var x=cp.by[+o.value], bad=!!x&&x.t.st==='court', mq=!!x&&x.miss>0&&cp.nb>0;
+      o.textContent=o.textContent.replace(/  ⚠ .*$/,'')+(bad?'  ⚠ pause trop courte':(mq?'  ⚠ manque '+x.miss+' au montage':'')); });
+    cp.list.forEach(function(x){ if(x.z!==cz||x.d!==cd) return; if(x.t.st==='court') court++; else need=Math.max(need,x.t.crew); if(x.miss>0) miss++; });
+    var el=document.getElementById('be-need'); if(el&&cu) el.innerHTML=(need||court)?('Zone '+cz+(need?' : <b>'+need+' bénévoles</b> au montage':' :')+(cp.nb?(miss?' <i>il en manque sur '+miss+' changement'+(miss>1?'s':'')+'</i>':''):' <i>aucun bénévole Logistique</i>')+(court?' <i>'+court+' pause'+(court>1?'s':'')+' trop courte'+(court>1?'s':'')+'</i>':'')):'';
   }catch(e){} },120);
 }
 function _beRecap(){ return _bpRecap(BE.items.concat(BE.susps), BE.lanes, BE.L.floor.next); }
@@ -6888,7 +6938,7 @@ function _beSyncSiblings(o){
     // ★ Ne synchroniser qu'entre lignes de la MÊME catégorie (2 catégories sur un floor)
     if(((BE.laneCat&&BE.laneCat[String(il)])||'') !== myCat) return;
     it.x=_beLaneLeft(il)+relX;
-    it.y=o.y; it.w=o.w; it.h=o.h; it.rot=o.rot; it.sc=o.sc;
+    it.y=o.y; it.w=o.w; it.h=o.h; it.rot=o.rot; it.sc=o.sc; it.sx=o.sx; it.sy=o.sy;
     if(o.k==='bar'){ it.kg=o.kg; it.barKg=o.barKg; it.plates=o.plates?o.plates.slice():null; it.barMode=o.barMode; }
     _beRenderItem(it);
   });
@@ -6907,9 +6957,15 @@ function _beWireItem(el,o){
     function up(){ document.removeEventListener('pointermove',mv); document.removeEventListener('pointerup',up); _beSyncSiblings(o); _beDirty(); }
     document.addEventListener('pointermove',mv); document.addEventListener('pointerup',up);
   });
+  // poignées des côtés : étire seulement en largeur (droite) ou en hauteur (bas)
+  [['.be-hx','sx'],['.be-hy','sy']].forEach(function(c){ el.querySelector(c[0]).addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation(); _beSelect(o.id,'item');
+    var k=c[1], b=(el.querySelector('.bp-dr svg')||el.querySelector('.be-wrap')).getBoundingClientRect(), hor=k==='sx', a=((+o.rot||0)%180)/90, sw=Math.abs(a-1)<.5, size=Math.max(10,(hor!==sw)?b.width:b.height), p0=hor?e.clientX:e.clientY, s0=o[k]||1, mv=false;
+    function mvf(ev){ mv=true; var d=(hor?ev.clientX:ev.clientY)-p0; o[k]=Math.round(Math.max(.4,Math.min(4,s0*(size+d*(hor?2:1))/size))*20)/20; _beRenderItem(o); _beSyncSiblings(o); _beSizeAll(o); }
+    function up(){ document.removeEventListener('pointermove',mvf); document.removeEventListener('pointerup',up); document.removeEventListener('pointercancel',up); if(mv) _beSetSize(o,o.sc||1); }
+    document.addEventListener('pointermove',mvf); document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up); }); });
   // poignée du coin : agrandit / réduit le dessin en gardant ses proportions (50 % à 300 %)
   el.querySelector('.be-h').addEventListener('pointerdown',function(e){ e.preventDefault(); e.stopPropagation();
-    var now=Date.now(); if(now-(BE._tapH||0)<350){ BE._tapH=0; _beSetSize(o,1); return; } BE._tapH=now; _beSelect(o.id,'item');
+    var now=Date.now(); if(now-(BE._tapH||0)<350){ BE._tapH=0; o.sx=o.sy=1; _beSetSize(o,1); return; } BE._tapH=now; _beSelect(o.id,'item');
     var box=el.querySelector('.bp-dr')||el.querySelector('.be-wrap'), b=box.getBoundingClientRect(), cx=b.left+b.width/2, cy=b.top, d0=Math.max(12,Math.hypot(e.clientX-cx,e.clientY-cy)), s0=o.sc||1, mv=false;
     function mvf(ev){ mv=true; o.sc=Math.round(Math.max(.5,Math.min(3,s0*Math.hypot(ev.clientX-cx,ev.clientY-cy)/d0))*20)/20; _beRenderItem(o); _beSyncSiblings(o); _beSizeAll(o); }
     function up(){ document.removeEventListener('pointermove',mvf); document.removeEventListener('pointerup',up); document.removeEventListener('pointercancel',up); if(mv) _beSetSize(o,o.sc); }
@@ -7140,6 +7196,7 @@ function _beSyncInsp(){
   if(isBar){ h+=_beBarEditorHTML(o); }
   else { h+='<div class="be-field"><label>Charge / valeur</label><input id="be-f-val" value="'+_beEsc(o.val||'')+'" oninput="_beApply(\'val\',this.value)" placeholder="ex : 500 m, 24 kg"></div>'; }
   if(!o.isJuge&&o.k!=='note') h+='<div class="be-field"><label>Taille : <span id="be-scval">'+Math.round((o.sc||1)*100)+' %</span></label><input id="be-f-sc" type="range" min="50" max="300" step="5" value="'+Math.round((o.sc||1)*100)+'" oninput="_beApply(\'sc\',this.value)" onchange="_beSizeEnd()"></div>';
+  if(!o.isJuge&&o.k!=='note') [['sx','Largeur'],['sy','Hauteur']].forEach(function(c){ h+='<div class="be-field"><label>'+c[1]+' : <span id="be-'+c[0]+'val">'+Math.round((o[c[0]]||1)*100)+' %</span></label><input id="be-f-'+c[0]+'" type="range" min="40" max="400" step="5" value="'+Math.round((o[c[0]]||1)*100)+'" oninput="_beApply(\''+c[0]+'\',this.value)" onchange="_beSizeEnd()"></div>'; });
   h+='<div class="be-field"><label>Rotation : <span id="be-rotval">'+(o.rot||0)+'°</span></label><input id="be-f-rot" type="range" min="0" max="345" step="15" value="'+(o.rot||0)+'" oninput="_beApply(\'rot\',this.value)"></div>';
   h+='<button class="be-btn be-x" style="width:100%;justify-content:center;border-color:#f0c6c0;background:#fff5f3" onclick="_beDeleteSel()">🗑 Supprimer</button>';
   host.innerHTML=back+h;
@@ -7160,10 +7217,11 @@ function _beApply(k,v){
   if(k==='name'){ o.name=v; if(BE.selKind==='susp'){ _beRenderSusp(o); _beDirty(); return; } }
   else if(k==='val')o.val=v;
   else if(k==='sc'){ o.sc=Math.max(.5,Math.min(3,(+v||100)/100)); var sv=document.getElementById('be-scval'); if(sv)sv.textContent=Math.round(o.sc*100)+' %'; }
+  else if(k==='sx'||k==='sy'){ o[k]=Math.max(.4,Math.min(4,(+v||100)/100)); var xv=document.getElementById('be-'+k+'val'); if(xv)xv.textContent=Math.round(o[k]*100)+' %'; }
   else if(k==='w')o.w=Math.max(28,+v||28);
   else if(k==='h')o.h=Math.max(20,+v||20);
   else if(k==='rot'){ o.rot=+v||0; var rv=document.getElementById('be-rotval'); if(rv)rv.textContent=o.rot+'°'; }
-  _beRenderItem(o); _beSyncSiblings(o); if(k==='sc') _beSizeAll(o); _beDirty();
+  _beRenderItem(o); _beSyncSiblings(o); if(k==='sc'||k==='sx'||k==='sy') _beSizeAll(o); _beDirty();
 }
 
 /* ---------- bar editor (Auto / Manuel) ---------- */
@@ -7239,6 +7297,7 @@ function _beAutoFill(){
 /* ---------- save ---------- */
 // écrit le plan en mémoire (sans Firebase) ; garde l'état précédent pour pouvoir abandonner
 function _beCommit(){
+  window.__bpPlan=null;
   var hKey=BE.hKey;
   if(!window.__bpBack||window.__bpBack.k!==hKey) window.__bpBack={k:hKey, p:JSON.stringify([(window.__BUILD_POS||{})[hKey]||null,(window.__BUILD_EXTRA||{})[hKey]||null,(window.__BUILD_LINES||{})[hKey]||null])};
   window.__BUILD_POS=window.__BUILD_POS||{}; window.__BUILD_EXTRA=window.__BUILD_EXTRA||{}; window.__BUILD_LINES=window.__BUILD_LINES||{};
@@ -7249,10 +7308,10 @@ function _beCommit(){
   Object.keys(BE.deleted||{}).forEach(function(id){ if(!/^(new|susp)/.test(id)) pos[id]={del:1}; });
   var manual=function(o){ return o.isMan||o.isNew; };
   BE.items.forEach(function(o){
-    if(o.isExtra){ extra.push({id:o.id, kind:o.kind||'note', label:o.name||'', x:Math.round(o.x), y:Math.round(o.y), w:Math.round(o.w||0), h:Math.round(o.h||0), k:o.k, sc:o.sc||1}); return; }
+    if(o.isExtra){ extra.push({id:o.id, kind:o.kind||'note', label:o.name||'', x:Math.round(o.x), y:Math.round(o.y), w:Math.round(o.w||0), h:Math.round(o.h||0), k:o.k, sc:o.sc||1, sx:o.sx||1, sy:o.sy||1}); return; }
     var rec={x:Math.round(o.x), y:Math.round(o.y)};
     if(o.rot) rec.rot=o.rot;
-    if(o.sc&&o.sc!==1) rec.sc=o.sc;
+    if(o.sc&&o.sc!==1) rec.sc=o.sc; if(o.sx&&o.sx!==1) rec.sx=o.sx; if(o.sy&&o.sy!==1) rec.sy=o.sy;
     if(o.w) rec.w=Math.round(o.w);
     if(o.h) rec.h=Math.round(o.h);
     if(o.k==='bar' && (o.isMan||o.isNew||o.kg!==o.kg0||o.barKg!==o.barKg0||o.plates)){ rec.kg=o.kg; rec.kg0=o.kg0!=null?o.kg0:null; rec.barKg=o.barKg; if(o.barMode==='man'&&o.plates) rec.plates=o.plates.slice(); }
@@ -7386,6 +7445,21 @@ function _bpPrintHTML(L,canvas){
   return '<div style="display:flex;gap:14px;align-items:flex-start;justify-content:center"><div style="zoom:'+best.zp.toFixed(3)+';width:'+L.PLAN_W+'px;flex:none">'+cv.outerHTML+'</div>'
     +'<svg width="'+Math.floor((best.w+2)*best.zc)+'" height="'+Math.floor(best.c.h*best.zc)+'" viewBox="0 0 '+(best.w+2)+' '+best.c.h+'" style="flex:none;display:block">'+best.c.svg+'</svg></div>';
 }
+// ★ PLANNING LOGISTIQUE imprimable : la liste des changements, puis la feuille de chacun
+function printLogPlanning(){ _ensureBuildHeatsLoaded(function(){
+  window.__bpPlan=null; var cp=_bpCrewPlan(), E=_buildEscape, L=cp.list.filter(function(x){return x.t.crew;}); if(!L.length){ if(typeof toast==='function')toast('Aucun changement de matériel à planifier','#E65100'); return; }
+  var tm=function(x){return x.at==null?'—':formatHeatStartMinute(x.at);}, lg=function(p){return (p.ln.length>1?'couloirs ':'couloir ')+p.ln.join(', ');}, days={}, per={};
+  L.forEach(function(x){ (days[x.d]=days[x.d]||[]).push(x); x.who.forEach(function(p){ (per[p.id]=per[p.id]||{n:p.n,l:[]}).l.push({x:x,p:p}); }); });
+  var sum=function(m){ var o={}; Object.keys(m).forEach(function(l){ Object.keys(m[l]).forEach(function(k){ o[k]=o[k]||{key:k,nom:m[l][k].nom,n:0}; o[k].n+=m[l][k].n; }); }); return o; };
+  var h=Object.keys(days).map(function(d){ return '<h2>Changements de matériel · Jour '+d+'</h2><table><tr><th>Heure</th><th>Zone</th><th>Heat suivant</th><th>Équipe</th><th>À aller chercher</th><th>À ranger</th></tr>'
+    +days[d].map(function(x){ var f=_bpDiff(sum(x.A),sum(x.B)); return '<tr><td><b>'+tm(x)+'</b><br><small>'+_bpDur(x.t.est)+(x.t.gap!=null?' / '+_bpDur(x.t.gap):'')+'</small></td><td>'+x.z+'</td><td>'+E(x.to)+'</td><td>'
+      +x.who.map(function(p){return '<b>'+E(p.n)+'</b> '+lg(p);}).join('<br>')+(x.miss>0?'<div class="ko">Manque '+x.miss+'</div>':'')+(x.t.st==='court'?'<div class="ko">Pause trop courte</div>':'')+'</td><td>'+E(_bpList(f.add).join(', ')||'rien')+'</td><td>'+E(_bpList(f.rem).join(', ')||'rien')+'</td></tr>'; }).join('')+'</table>'; }).join('');
+  var ids=Object.keys(per).sort(function(a,b){return per[a].n.localeCompare(per[b].n);});
+  if(ids.length) h+='<h2 class="pb">Feuille de chaque bénévole</h2><div class="g">'+ids.map(function(k){ var q=per[k]; return '<div class="c"><h3>'+E(q.n)+' <small>'+q.l.length+' changement'+(q.l.length>1?'s':'')+'</small></h3>'+q.l.map(function(o){return '<div><b>'+(Object.keys(days).length>1?'J'+o.x.d+' ':'')+tm(o.x)+'</b> Zone '+o.x.z+' · '+lg(o.p)+'</div>';}).join('')+'</div>'; }).join('')+'</div>';
+  var html='<!doctype html><html><head><meta charset="utf-8"><title>Planning logistique</title><style>@page{size:A4 landscape;margin:9mm}body{font-family:Arial,sans-serif;color:#17202c;margin:0;font-size:12px}h2{font-size:17px;margin:12px 0 8px}h3{font-size:14px;margin:0 0 6px}small{color:#5b6672;font-weight:400}table{width:100%;border-collapse:collapse}th{background:#17202c;color:#fff;text-align:left;padding:6px 8px;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}td{border-bottom:1px solid #c5ced8;padding:6px 8px;vertical-align:top;line-height:1.45}tr{page-break-inside:avoid}.ko{color:#b3261e;font-weight:700}.pb{page-break-before:always}.g{columns:3;column-gap:14px}.c{break-inside:avoid;border:1px solid #c5ced8;border-radius:5px;padding:9px 11px;margin-bottom:10px;line-height:1.6}</style></head><body>'
+    +'<div style="zoom:.5">'+((typeof _printHeaderHtml==='function')?_printHeaderHtml({sub:'Planning logistique'}):'')+'</div>'+h+'</body></html>';
+  if(typeof printHtmlInHiddenFrame==='function') printHtmlInHiddenFrame(html); else { var w=window.open('','_blank'); w.document.write(html); w.document.close(); w.print(); }
+}); }
 function _buildPlansCss(){
   return '<style>@page{size:A4 landscape;margin:9mm}body{font-family:Arial,sans-serif;color:#0F1A2B;margin:0}'
     + '.bp-page{page-break-after:always;page-break-inside:avoid;padding:0}.bp-page:last-child{page-break-after:auto}'
