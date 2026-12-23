@@ -27633,10 +27633,23 @@ async function renderClassementTK(){
 window.renderClassementTK=renderClassementTK;
 
 // Détecter si la journée est en cours (heat live/pre/done) — verrouille le bouton PUBLIER
+// ★ FLUX : une écoute permanente sur heats et scores. Tant qu'elle est ouverte, le SDK garde
+//   les données à jour en mémoire (il ne reçoit que les changements) et TOUS les once('value') de
+//   la page sur ces nœuds (journée 30 s, live scoring 3 s, classement 20 s, sauvegarde 60 s) sont
+//   servis depuis la mémoire, sans retélécharger.
+var _memDb=null;
+function _garderEnMemoire(db){
+  if(!db || _memDb===db) return;
+  _memDb=db;
+  ['heats','scores'].forEach(function(n){
+    db.ref(n).on('value',function(){},function(){ _memDb=null; });
+  });
+}
 (function(){
   function checkJourneeActive(){
     var _db2=(typeof LS_FB_DB!=='undefined'&&LS_FB_DB)||window.db||null;
     if(!_db2) return;
+    _garderEnMemoire(_db2);
     _db2.ref('heats').once('value').then(function(snap){
       var heats=snap.val()||{};
       var active=Object.values(heats).some(function(h){
@@ -28073,7 +28086,7 @@ function _writeScoreSnapshot(_db, now, scores, nbScores, heatsDone, sig){
     _db.ref(SCORE_BACKUP_NODE+'/'+now).set(snapshot).then(function(){
       _scoreBackupLastSig=sig;        // on ne mémorise la signature qu'après succès
       console.log('[backup scores] snapshot '+now+' écrit ('+nbScores+' scores)');
-      _rotateScoreBackups(_db);
+      _rotateScoreBackups(_db, now);
       _scoreBackupBusy=false;
     }).catch(function(err){
       // Écriture backup échouée → NE PAS planter, NE PAS toucher la prod, on réessaiera au prochain tick
@@ -28088,12 +28101,17 @@ function _writeScoreSnapshot(_db, now, scores, nbScores, heatsDone, sig){
 
 /* Rotation : ne garder que les SCORE_BACKUP_KEEP snapshots les plus
    récents. SEULE suppression autorisée, et UNIQUEMENT sous backups/. */
-function _rotateScoreBackups(_db){
+// ★ FLUX : la liste des sauvegardes est lue UNE fois par ouverture de page, puis tenue à jour en
+//   mémoire. Avant : les 15 sauvegardes complètes étaient retéléchargées à chaque minute.
+var _scoreBackupKeys=null;
+function _rotateScoreBackups(_db, now){
   try{
-    _db.ref(SCORE_BACKUP_NODE).once('value').then(function(snap){
+    var lire=_scoreBackupKeys
+      ? Promise.resolve(_scoreBackupKeys.concat([String(now)]))
+      : _db.ref(SCORE_BACKUP_NODE).once('value').then(function(snap){ return Object.keys(snap.val()||{}); });
+    lire.then(function(keys){
       try{
-        var all=snap.val(); if(!all || typeof all!=='object') return;
-        var keys=Object.keys(all);
+        _scoreBackupKeys=keys;
         if(keys.length<=SCORE_BACKUP_KEEP) return;
         // Tri chronologique : les clés sont des timestamps ms
         keys.sort(function(a,b){ return (parseInt(a,10)||0)-(parseInt(b,10)||0); });
@@ -28102,6 +28120,7 @@ function _rotateScoreBackups(_db){
         toDelete.forEach(function(k){ updates[SCORE_BACKUP_NODE+'/'+k]=null; });
         // Suppression groupée, strictement sous backups/ (jamais la prod)
         _db.ref().update(updates).then(function(){
+          _scoreBackupKeys=_scoreBackupKeys.filter(function(k){ return toDelete.indexOf(k)<0; });
           console.log('[backup scores] rotation : '+toDelete.length+' ancien(s) snapshot(s) supprimé(s)');
         }).catch(function(err){
           console.warn('[backup scores] rotation échouée (ignoré)', err && err.message);
