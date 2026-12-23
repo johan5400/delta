@@ -1954,6 +1954,7 @@ function firstHeatForDay(zone){
   return ids.length ? ids[0] : null;
 }
 
+var _zoneSyncLast={};
 function publishZoneSync(zone){
   try{
     var live=currentHeat(zone);
@@ -1976,6 +1977,12 @@ function publishZoneSync(zone){
       updatedAt:Date.now(),
       source:'tkx'
     };
+    // ★ FLUX : refreshAll() passe ici à CHAQUE rep reçue → on n'envoie que si l'état a vraiment
+    //   changé (ou au plus 1×/min, pour se rétablir si le nœud a été effacé par l'admin).
+    var _sig=JSON.stringify(payload,function(k,v){ return k==='updatedAt'?undefined:v; });
+    var _zl=_zoneSyncLast[zone];
+    if(_zl && _zl.sig===_sig && Date.now()-_zl.ts<60000) return;
+    _zoneSyncLast[zone]={sig:_sig,ts:Date.now()};
     dbRef('system/zoneSync/z'+zone).set(payload);
   }catch(e){}
 }
