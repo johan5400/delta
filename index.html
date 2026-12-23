@@ -5260,6 +5260,7 @@ function renderBuild(){
   }
   // 1) tenter de générer les heats localement (comme l'onglet Planning)
   try{ if(typeof generateHeatsSilent==='function') generateHeatsSilent(); }catch(e){}
+  try{ if(typeof computeHorairesOnly==='function') computeHorairesOnly(); }catch(e){}   // horaires → pauses entre heats
   var heats = (window.HEATS_RESULT||[]).filter(Boolean);
   // 2) FALLBACK : si rien en local (ex. équipes seulement dans les heats publiés),
   //    lire les heats PUBLIÉS dans Firebase — exactement ce que le live affiche.
@@ -5327,6 +5328,7 @@ function _buildLoadPositions(cb){
       window.__BUILD_EXTRA = v.extra||{};
       window.__BUILD_LINES = v.lines||{};
       window.__BUILD_OPT = v.opt||{};
+      window.__BUILD_DIR = v.dir||{};
       cb&&cb();
     }).catch(function(){ cb&&cb(); });
   }catch(e){ cb&&cb(); }
@@ -5334,7 +5336,7 @@ function _buildLoadPositions(cb){
 function _buildSavePositions(){
   try{
     var db=getDb(); if(!db||typeof db.ref!=='function'){ toast&&toast('Firebase indisponible','#E65100'); return; }
-    db.ref('system/buildPlans').set({pos:window.__BUILD_POS||{}, extra:window.__BUILD_EXTRA||{}, lines:window.__BUILD_LINES||{}, opt:window.__BUILD_OPT||{}, ts:Date.now()});
+    db.ref('system/buildPlans').set({pos:window.__BUILD_POS||{}, extra:window.__BUILD_EXTRA||{}, lines:window.__BUILD_LINES||{}, opt:window.__BUILD_OPT||{}, dir:window.__BUILD_DIR||{}, ts:Date.now()});
     toast&&toast('✅ Plan enregistré pour ce heat');
   }catch(e){ toast&&toast('Erreur enregistrement','#E65100'); }
 }
@@ -5494,7 +5496,7 @@ function _fpStationSVG(key){
 function _bpNextHeatIdx(idx){
   var H=window.__BUILD_HEATS||[], h=H[idx]; if(!h) return -1;
   var z=function(x){return parseInt(x.zone||x.catZone||1,10)||1;}, d=function(x){return parseInt(x.catJour||x.jour||1,10)||1;};
-  var st=function(x){ var v=(typeof getHeatHoraireStart==='function')?getHeatHoraireStart(x):null; return (v==null||!isFinite(v))?null:v; };
+  var st=_bpStart;
   var L=H.map(function(x,i){return {x:x,i:i,s:x?st(x):null};}).filter(function(o){ return o.x && z(o.x)===z(h) && d(o.x)===d(h); });
   var timed=L.every(function(o){return o.s!=null;});
   L.sort(function(a,b){ return (timed?(a.s-b.s):0) || ((a.x.wodOrdreZone||0)-(b.x.wodOrdreZone||0)) || ((a.x.catIndexInWod||0)-(b.x.catIndexInWod||0)) || ((a.x.globalNum||0)-(b.x.globalNum||0)) || (a.i-b.i); });
@@ -5629,6 +5631,9 @@ function renderBuildPlan(calcIdx){
     for(var i=1;i<=nbL;i++){ lanes.push({ln:i, team:'', catId:catIdForWod, catNom:catNomForWod, jugeId:'', jugeNom:'', eq:_buildEquipForCat(wod, catIdForWod, catNomForWod)}); }
   }
 
+  // ★ Sens des lignes (1 → N ou N → 1), réglé par zone : on retourne les couloirs ENTIERS
+  //   (équipe, juge, matériel, catégorie), à l'écran comme à l'impression.
+  var dir=_bpDir(zone); lanes.sort(function(a,b){return (+a.ln)-(+b.ln);}); if(dir==='rtl') lanes.reverse();
   // ===== PLAN DE ZONE : géométrie =====
   //   Le MÊME dessin (_bpFloorSVG) et les MÊMES étiquettes (_bpItemHTML) servent au plan
   //   imprimé et à l'éditeur : ce qu'on voit à l'écran est ce qui sort sur papier.
@@ -5669,7 +5674,7 @@ function renderBuildPlan(calcIdx){
 
   // positions : placement auto d'abord, puis ce que l'orga a enregistré par-dessus.
   //   Un plan enregistré sur une ancienne taille est remis à l'échelle (rien ne se décale).
-  var geo={px:padX, lw:laneW, gap:gap, lt:LANE_TOP, h:LANE_H};
+  var geo={px:padX, lw:laneW, gap:gap, lt:LANE_TOP, h:LANE_H, n:nLn, d:dir};
   _bpRescaleSaved(hKey, geo, _zLarg);
   savedPos=(window.__BUILD_POS&&window.__BUILD_POS[hKey])||{};
   var autoPos=_buildComputeAutoPos(ctx);
@@ -5710,8 +5715,8 @@ function renderBuildPlan(calcIdx){
     else items.push({id:ex.id, cls:'fp-note', k:ex.k||(ex.kind==='target'?'cone':'note'), name:ex.label||'', x:ex.x, y:ex.y, w:ex.w||0, sc:ex.sc||1, isExtra:true});
   });
   var hLabel=(h.wodNom||(wod&&wod.nom)||'WOD')+' · Heat '+(h.catHeatNum||h.wodHeatNum||(idx+1))+' · '+(cats.map(function(c){return c.nom;}).filter(Boolean).join(' + ')||catNomForWod);
-  if(calc) return Object.assign(_bpRecap(items,lanes), {label:hLabel, start:(typeof getHeatHoraireStart==='function'?getHeatHoraireStart(h):null)});
-  items.forEach(function(it){ it.html=_bpItemHTML(it); });
+  if(calc) return Object.assign(_bpRecap(items,lanes), {label:hLabel, start:_bpStart(h)});
+  items.forEach(function(it){ if(it.isMan&&it.k==='bar'){ var lm=/^[a-z]+_(.+)_\d+$/.exec(it.id), ll=lm&&lanes.find(function(l){return String(l.ln)===lm[1];}); _bpFixBar(it, ll&&ll.catNom); } it.html=_bpItemHTML(it); });
   var nx=_bpNextHeatIdx(idx), next=nx>=0?renderBuildPlan(nx):null;
   if(next){ next.zone=zone; next.gap=_bpGap(h, heats[nx]); }
   var recap=_bpRecap(items,lanes,next);
@@ -5913,6 +5918,11 @@ function _bpLoadPlan(loads, barKg){
 }
 function _bpNum(n){ return String(n).replace('.',','); }
 // disques réellement montés sur une barre (charge multiple, composition à la main, ou auto)
+// ★ Une barre technique (10 kg) ne se charge pas lourd : au-delà de 40 kg on passe sur la vraie
+//   barre de la catégorie (20 kg, ou 15 kg en féminin) et les disques sont recalculés.
+var _BP_TECH_MAX=40;
+function _bpFixBar(o,catNom){ if(o.k!=='bar'||o.plates||+o.barKg!==10||!(o.kg>_BP_TECH_MAX)) return false;
+  o.barKg=/♀/.test(o.name||'')?15:((typeof _barWeightForCat==='function'&&_barWeightForCat(catNom))||20); if(/technique/i.test(o.name||'')) o.name='Barre'; return true; }
 function _bpSide(o){ if(o.plates) return o.plates.slice(); if(o.np && (o.kg0==null||o.kg===o.kg0)) return o.np.slice(); return o.kg>0?_fpPlatesList(o.kg,o.barKg):[]; }
 function _bpLoadTxt(o){ if(o.plates) return _bpNum(_fpPlatesTotal(o.plates,o.barKg))+' kg'; if(o.loads&&o.loads.length>1&&(o.kg0==null||o.kg===o.kg0)) return o.loads.map(_bpNum).join(' → ')+' kg'; return o.kg>0?_bpNum(o.kg)+' kg':''; }
 function _bpCount(a){ var c={}; (a||[]).forEach(function(p){c[p]=(c[p]||0)+2;}); return Object.keys(c).map(Number).sort(function(x,y){return y-x;}).map(function(p){return {kg:p,n:c[p]};}); }
@@ -5923,6 +5933,7 @@ function _bpPilesSVG(pl){
     s+='<text x="'+(x+w/2)+'" y="35" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="700" fill="#17202c">'+d.n+'×'+_bpNum(d.kg)+'</text>'; x+=w+6; });
   var W=Math.max(1,x-6), k=Math.min(1,106/W); return '<svg width="'+(W*k).toFixed(0)+'" height="37" viewBox="0 0 '+W+' 37" style="display:block;margin:0 auto">'+s+'</svg>';
 }
+function _bpDir(z){ return (window.__BUILD_DIR||{})['z'+z]==='rtl'?'rtl':'ltr'; }
 function _bpCatKey(id){ return 'c'+String(id==null?'':id).replace(/[.#$\[\]\/\s]/g,'_'); }
 function _bpPlanSig(P){ return [].concat(P.wall,P.rig,P.floor).map(function(u){ return u.items.map(function(i){ return i.id.replace(/^([a-z]+)_.*_(\d+)$/,'$1$2')+':'+(i.ico||i.k)+':'+String(i.name).toLowerCase()+':'+(i.step||'')+((i.k==='bar'||i.cls==='fp-erg')&&i.nb>1?':n'+i.nb:''); }).join(','); }).join('|')+(P.strip?'|S'+P.strip.txt:'')+(P.run?'|R':''); }
 function _bpUniq(a){ var o=[]; (a||[]).forEach(function(x){ x=_bpCap(x); if(x && !o.some(function(y){return y.toLowerCase()===x.toLowerCase();})) o.push(x); }); return o; }
@@ -6033,8 +6044,9 @@ function _bpRescaleSaved(hKey, geo, zLarg){
   if(!ids.length && !ex.length && !ln.length) return;
   var legacy=!(pos&&pos._geo), g=legacy?{px:14,lw:150,gap:14,lt:74,h:Math.round(Math.min(470,Math.max(300,(zLarg||12)*30)))}:pos._geo;
   if(!pos){ window.__BUILD_POS=window.__BUILD_POS||{}; pos=window.__BUILD_POS[hKey]={}; }
-  if(g.px===geo.px&&g.lw===geo.lw&&g.gap===geo.gap&&g.lt===geo.lt&&g.h===geo.h) return;
-  function X(x,w){ w=w||0; var c=x+w/2, i=Math.max(0,Math.floor((c-g.px+g.gap/2)/(g.lw+g.gap))); return Math.round(geo.px+i*(geo.lw+geo.gap)+(c-g.px-i*(g.lw+g.gap))/g.lw*geo.lw-w/2); }
+  if(g.px===geo.px&&g.lw===geo.lw&&g.gap===geo.gap&&g.lt===geo.lt&&g.h===geo.h&&(g.d||'ltr')===geo.d) return;
+  var flip=(g.d||'ltr')!==geo.d, nc=geo.n;
+  function X(x,w){ w=w||0; var c=x+w/2, i=Math.max(0,Math.floor((c-g.px+g.gap/2)/(g.lw+g.gap))), j=flip?Math.max(0,nc-1-i):i; return Math.round(geo.px+j*(geo.lw+geo.gap)+(c-g.px-i*(g.lw+g.gap))/g.lw*geo.lw-w/2); }
   function Y(y){ return Math.round(geo.lt+(y-g.lt)/g.h*geo.h); }
   ids.forEach(function(k){ var p=pos[k]; if(!p||p.del) return; var w=p.w||96;
     if(legacy){ if(/^juge_/.test(k)) w=54; if(p.kg===60&&!p.plates) delete p.kg; delete p.h; }
@@ -6111,7 +6123,7 @@ function _bpFloorSVG(f, opt){
   s+=T(x0,26,cut(f.wodNom,(x1-x0)-right.length*7.2-24,9),{s:16,w:800,f:'#fff'})+T(x1,25,right,{s:12,w:600,f:'#dfe5ec',a:'end'});
   // couloirs
   f.lanes.forEach(function(l,i){
-    var L=x0+i*(f.laneW+f.gap), hy=f.titleH, num=opt.num?opt.num(i):l;
+    var L=x0+i*(f.laneW+f.gap), hy=f.titleH, num=l;
     s+='<rect x="'+L+'" y="'+f.laneTop+'" width="'+f.laneW+'" height="'+(f.laneBottom-f.laneTop)+'" fill="'+(i%2?C.floor2:C.floor)+'"/>';
     s+='<rect x="'+(L+6)+'" y="'+(hy+6)+'" width="22" height="18" rx="3" fill="'+(f.multi&&num._cat?num._cat.col:C.ink)+'"/>'+T(L+17,hy+19,num.ln,{s:11.5,w:800,f:'#fff',a:'middle'});
     if(f.multi&&num._cat) s+=T(L+34,hy+34,cut(num._cat.nom,f.laneW-40,6),{s:10.5,w:700,f:num._cat.col});
@@ -6164,7 +6176,9 @@ function _bpDiff(A,B){ var o={keep:[],add:[],rem:[]}, put=function(l,x,n){ if(n>
 function _bpReload(A,B){ return Object.keys(A).filter(function(k){ return A[k].ld&&B[k]&&B[k].ld; }).map(function(k){ var a=A[k].ld.slice(), b=B[k].ld.slice(), o=[];
     for(var i=0;i<Math.min(a.length,b.length);i++) if(a[i]!==b[i]) o.push(a[i].replace(/ kg$/,'')+' → '+b[i]); return o.length?A[k].nom+' : '+o.join(' et '):''; }).filter(Boolean); }
 // pause prévue au planning entre deux heats, en secondes (null si horaires inconnus)
-function _bpGap(a,b){ function H(x){ var o=x&&x.horaires, k=o?Object.keys(o):[]; return k.length?o[k[0]]:null; } var p=H(a), q=H(b);
+function _bpHor(h){ var o=h&&h.horaires; if(!o) return null; var w=o[h.wodId]; if(w&&w.debut!=null) return w; for(var k in o) if(o[k]&&o[k].debut!=null) return o[k]; return null; }
+function _bpStart(h){ var w=_bpHor(h), v=w?Number(w.debut):NaN; return isFinite(v)?v:null; }
+function _bpGap(a,b){ var H=_bpHor; var p=H(a), q=H(b);
   if(!p||!q||p.fin==null||q.debut==null) return null; var g=(Number(q.debut)-Number(p.fin))*60; return isFinite(g)?Math.max(0,Math.round(g)):null; }
 // ★ TEMPS DE CHANGEMENT (estimation) : secondes par objet enlevé ou posé, réparties entre les
 //   bénévoles de la zone, + le temps que les athlètes sortent et que les suivants s'installent.
@@ -6480,7 +6494,7 @@ function openBuildEditor(){
   if(BE.hideLib===undefined){ BE.hideLib=!_wide; BE.hideInsp=!_wide; }   // ouverts d'office, sauf sur téléphone
   if(BE.full===undefined) BE.full=true;   // l'éditeur s'ouvre en PLEIN ÉCRAN par défaut (on garde le choix ensuite)
   BE.hKey=L.hKey; BE.L=L;
-  BE.numDir = (window.__BUILD_NUMDIR && window.__BUILD_NUMDIR[L.hKey]) || 'ltr';
+  BE.numDir = _bpDir(L.zone);
 
   // échelle : on garde la géométrie du plan (PLAN_W/H), agrandie pour le plein écran
   BE.PLAN_W=L.PLAN_W; BE.PLAN_H=L.PLAN_H; BE.padX=L.padX; BE.gap=L.gap; BE.laneW=L.laneW;
@@ -7032,7 +7046,11 @@ function _beAdd(item,x,y){
 /* ---------- swatches / tools / numbering / grid ---------- */
 function _beWireSwatches(){ document.querySelectorAll('#be-sws .be-sw').forEach(function(s){ s.addEventListener('click',function(){ BE.lineColor=s.getAttribute('data-c'); document.querySelectorAll('#be-sws .be-sw').forEach(function(x){x.classList.remove('on');}); s.classList.add('on'); if(BE.tool!=='line')_beSetTool('line'); }); }); }
 function _beSetTool(t){ BE.tool=t; document.querySelectorAll('#be-toolseg button').forEach(function(b){b.classList.toggle('on',b.dataset.tool===t);}); var P=_bePlan(); if(P)P.style.cursor=t==='line'?'crosshair':'default'; if(typeof toast==='function')toast(t==='line'?'Clique-glisse pour tracer une ligne':'Mode sélection'); }
-function _beSetNum(d){ BE.numDir=d; window.__BUILD_NUMDIR=window.__BUILD_NUMDIR||{}; window.__BUILD_NUMDIR[BE.hKey]=d; document.querySelectorAll('#be-numseg button').forEach(function(b){b.classList.toggle('on',b.dataset.dir===d);}); _beBuildPlanBG(); _beRenderAllItems(); _beDirty(); if(typeof toast==='function')toast(d==='ltr'?'Numérotation 1 → N':'Numérotation N → 1'); }
+function _beSetNum(d){ if(d===BE.numDir) return; var z=BE.L.zone, dirty=BE.dirty; if(dirty) _beCommit();
+  (window.__BUILD_DIR=window.__BUILD_DIR||{})['z'+z]=d;
+  try{ var db=getDb(); if(db&&typeof db.ref==='function') db.ref('system/buildPlans/dir/z'+z).set(d); }catch(e){}
+  renderBuildPlan(); openBuildEditor(); if(dirty) _beDirty();
+  if(typeof toast==='function')toast((d==='ltr'?'Lignes 1 → N':'Lignes N → 1')+' sur toute la zone '+z); }
 var _beGrid=false;
 function _beToggleGrid(){ _beGrid=!_beGrid; var P=_bePlan(); if(!P)return; if(_beGrid){ var m=(BE.L.pxPerMY||34); P.style.backgroundImage='linear-gradient(#e9f0f8 1px,transparent 1px),linear-gradient(90deg,#e9f0f8 1px,transparent 1px)'; P.style.backgroundSize=m+'px '+m+'px'; } else P.style.backgroundImage='none'; }
 
@@ -7043,8 +7061,8 @@ function _beRenderLines(){
   _bePaintBG(); _beHandles();
 }
 // fond du plan ; la bande automatique d'un couloir s'efface dès qu'une ligne y est tracée
-function _bePaintBG(){ var bg=document.getElementById('be-svg'), lanes=BE.lanes||[];
-  if(bg&&BE._floor) bg.innerHTML=_bpFloorSVG(BE._floor, {uid:'e', lines:BE.lines, num:function(i){ return BE.numDir==='rtl'?lanes[lanes.length-1-i]:lanes[i]; }});
+function _bePaintBG(){ var bg=document.getElementById('be-svg');
+  if(bg&&BE._floor) bg.innerHTML=_bpFloorSVG(BE._floor, {uid:'e', lines:BE.lines});
 }
 // Poignées : bout de chaque bande shuttle / portage, et les deux bouts de chaque ligne tracée
 function _beHandles(){
@@ -7161,7 +7179,7 @@ function _beBarEditorHTML(o){
     +'<div class="be-bartotal">'+total+' kg</div>'
     +'<div class="be-barside">'+(side.length?('par côté : '+side.join(' + ')+' kg'):'')+'</div>'
     +(mode==='auto'
-      ? '<div class="be-field"><label>Charge totale (kg)</label><input id="be-f-kg" type="number" step="0.5" value="'+o.kg+'" oninput="_beBarKgLive(this.value)" onchange="_beBarKgCommit(this.value)" onblur="_beBarKgCommit(this.value)"></div>'
+      ? '<div class="be-field"><label>Charge totale (kg)</label><input id="be-f-kg" type="number" step="0.5" value="'+o.kg+'" oninput="_beBarKgLive(this.value)" onchange="_beBarKgCommit(this.value)" onblur="_beBarKgCommit(this.value)"></div>'+'<div class="be-field"><label>Poids de la barre</label><select id="be-f-barkg" onchange="_beBarBar(this.value)"><option value="20"'+(o.barKg==20?' selected':'')+'>Barre ♂ 20 kg</option><option value="15"'+(o.barKg==15?' selected':'')+'>Barre ♀ 15 kg</option><option value="10"'+(o.barKg==10?' selected':'')+'>Technique 10 kg</option></select></div>'
       : '<div style="font-size:10px;color:#8aa0b8;margin-bottom:6px;line-height:1.5">Clic = +1 disque / côté · Clic droit = retirer</div><div class="be-ppick">'+pickHTML+'</div><div class="be-field"><label>Poids de la barre</label><select id="be-f-barkg" onchange="_beBarBar(this.value)"><option value="20"'+(o.barKg==20?' selected':'')+'>Barre ♂ 20 kg</option><option value="15"'+(o.barKg==15?' selected':'')+'>Barre ♀ 15 kg</option><option value="10"'+(o.barKg==10?' selected':'')+'>Technique 10 kg</option></select></div>');
 }
 function _beBarMode(m){ var o=_beSelObj(); if(!o)return; o.barMode=m; if(m==='man'&&!o.plates)o.plates=_bpSide(o); _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty(); }
@@ -7184,6 +7202,8 @@ function _beBarKgCommit(v){
   var o=_beSelObj(); if(!o)return;
   var n=parseFloat(String(v==null?'':v).replace(',','.')); if(!isFinite(n)) n=o.barKg;
   o.kg=Math.max(o.barKg, n);
+  var bl=(BE.lanes||[]).find(function(l){return String(l.ln)===String(_beLaneOf(o.id));});
+  if(o.barMode!=='man' && _bpFixBar(o,bl&&bl.catNom)){ BE.items.forEach(function(x){ if(x!==o&&_beRoleOf(x.id)===_beRoleOf(o.id)) x.name=o.name; }); if(typeof toast==='function')toast('Trop lourd pour une barre technique : barre de '+o.barKg+' kg'); }
   _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty();
 }
 // garde l'ancien nom pour compat (utilisé nulle part d'autre)
@@ -7197,7 +7217,7 @@ function _beUpdateBarPreview(o){
   var bt=document.querySelector('#be-insp .be-bartotal'); if(bt) bt.textContent=total+' kg';
   var bs=document.querySelector('#be-insp .be-barside'); if(bs) bs.textContent=side.length?('par côté : '+side.join(' + ')+' kg'):'';
 }
-function _beBarBar(v){ var o=_beSelObj(); if(!o)return; o.barKg=+v; if(o.barMode!=='man') o.kg=Math.max(o.kg,o.barKg); _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty(); }
+function _beBarBar(v){ var o=_beSelObj(); if(!o)return; o.barKg=+v; if(o.barMode!=='man'){ if(o.barKg===10&&o.kg>_BP_TECH_MAX){ o.kg=_BP_TECH_MAX; if(typeof toast==='function')toast('Barre technique : '+_BP_TECH_MAX+' kg maximum'); } o.kg=Math.max(o.kg,o.barKg); } _beRenderItem(o); _beSyncSiblings(o); _beSyncInsp(); _beDirty(); }
 function _bePick(ev,p,remove){ ev.preventDefault(); var o=_beSelObj(); if(!o)return false; if(o.barMode!=='man'){ o.barMode='man'; if(!o.plates)o.plates=_bpSide(o); }
   if(remove){ var idx=o.plates.lastIndexOf(p); if(idx>=0)o.plates.splice(idx,1); } else { o.plates.push(p); o.plates.sort(function(a,b){return b-a;}); }
   o.kg=_fpPlatesTotal(o.plates,o.barKg);
@@ -7380,6 +7400,7 @@ function _ensureBuildHeatsLoaded(cb){
   if((window.__BUILD_HEATS||[]).length){ cb(); return; }
   // tenter la même résolution que renderBuild (local puis publié)
   try{ if(typeof generateHeatsSilent==='function') generateHeatsSilent(); }catch(e){}
+  try{ if(typeof computeHorairesOnly==='function') computeHorairesOnly(); }catch(e){}
   var heats=(window.HEATS_RESULT||[]).filter(Boolean);
   if(heats.length){ window.__BUILD_HEATS=heats; cb(); return; }
   if(typeof _buildLoadPublishedHeats==='function'){
@@ -17187,7 +17208,9 @@ function generateHeats(){
           // Recalculer la ligne relative au heat
           t.ligneInHeat = (ligneBase % nbLignes) + 1;
         } else {
-          t.ligneInHeat = t.ligne;
+          // ligne numérotée sur toute la catégorie (ex. 6 avec 4 lignes par heat) → ramenée dans le
+          //   heat. Sinon l'équipe disparaissait dès le 2e WOD ou la 2e génération.
+          t.ligneInHeat=(t.ligne>nbLignes)?(((t.ligne-1)%nbLignes)+1):t.ligne;
         }
       });
       var _catHeats=[];
@@ -17306,7 +17329,9 @@ function generateHeatsSilent(){
           t.heatNum=Math.min(Math.floor(ligneBase/nbLignes),nbHeats-1);
           t.ligneInHeat=(ligneBase%nbLignes)+1;
         } else {
-          t.ligneInHeat=t.ligne;
+          // ligne numérotée sur toute la catégorie (ex. 6 avec 4 lignes par heat) → ramenée dans le
+          //   heat. Sinon l'équipe disparaissait dès le 2e WOD ou la 2e génération.
+          t.ligneInHeat=(t.ligne>nbLignes)?(((t.ligne-1)%nbLignes)+1):t.ligne;
         }
       });
       var _catHeatsS=[];
