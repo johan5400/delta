@@ -925,7 +925,7 @@ function checkPassword(){
     <button class="tab" onclick="show('config',this)">⚙️ Config</button>
     <button class="tab" onclick="show('programme',this)">⏱ WODs</button>
     <button class="tab" onclick="show('categories',this)">🏆 Catégories</button>
-    <button class="tab" onclick="show('build',this)"><svg width="16" height="16" viewBox="0 0 48 48" style="vertical-align:-3px;margin-right:4px" xmlns="http://www.w3.org/2000/svg"><g><path d="M24 5 L45 42 H3 Z" fill="#E7B53B" stroke="#1a140d" stroke-width="2.5" stroke-linejoin="round"/><rect x="21.5" y="18" width="5" height="12" rx="1.5" fill="#1a140d"/><rect x="21.5" y="33" width="5" height="4.5" rx="1.5" fill="#1a140d"/></g><g transform="translate(34 33)"><g><path d="M0 -5 L1.4 -4.2 L2.6 -5 L3.3 -3.3 L5 -3 L4.2 -1.4 L5 0 L3.3 .8 L3 2.5 L1.4 2 L0 3 L-1.4 2 L-3 2.5 L-3.3 .8 L-5 0 L-4.2 -1.4 L-5 -3 L-3.3 -3.3 L-2.6 -5 L-1.4 -4.2 Z" fill="#2e7d32" stroke="#0a1322" stroke-width=".8"/><circle r="1.6" fill="#0a1322"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="4s" repeatCount="indefinite"/></g></g></svg>Build (en construction)</button>
+    <button class="tab" onclick="show('build',this)">🏋️ Build</button>
     <button class="tab" onclick="show('benevoles',this)">👥 Bénévoles</button>
     <button class="tab" onclick="show('planning',this)">📋 Planning</button>
     <button class="tab" onclick="show('planning-juge',this)">🧑‍⚖️ Planning juge</button>
@@ -1899,7 +1899,7 @@ function checkPassword(){
 
       <!-- Carte ajout rapide -->
       <div style="background:#FFFFFF;border:1px solid var(--brd);border-radius:14px;padding:15px 16px;box-shadow:var(--shadow-xs);">
-        <div style="font-size:10px;font-weight:900;color:var(--ink2);text-transform:uppercase;letter-spacing:.9px;margin-bottom:9px;display:flex;align-items:center;gap:6px;">➕ Ajouter un juge</div>
+        <div style="font-size:10px;font-weight:900;color:var(--ink2);text-transform:uppercase;letter-spacing:.9px;margin-bottom:9px;display:flex;align-items:center;gap:6px;">Ajouter un bénévole</div>
         <div style="display:flex;gap:7px;align-items:center">
           <input id="quick-ben-prenom" type="text" placeholder="Prénom…" autocomplete="off"
             onkeydown="if(event.key==='Enter'){event.preventDefault();var n=document.getElementById('quick-ben-nom');if(n)n.focus();}"
@@ -1907,13 +1907,21 @@ function checkPassword(){
           <input id="quick-ben-nom" type="text" placeholder="Nom…" autocomplete="off"
             onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddBen();}"
             style="flex:1;min-width:0;background:#F5F8FF;border:1.5px solid var(--brd2);border-radius:10px;padding:11px 12px;font-size:14px;font-weight:700;color:var(--ink);outline:none;font-family:inherit;">
-          <button onclick="quickAddBen()" title="Ajouter (ou appuie sur Entrée)" style="padding:11px 15px;border:none;border-radius:10px;background:linear-gradient(135deg,#1565C0,#1E88E5);color:#fff;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px;white-space:nowrap;box-shadow:0 4px 12px rgba(21,101,192,.22)">＋</button>
+          <button onclick="plusBen()" aria-label="Ajouter un bénévole" title="Ouvrir la fiche du bénévole" style="padding:11px 15px;border:none;border-radius:10px;background:linear-gradient(135deg,#1565C0,#1E88E5);color:#fff;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px;white-space:nowrap;box-shadow:0 4px 12px rgba(21,101,192,.22)">＋</button>
         </div>
+        <select id="quick-ben-role" aria-label="Rôle du bénévole" style="width:100%;margin-top:8px;background:#F5F8FF;border:1.5px solid var(--brd2);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:700;color:var(--ink);font-family:inherit">
+          <option value="Juge">Rôle : Juge</option>
+          <option value="Logistique">Rôle : Logistique / Matériel</option>
+          <option value="Barbell crew">Rôle : Barbell crew</option>
+          <option value="Reset plateau">Rôle : Reset plateau</option>
+          <option value="Montage / Démontage">Rôle : Montage / Démontage</option>
+          <option value="Polyvalent">Rôle : Polyvalent</option>
+        </select>
         <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
           <button onclick="openImportBen()" title="Importer des juges depuis un fichier CSV ou Excel" style="flex:1;min-width:150px;padding:10px 14px;border:1.5px solid rgba(21,101,192,.3);border-radius:10px;background:linear-gradient(135deg,rgba(21,101,192,.08),rgba(30,136,229,.05));color:#1565C0;font-size:12.5px;font-weight:900;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap">📥 Importer (CSV / Excel)</button>
           <button onclick="openAddBen()" title="Créer avec tous les réglages détaillés (zone, qualif, dispos, head judge, athlète…)" style="padding:10px 12px;border:1px solid var(--brd2);border-radius:10px;background:#fff;color:var(--ink2);font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap">⚙️ Détaillé</button>
         </div>
-        <div style="font-size:9.5px;color:var(--mid);font-weight:600;margin-top:8px;line-height:1.5">Astuce : Prénom, <b>Entrée</b>, Nom, <b>Entrée</b> pour enchaîner plusieurs juges (rôle Juge, J1+J2 par défaut).</div>
+        <div style="font-size:9.5px;color:var(--mid);font-weight:600;margin-top:8px;line-height:1.5">Astuce : Prénom, <b>Entrée</b>, Nom, <b>Entrée</b> pour enchaîner. J1 + J2 et zone 1 par défaut. Le <b>＋</b> ouvre la fiche complète.</div>
       </div>
 
       <!-- Liste compacte des bénévoles -->
@@ -2003,18 +2011,18 @@ function checkPassword(){
 
       <!-- Carte création rapide -->
       <div style="background:#FFFFFF;border:1px solid var(--brd);border-radius:14px;padding:15px 16px;box-shadow:var(--shadow-xs);">
-        <div style="font-size:10px;font-weight:900;color:var(--ink2);text-transform:uppercase;letter-spacing:.9px;margin-bottom:9px;display:flex;align-items:center;gap:6px;">➕ Créer une catégorie</div>
+        <div style="font-size:10px;font-weight:900;color:var(--ink2);text-transform:uppercase;letter-spacing:.9px;margin-bottom:9px;display:flex;align-items:center;gap:6px;">Créer une catégorie</div>
         <div style="display:flex;gap:8px;align-items:center">
           <input id="quick-cat-name" type="text" placeholder="Nom de la catégorie…" autocomplete="off"
             onkeydown="if(event.key==='Enter'){event.preventDefault();quickAddCat();}"
             style="flex:1;min-width:0;background:#F5F8FF;border:1.5px solid var(--brd2);border-radius:10px;padding:11px 13px;font-size:14px;font-weight:700;color:var(--ink);outline:none;font-family:inherit;">
-          <button onclick="quickAddCat()" title="Créer (ou appuie sur Entrée)" style="padding:11px 16px;border:none;border-radius:10px;background:linear-gradient(135deg,#1565C0,#1E88E5);color:#fff;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px;white-space:nowrap;box-shadow:0 4px 12px rgba(21,101,192,.22)">＋ Créer</button>
+          <button onclick="plusCat()" title="Ouvrir la fiche de la catégorie" style="padding:11px 16px;border:none;border-radius:10px;background:linear-gradient(135deg,#1565C0,#1E88E5);color:#fff;font-size:14px;font-weight:900;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:5px;white-space:nowrap;box-shadow:0 4px 12px rgba(21,101,192,.22)">＋ Créer</button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
           <button onclick="openImportCat()" title="Importer des catégories et équipes depuis un fichier CSV ou Excel" style="flex:1;min-width:150px;padding:10px 14px;border:1.5px solid rgba(21,101,192,.3);border-radius:10px;background:linear-gradient(135deg,rgba(21,101,192,.08),rgba(30,136,229,.05));color:#1565C0;font-size:12.5px;font-weight:900;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap">📥 Importer (CSV / Excel)</button>
           <button onclick="openAddCatSafe()" title="Créer avec tous les réglages détaillés (couleur, zone, jour, équipes…)" style="padding:10px 12px;border:1px solid var(--brd2);border-radius:10px;background:#fff;color:var(--ink2);font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap">⚙️ Détaillé</button>
         </div>
-        <div style="font-size:9.5px;color:var(--mid);font-weight:600;margin-top:8px;line-height:1.5">Astuce : tape un nom et <b>Entrée</b> pour enchaîner plusieurs catégories.</div>
+        <div style="font-size:9.5px;color:var(--mid);font-weight:600;margin-top:8px;line-height:1.5">Astuce : tape un nom et <b>Entrée</b> pour enchaîner. <b>＋ Créer</b> ouvre la fiche complète.</div>
       </div>
 
       <!-- Liste compacte des catégories -->
@@ -9102,12 +9110,19 @@ function renderBenDetailPane(){
 //    vide les champs, GARDE LE FOCUS sur Prénom pour enchaîner.
 //  — PAS de ré-ouverture de modal. Sync Firebase déclenchée.
 // ════════════════════════════════════════════════════════════════════
+// Bouton + : ouvre toujours la fenêtre de saisie, avec ce qui a déjà été tapé
+function plusBen(){ var g=function(i){return document.getElementById(i);}, p=g("quick-ben-prenom"), n=g("quick-ben-nom"), r=g("quick-ben-role"), pv=p?p.value.trim():"", nv=n?n.value.trim():"";
+  openAddBen(); g("m-prenom").value=pv; g("m-nom").value=nv;
+  var f=[].slice.call(document.querySelectorAll("#ben-modal select")).find(function(s){ return [].some.call(s.options,function(o){return o.value==="Logistique";}); });
+  if(f&&r) f.value=r.value; if(p) p.value=""; if(n) n.value="";
+  setTimeout(function(){ var t=pv?(nv?g("m-email"):g("m-nom")):g("m-prenom"); if(t) t.focus(); },60); }
+function plusCat(){ var q=document.getElementById("quick-cat-name"), v=q?q.value.trim():""; openAddCatSafe(); var c=document.getElementById("cat-name"); if(c){ c.value=v; setTimeout(function(){c.focus();},60); } if(q) q.value=""; }
 function quickAddBen(prenom, nom){
   var pEl=document.getElementById("quick-ben-prenom");
   var nEl=document.getElementById("quick-ben-nom");
   var p=(prenom!=null?prenom:(pEl?pEl.value:"")).trim();
   var n=(nom!=null?nom:(nEl?nEl.value:"")).trim();
-  if(!p && !n){ if(pEl) pEl.focus(); return; }
+  if(!p && !n){ openAddBen(); return; }        // champ vide : on ouvre la fiche complète
   if(!p && n){ p=n; n=""; }   // un seul champ rempli → on le prend comme prénom
   try{
     var newId=Math.floor(Date.now())+Math.floor(Math.random()*1000);
@@ -9115,7 +9130,7 @@ function quickAddBen(prenom, nom){
     //   normalizeBenevoleRecord complète toutes les autres clés attendues.
     var rec=normalizeBenevoleRecord({
       id:newId, prenom:p, nom:n,
-      role:"Juge", zoneAssign:"1", qualif:5, qualification:5,
+      role:(document.getElementById("quick-ben-role")||{}).value||"Juge", zoneAssign:"1", qualif:5, qualification:5,
       slot:"Journée", slotJ1:"Journée", slotJ2:"Journée", jours:"12",
       isAthlete:false
     });
@@ -16917,7 +16932,7 @@ function importCommit(){
 function quickAddCat(){
   var input = document.getElementById('quick-cat-name');
   var nom = input ? input.value.trim() : '';
-  if(!nom){ if(input) input.focus(); return; }
+  if(!nom){ openAddCatSafe(); return; }       // champ vide : on ouvre la fiche complète
   if(CATEGORIES.find(function(c){return (c.nom||'').toLowerCase()===nom.toLowerCase();})){
     toast('⚠️ La catégorie « '+nom+' » existe déjà','#E65100');
     if(input){ input.select(); input.focus(); }
