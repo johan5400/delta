@@ -17874,7 +17874,7 @@ tr.alt td{background:#FCFDFE}
 }
 `;
 
-  var html = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Planning WOD · '+esc(nom_ev)+'</title><style>'+css+'</style></head><body>'+_printHeaderHtml({sub:'Planning WOD'});
+  var html = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Planning WOD · '+esc(nom_ev)+'</title><style>'+css+'</style></head><body>';
 
   printWods.forEach(function(page, idx){
     var wod = page.wod;
@@ -17888,7 +17888,7 @@ tr.alt td{background:#FCFDFE}
     var lanes = [];
     for(var lane=1; lane<=page.laneMax; lane++) lanes.push(lane);
 
-    html += '<section class="page">';
+    html += '<section class="page">'+_printHeaderHtml({sub:'Planning WOD'});
     html += '<div class="topline">'
       + '<div><div class="title">'+esc(nom_ev)+'</div><div class="subtitle">Planning impression · 1 page par WOD · équipes + juges + horaires</div></div>'
       + '<div class="meta-wrap">'
