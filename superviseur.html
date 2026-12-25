@@ -312,23 +312,31 @@ function renderRadar(){
 
 // CLASSEMENT LIVE (best-effort) : points CrossFit par catégorie, cumul sur WOD joués
 function cfPts(pos){var g=[100,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,0];return pos>=1&&pos<=g.length?g[pos-1]:0;}
+// ★ DÉPARTAGE GÉNÉRAL, RÈGLE CROSSFIT : à points égaux, la meilleure place obtenue sur un WOD
+//   passe devant ; si égal, la 2e meilleure place, etc. Le tiebreak ne sert qu'à l'intérieur d'un WOD.
+function _cfDep(a,b){
+  var n=function(x,y){return x-y;}, p=(a||[]).slice().sort(n), q=(b||[]).slice().sort(n);
+  for(var i=0;i<Math.max(p.length,q.length);i++){ var d=(p[i]||9999)-(q[i]||9999); if(d) return d; }
+  return 0;
+}
 function renderRank(){
   // collecte des scores par (catégorie, wod) → valeur comparable
   var byCatWod={}; // cat -> wod -> [{team,v,isTime}]
   Object.keys(HEATS).forEach(function(id){var h=HEATS[id];if(!h)return;if(!hjSupervisesHeat(id,h))return;var st=hStatus(h);if(st!=='done'&&st!=='timecap'&&st!=='live')return;
     var cat=h.catName||h.catNom||'?';var wid=h.wodId||(wodOf(h).nom)||'wod';var w=wodOf(h);
-    var sf=String((w.scoreFinale||w.scoreType||'').toLowerCase());var isTime=(sf.indexOf('time')>=0||sf==='fortime');
+    var sf=String((w.scoreFinale||w.scoreType||'').toLowerCase());var isTime=(sf.indexOf('time')>=0||sf==='fortime'||String(w.wodFormat||'').toLowerCase()==='fortime');
     var nb=laneCount(h);
     for(var i=1;i<=nb;i++){var L=laneTeam(h,i);if(!(L&&L.teamName)||L.teamAbsent)continue;var sc=laneScore(id,i);if(!sc)continue;
-      var v;if(isTime)v=(sc.finalTime>0?-sc.finalTime:(sc.reps!=null?-1000000+(+sc.reps||0):-2000000));else v=(+sc.reps||+sc.scoreFinal||+sc.distance||+sc.load||0);
-      byCatWod[cat]=byCatWod[cat]||{};byCatWod[cat][wid]=byCatWod[cat][wid]||[];byCatWod[cat][wid].push({team:L.teamName,v:v});}
+      var v;if(isTime)v=(sc.finalTime>0?-sc.finalTime:(sc.reps!=null?-1000000+(+sc.reps||0):-2000000));else v=((sf==='load'||w.judgeMode==='maxload')?+sc.load:(sf==='dist'||sf==='cal'||w.judgeMode==='ergo')?+(sc.dist||sc.ergoVal||sc.distance):+(sc.reps||sc.scoreFinal))||0;
+      if(v===0||v<=-2000000)continue;
+      byCatWod[cat]=byCatWod[cat]||{};byCatWod[cat][wid]=byCatWod[cat][wid]||[];byCatWod[cat][wid].push({team:L.teamName,v:v,tb:parseInt(sc.tiebreak||0,10)||999999,m:(w.isFinal||h.isFinal)?Math.max(1,parseInt(w.pointsMultiplier,10)||1):1});}
   });
-  var totals={}; // cat -> team -> pts
-  Object.keys(byCatWod).forEach(function(cat){totals[cat]={};Object.keys(byCatWod[cat]).forEach(function(wid){var arr=byCatWod[cat][wid].slice().sort(function(a,b){return b.v-a.v;});arr.forEach(function(e,idx){totals[cat][e.team]=(totals[cat][e.team]||0)+cfPts(idx+1);});});});
+  var totals={}, dep={}; // cat -> team -> pts ; dep = places obtenues, pour le départage
+  Object.keys(byCatWod).forEach(function(cat){totals[cat]={};Object.keys(byCatWod[cat]).forEach(function(wid){var arr=byCatWod[cat][wid].slice().sort(function(a,b){return b.v-a.v||a.tb-b.tb;});var rk=1;arr.forEach(function(e,idx){var pv=arr[idx-1];if(!pv||pv.v!==e.v||pv.tb!==e.tb)rk=idx+1;/* même règle que l'admin */(dep[cat+'|'+e.team]=dep[cat+'|'+e.team]||[]).push(rk);totals[cat][e.team]=(totals[cat][e.team]||0)+cfPts(rk)*e.m;});});});
   var cats=Object.keys(totals).sort();
   if(!cats.length){document.getElementById('rank').innerHTML='<div class="empty-note">Classement dès les premiers scores validés.</div>';return;}
   var out='';
-  cats.forEach(function(cat){var teams=Object.keys(totals[cat]).map(function(t){return {t:t,p:totals[cat][t]};}).sort(function(a,b){return b.p-a.p;}).slice(0,3);if(!teams.length)return;
+  cats.forEach(function(cat){var teams=Object.keys(totals[cat]).map(function(t){return {t:t,p:totals[cat][t]};}).sort(function(a,b){return b.p-a.p||_cfDep(dep[cat+'|'+a.t],dep[cat+'|'+b.t])||String(a.t).localeCompare(String(b.t),'fr',{sensitivity:'base'});}).slice(0,3);if(!teams.length)return;
     out+='<div class="rank-cat">🏆 '+esc(cat)+' · live</div>';
     teams.forEach(function(e,i){out+='<div class="rank-row"><div class="rank-pos p'+(i+1)+'">'+(i+1)+'</div><div class="rank-name">'+esc(e.t)+'</div><div class="rank-pts">'+e.p+' <small>pts</small></div></div>';});
   });

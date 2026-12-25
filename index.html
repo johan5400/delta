@@ -2907,12 +2907,15 @@ function checkPassword(){
 <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;padding-bottom:14px;border-bottom:2px solid var(--brd2)">
   <div style="flex:1">
     <div style="font-size:20px;font-weight:900;color:var(--ink)">🏆 Classement</div>
-    <div style="font-size:11px;color:var(--ink3);margin-top:3px">Résultats par catégorie · Détail reps / chrono / tiebreak · ✏️ Modifier en bout de ligne</div>
+    <div style="font-size:11px;color:var(--ink3);margin-top:3px">Tout est automatique · Détail reps / chrono / tiebreak · ✏️ Modifier en bout de ligne</div>
   </div>
-  <div style="display:flex;gap:8px;align-items:center">
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+    <button id="sec-toggle" onclick="toggleSecours()" aria-pressed="false" style="padding:8px 13px;border:1.5px solid #E9B4AE;border-radius:9px;background:#fff;color:#B42318;font-weight:800;font-size:12px;cursor:pointer;font-family:inherit">🆘 Secours</button>
     <span style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:#059669;background:rgba(16,185,129,.1);padding:6px 12px;border-radius:14px"><span style="width:7px;height:7px;border-radius:50%;background:#10D984;box-shadow:0 0 8px #10D984"></span>MAJ automatique</span>
   </div>
 </div>
+
+<div id="sec-bandeau" style="display:none;background:#B42318;color:#fff;border-radius:10px;padding:12px 16px;margin-bottom:14px;font-size:14px;font-weight:700">🆘 Mode secours : touche une case et tape le score. <b>7:42</b> si l’équipe a fini, <b>85</b> si elle n’a pas fini. Points et places se calculent tout seuls.</div>
 
 <!-- Onglets Jours -->
 <div id="classement-day-tabs" style="display:flex;gap:6px;margin-bottom:14px;background:var(--s3,#EBF0FA);padding:5px;border-radius:10px;width:fit-content"></div>
@@ -27049,10 +27052,10 @@ async function buildAnalysisData(){
     Object.keys(cat.teams).forEach(function(t){cat.teams[t].entries.forEach(function(e){var closed=(e.heatStatus==='done'||e.heatStatus==='timecap');if(!e.hasRaw||!(e.judgeOk||closed))return;(groups[e.wod]=groups[e.wod]||[]).push({team:t,val:_anScoreVal(e.sc,e.wodInfo),sc:e.sc,wInfo:e.wodInfo});});});
     cat.perWod={};
     Object.keys(groups).forEach(function(w){
-      var grp=groups[w].slice().sort(function(a,b){return b.val-a.val;});
+      var grp=groups[w].slice().sort(function(a,b){return b.val-a.val||_tbCmpAdmin(tbArrAdmin(a.sc),tbArrAdmin(b.sc));});
       var rankPos=1,vals=[];
       grp.forEach(function(e,i){
-        var prev=grp[i-1]||null,isTie=!!(prev&&e.val===prev.val);
+        var prev=grp[i-1]||null,isTie=!!(prev&&e.val===prev.val&&_tbCmpAdmin(tbArrAdmin(e.sc),tbArrAdmin(prev.sc))===0); // ★ même règle que le classement
         if(!isTie) rankPos=i+1;
         var pts=_anCfPts(rankPos),t=T[e.team]; if(!t) return;
         // ★ MULTIPLICATEUR WOD FINAL : le champ « × points » du panneau WOD Final
@@ -27061,14 +27064,14 @@ async function buildAnalysisData(){
         var _wi=e.wInfo||{};
         if(_wi.isFinal) pts=pts*Math.max(1,parseInt(_wi.pointsMultiplier,10)||1);
         t.points+=pts; t.validated++;
-        if(rankPos===1)t.podiums.p1++; else if(rankPos===2)t.podiums.p2++; else if(rankPos===3)t.podiums.p3++;
+        (t.places=t.places||[]).push(rankPos); if(rankPos===1)t.podiums.p1++; else if(rankPos===2)t.podiums.p2++; else if(rankPos===3)t.podiums.p3++;
         t.byWod[w]={rank:rankPos,points:pts,score:_anFmtSc(e.sc,e.wInfo),val:e.val,reps:parseInt(e.sc.reps||0,10)||0,finalTime:parseInt(e.sc.finalTime||0,10)||0,nTeams:grp.length,moves:(((e.wInfo&&e.wInfo.mouvements)||[]).map(function(m){return String((m&&(m.nom||m.name))||'').trim();}).filter(Boolean)),curMoveIdx:(e.sc&&e.sc.curMoveIdx!=null?parseInt(e.sc.curMoveIdx,10):null)};
         vals.push(e.val);
       });
       var sum=vals.reduce(function(a,b){return a+b;},0);
       cat.perWod[w]={n:grp.length,avgVal:vals.length?sum/vals.length:0,bestVal:grp.length?grp[0].val:0};
     });
-    var teams=Object.values(T).sort(function(a,b){if(a.validated===0&&b.validated===0)return String(a.name||"").localeCompare(String(b.name||""),'fr');if(a.validated===0)return 1;if(b.validated===0)return -1;if(a.points!==b.points)return b.points-a.points;if(b.podiums.p1!==a.podiums.p1)return b.podiums.p1-a.podiums.p1;return String(a.name||"").localeCompare(String(b.name||""),'fr');});
+    var teams=Object.values(T).sort(function(a,b){if(a.validated===0&&b.validated===0)return String(a.name||"").localeCompare(String(b.name||""),'fr');if(a.validated===0)return 1;if(b.validated===0)return -1;if(a.points!==b.points)return b.points-a.points;var _dp=_cfDep(a.places,b.places);if(_dp)return _dp;return String(a.name||"").localeCompare(String(b.name||""),'fr');});
     var r=0; teams.forEach(function(t){if(t.validated>0){r++;t.rank=r;}else t.rank=null;});
     cat.ranked=teams; cat.nTeams=teams.length;
     var pod=teams.filter(function(x){return x.validated>0;});
@@ -27504,14 +27507,14 @@ async function renderClassementTK(){
         var grp=wodGroups[wname].slice().sort(function(a,b){
           if(b.val!==a.val) return b.val-a.val;
           { var _wsf=String((a.wInfo&&(a.wInfo.scoreFinale||a.wInfo.scoreType||a.wInfo.judgeMode))||"").toLowerCase(); if(_wsf==="dist"||_wsf==="cal"||_wsf==="ergo"){ var _ars=parseInt((a.sc&&a.sc.reps)||0,10)||0,_brs=parseInt((b.sc&&b.sc.reps)||0,10)||0; if(_brs!==_ars) return _brs-_ars; } }
-          return (a.tb>0?a.tb:999999)-(b.tb>0?b.tb:999999);
+          return _tbCmpAdmin(a.tb,b.tb);
         });
         // ★ Barème CrossFit Team : 1er=100, 2e=95… (grille)
         function _cfPts(rang){var g=[100,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,0];return (rang>=1&&rang<=g.length)?g[rang-1]:0;}
         var rankPos=1;
         grp.forEach(function(e,i){
           var prev=grp[i-1]||null;
-          var isTie=!!(prev && e.val===prev.val && e.tb===prev.tb);
+          var isTie=!!(prev && e.val===prev.val && JSON.stringify(e.tb)===JSON.stringify(prev.tb)); // ★ tableaux : === ne les compare pas
           if(!isTie) rankPos=i+1;
           var pts=_cfPts(rankPos); // ★ points CrossFit réels
           // ★ MULTIPLICATEUR WOD FINAL (voir note du moteur d'analyse)
@@ -27520,10 +27523,10 @@ async function renderClassementTK(){
           var t=teamObjs[e.team]; if(!t) return;
           t.points+=pts;
           t.validated++;
+          (t.places=t.places||[]).push(rankPos);
           if(rankPos===1) t.podiums.p1++;
           else if(rankPos===2) t.podiums.p2++;
           else if(rankPos===3) t.podiums.p3++;
-          if(e.tb>0&&(t.bestTiebreak===null||e.tb<t.bestTiebreak)) t.bestTiebreak=e.tb;
           if(isTie) t.tieCount++;
           t.byWod[wname]={rank:rankPos,points:pts,score:fmtSc(e.sc,e.wInfo),tb:e.tb,isTie:isTie,reps:parseInt(e.sc.reps||0,10)||0,finalTime:parseInt(e.sc.finalTime||0,10)||0,load:parseFloat(e.sc.load||0)||0,dist:parseFloat(e.sc.dist||e.sc.distance||0)||0};
         });
@@ -27534,13 +27537,7 @@ async function renderClassementTK(){
         if(a.validated===0) return 1;
         if(b.validated===0) return -1;
         if(a.points!==b.points) return b.points-a.points; // ★ PLUS de points = meilleur (CrossFit)
-        // ★ RÈGLE CHEF : à points égaux, le TIE-BREAK départage AVANT les podiums.
-        var aTB=a.bestTiebreak!==null?a.bestTiebreak:999999;
-        var bTB=b.bestTiebreak!==null?b.bestTiebreak:999999;
-        if(aTB!==bTB) return aTB-bTB;
-        if(b.podiums.p1!==a.podiums.p1) return b.podiums.p1-a.podiums.p1;
-        if(b.podiums.p2!==a.podiums.p2) return b.podiums.p2-a.podiums.p2;
-        if(b.podiums.p3!==a.podiums.p3) return b.podiums.p3-a.podiums.p3;
+        var _dp=_cfDep(a.places,b.places); if(_dp) return _dp; // ★ règle CrossFit
         return String(a.name||"").localeCompare(String(b.name||""),'fr',{sensitivity:'base'});
       });
 
@@ -28568,6 +28565,7 @@ function saveScoreEdit(){
 var _classementCatFilter = null;
 
 function showClassement(btn){
+  if(_SEC_ON) toggleSecours(false); // on revient toujours en automatique
   show('classement-admin', btn);
   loadClassement();
   if(typeof bindClassementLive==='function') bindClassementLive();
@@ -28577,6 +28575,8 @@ function loadClassement(){
   var el = document.getElementById('classement-admin-content');
   var tabsEl = document.getElementById('classement-cat-tabs');
   if(!el) return;
+  if(_secEditing()){ _SEC_ED.stale=true; return; }
+  if(!el.querySelector('.cls-scroll')) // déjà affiché : on remplace sans clignoter
   el.innerHTML = '<div style="text-align:center;padding:30px;color:var(--ink3)">⏳ Chargement…</div>';
   
   var _db = window.db || (typeof LS_FB_DB!=='undefined' && LS_FB_DB) || (typeof db!=='undefined'&&db)||null;
@@ -28714,10 +28714,25 @@ function tbArrAdmin(sc){
   return [];
 }
 
+// ★ DÉPARTAGE GÉNÉRAL, RÈGLE CROSSFIT : à points égaux, la meilleure place obtenue sur un WOD
+//   passe devant ; si égal, la 2e meilleure place, etc. Le tiebreak ne sert qu'à l'intérieur d'un WOD.
+function _cfDep(a,b){
+  var n=function(x,y){return x-y;}, p=(a||[]).slice().sort(n), q=(b||[]).slice().sort(n);
+  for(var i=0;i<Math.max(p.length,q.length);i++){ var d=(p[i]||9999)-(q[i]||9999); if(d) return d; }
+  return 0;
+}
+function _tbCmpAdmin(a,b){ // plus rapide devant ; en avoir un passe devant ne pas en avoir
+  a=a||[]; b=b||[];
+  for(var i=0;i<Math.max(a.length,b.length);i++){ var x=a[i]||0,y=b[i]||0; if(x!==y) return !x?1:!y?-1:x-y; }
+  return 0;
+}
 function renderClassementAdmin(heatsData, scoresData){
   var el = document.getElementById('classement-admin-content');
   var tabsEl = document.getElementById('classement-cat-tabs');
   if(!el) return;
+  if(_secEditing()){ _SEC_ED.stale=true; return; } // une saisie est ouverte : ne pas l'effacer
+  var _sx=(el.querySelector('.cls-scroll')||{}).scrollLeft||0; _SEC_CELLS={};
+  setTimeout(function(){ var x=el.querySelector('.cls-scroll'); if(x&&_sx) x.scrollLeft=_sx; _secAfter(); },0);
   var classementStarted = classementHasStarted(heatsData||{});
 
   // ★ GARDE « HEATS PÉRIMÉS » : les heats publiés embarquent une COPIE des
@@ -28827,6 +28842,7 @@ function renderClassementAdmin(heatsData, scoresData){
       var heatClosed = h.status==='done'||h.status==='timecap';
       var hasRaw = parseInt(sc.reps||0,10)>0 || parseInt(sc.finalTime||0,10)>0 || parseFloat(sc.load||0)>0 || parseFloat(sc.dist||sc.distance||0)>0;
       effCat.teams[tname].entries.push({
+        hid:hid, ln:ln,
         sc:sc, wod:wodId, wodNom:wodNom, wodInfo:wodInfo, wodFmt:wodFmt,
         heatStatus:h.status||'pending', judgeOk:boolOk(sc.judgeOk), hasRawScore:hasRaw, heatClosed:heatClosed
       });
@@ -28968,15 +28984,13 @@ function renderClassementAdmin(heatsData, scoresData){
       var isTie=!!(prev&&e.val===prev.val&&JSON.stringify(eTbs)===JSON.stringify(pTbs));
       if(!isTie) rankPos=i+1;
       var pts=_cfPts(rankPos); // ★ points CrossFit réels
+      if((e.wInfo||{}).isFinal) pts=pts*Math.max(1,parseInt(e.wInfo.pointsMultiplier,10)||1); // ★ WOD final × points, comme les autres écrans
       var t=teamObjs[e.team]; if(!t) return;
       t.points+=pts; t.validated++;
+      (t.places=t.places||[]).push(rankPos);
       if(rankPos===1) t.podiums.p1++;
       else if(rankPos===2) t.podiums.p2++;
       else if(rankPos===3) t.podiums.p3++;
-      if(Array.isArray(e.tb)&&e.tb.length>0){
-        var firstTb=e.tb[0];
-        if(firstTb>0&&(t.bestTb===null||firstTb<t.bestTb)) t.bestTb=firstTb;
-      } else if(!Array.isArray(e.tb)&&e.tb>0&&(t.bestTb===null||e.tb<t.bestTb)){ t.bestTb=e.tb; }
       if(isTie) t.tieCount++;
       var nr=parseInt(e.sc.noReps||0,10)||0; t.totalNR+=nr;
       var isTime=(e.wInfo.wodFormat||e.wInfo.format||'').toLowerCase()==='fortime'||(e.wInfo.scoreType||'').toLowerCase()==='time';
@@ -28992,11 +29006,7 @@ function renderClassementAdmin(heatsData, scoresData){
     if(a.validated===0&&b.validated===0) return String(a.name||"").localeCompare(String(b.name||""),'fr',{sensitivity:'base'});
     if(a.validated===0) return 1; if(b.validated===0) return -1;
     if(a.points!==b.points) return b.points-a.points; // ★ PLUS de points = meilleur
-    // ★ RÈGLE CHEF : à points égaux, le TIE-BREAK départage AVANT les podiums.
-    var at=a.bestTb!==null?a.bestTb:999999, bt=b.bestTb!==null?b.bestTb:999999;
-    if(at!==bt) return at-bt;
-    if(b.podiums.p1!==a.podiums.p1) return b.podiums.p1-a.podiums.p1;
-    if(b.podiums.p2!==a.podiums.p2) return b.podiums.p2-a.podiums.p2;
+    var _dp=_cfDep(a.places,b.places); if(_dp) return _dp; // ★ règle CrossFit
     return String(a.name||"").localeCompare(String(b.name||""),'fr',{sensitivity:'base'});
   });
 
@@ -29031,7 +29041,7 @@ function renderClassementAdmin(heatsData, scoresData){
   }
 
   // Largeur de grille : RG | Équipe | PTS | (un par WOD) | Action
-  var gridCols='44px minmax(150px,1fr) 72px repeat('+wodIds.length+',minmax(86px,1fr)) 78px';
+  var gridCols='44px minmax(150px,1fr) 72px repeat('+wodIds.length+',minmax(86px,1fr)) 122px';
 
   var html='';
   // En-tête catégorie
@@ -29042,8 +29052,8 @@ function renderClassementAdmin(heatsData, scoresData){
   html+='</div>';
 
   // Tableau scrollable
-  html+='<div style="overflow-x:auto">';
-  html+='<div style="min-width:'+(44+150+72+wodIds.length*86+78+wodIds.length*8+40)+'px">';
+  html+='<div class="cls-scroll" style="overflow-x:auto">';
+  html+='<div style="min-width:'+(44+150+72+wodIds.length*86+122+wodIds.length*8+40)+'px">';
 
   // Ligne d'en-tête
   html+='<div style="display:grid;grid-template-columns:'+gridCols+';gap:8px;padding:8px 12px;font-size:10px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--brd)">';
@@ -29079,12 +29089,13 @@ function renderClassementAdmin(heatsData, scoresData){
       var info=t.byWod[wid];
       var liveNow=cat.teams[t.name]&&cat.teams[t.name].entries.some(function(e){return e.wod===wid&&e.heatStatus==='live';});
       var preNow=classementStarted && cat.teams[t.name]&&cat.teams[t.name].entries.some(function(e){return e.wod===wid&&(e.heatStatus==='pre'||e.heatStatus==='pending');});
-      html+=posCell(info, liveNow, preNow);
+      var _es=((cat.teams[t.name]||{}).entries||[]).filter(function(e){return e.wod===wid;});
+      html+=_secCell(posCell(info, liveNow, preNow), _es.filter(function(e){return e.hasRawScore;})[0]||_es[0], t.name, window._classementCatFilter, wid);
     });
     // Action (modifier)
-    html+='<div style="text-align:center"><button onclick="openScoreEdit(\''+_encAttr(t.name)+'\',\''+_encAttr(window._classementCatFilter)+'\')" style="background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.25);color:#7C3AED;padding:6px 11px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:800;font-family:inherit;white-space:nowrap">✏️ Modif</button></div>';
+    html+='<div style="text-align:center;white-space:nowrap"><button onclick="openScoreEdit(\''+_encAttr(t.name)+'\',\''+_encAttr(window._classementCatFilter)+'\')" style="background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.25);color:#7C3AED;padding:6px 11px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:800;font-family:inherit;white-space:nowrap">✏️ Modif</button>';
     // ★ Bouton historique des modifications (admin uniquement)
-    html+='<button onclick="openScoreHistory(\''+_encAttr(t.name)+'\')" title="Qui a modifié ce score ?" style="margin-left:6px;background:rgba(251,146,60,.10);border:1px solid rgba(251,146,60,.35);color:#FB923C;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:800;cursor:pointer">ⓘ</button>';
+    html+='<button onclick="openScoreHistory(\''+_encAttr(t.name)+'\')" title="Qui a modifié ce score ?" style="margin-left:6px;background:rgba(251,146,60,.10);border:1px solid rgba(251,146,60,.35);color:#FB923C;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:800;cursor:pointer">ⓘ</button></div>';
     html+='</div>';
   });
 
@@ -29096,12 +29107,13 @@ function renderClassementAdmin(heatsData, scoresData){
   html+='<span style="display:inline-flex;align-items:center;gap:5px"><span style="font-family:monospace;font-weight:900;padding:2px 7px;border-radius:5px;background:rgba(148,163,184,.18);color:#64748B">2</span> 2e</span>';
   html+='<span style="display:inline-flex;align-items:center;gap:5px"><span style="font-family:monospace;font-weight:900;padding:2px 7px;border-radius:5px;background:rgba(205,127,50,.15);color:#B45309">3</span> 3e</span>';
   html+='<span style="display:inline-flex;align-items:center;gap:5px"><span style="color:#FF8A00;font-weight:800">🎯</span> Tiebreak</span>';
-  html+='<span style="margin-left:auto;color:var(--ink3)">Moins de points = mieux classé</span>';
+  html+='<span style="margin-left:auto;color:var(--ink3)">Plus de points = mieux classé</span>';
   html+='</div>';
 
   el.innerHTML=html;
 }
 function selectClassementCat(cat){
+  _secClose(true);
   window._classementCatFilter = cat;
   var _db = window.db || (typeof LS_FB_DB!=='undefined' && LS_FB_DB) || null;
   if(!_db) return;
@@ -29114,6 +29126,7 @@ function selectClassementCat(cat){
 }
 
 function selectClassementDay(day){
+  _secClose(true);
   window._classementDayFilter = day;
   // Réinitialiser le filtre catégorie car les catégories peuvent différer par jour
   window._classementCatFilter = null;
@@ -30179,6 +30192,159 @@ function submitScoreEdit(){
     // La MAJ auto via listener rafraîchira le tableau ; on force quand même
     if(typeof loadClassement==='function') loadClassement();
   }).catch(function(err){ alert('Erreur : '+err.message); });
+}
+
+// ══════════════════════════════════════════════════════════
+// SAISIE EN DUR — secours ultime, directement dans les cases du classement admin.
+//   On touche une case, on tape « 85 » ou « 7:42 » ; l'écriture suit le même chemin qu'une
+//   correction admin (scores/ + heats/…/scores, priorité 200) et tous les écrans suivent.
+// ══════════════════════════════════════════════════════════
+var _SEC_KEY='bc_secours_v1', _SEC_MEM={};
+function _secDb(){ return window.db||(typeof LS_FB_DB!=='undefined'&&LS_FB_DB)||null; }
+function _secDrafts(){ try{ return JSON.parse(localStorage.getItem(_SEC_KEY)||'{}')||{}; }catch(e){ return _SEC_MEM; } }
+function _secSetDrafts(d){ _SEC_MEM=d; try{ localStorage.setItem(_SEC_KEY,JSON.stringify(d)); }catch(e){} }
+function _secEsc(s){ return escHtml(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function _secT(s){ s=parseInt(s||0,10)||0; return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+// Type de score attendu, avec la même priorité que les classements
+function _secKind(w){
+  w=w||{}; var f=String(w.wodFormat||w.format||'').toLowerCase(), sf=String(w.scoreFinale||w.scoreType||'').toLowerCase(), jm=String(w.judgeMode||'').toLowerCase();
+  if(f==='cleanladder') return 'ladder';
+  if(f==='amrapsteph'&&w.stephAddReps) return 'reps';
+  if(jm==='maxload'||sf==='load') return 'load';
+  if(jm==='ergo'||sf==='dist'||sf==='cal') return 'dist';
+  if(f==='fortime'||sf==='time') return 'time';
+  return 'reps';
+}
+function _secUnit(w){ var sf=String((w||{}).scoreFinale||(w||{}).scoreType||'').toLowerCase(); return sf==='cal'?'cal':((w||{}).scoreFinaleUnit||'m'); }
+function _secTime(t){
+  var m=String(t).trim().toLowerCase().match(/^(\d{1,3})\s*(?::|'|’|m|mn|min|h|\.|,)\s*(\d{1,2})\s*(?:s|sec|''|")?$/);
+  if(m){ var s=parseInt(m[2],10); return s>59?null:parseInt(m[1],10)*60+s; }
+  m=String(t).trim().toLowerCase().match(/^(\d{1,3})\s*(?:m|mn|min|')$/); return m?parseInt(m[1],10)*60:null;
+}
+// Texte tapé → {ok, set:champs du score, txt:relecture, warn} ; null = case vide
+function _secParse(txt,w){
+  var t=String(txt==null?'':txt).trim().toLowerCase(); if(!t) return null;
+  var k=_secKind(w), n;
+  if(k==='time'){
+    var sec=_secTime(t);
+    if(sec!=null){
+      if(sec<=0) return {ok:false,txt:'temps invalide'};
+      var cap=parseInt((w||{}).duree||(w||{}).capSec||0,10)||0;
+      return {ok:true,set:{finalTime:sec,chrono:sec,timecap:false},txt:'fini en '+_secT(sec),warn:(cap>0&&sec>cap)?'au-dessus du temps limite ('+_secT(cap)+')':''};
+    }
+    n=t.match(/^(?:tc|cap)?\s*(\d{1,5})\s*(?:r|reps?|tc|cap)?$/);
+    if(!n) return {ok:false,txt:'écris 7:42 ou 85'};
+    return {ok:true,set:{finalTime:0,chrono:0,finishTs:null,timecap:true,reps:parseInt(n[1],10)},txt:'pas fini, '+parseInt(n[1],10)+' reps'};
+  }
+  if(k==='reps'){
+    n=t.match(/^(\d{1,5})\s*(?:r|reps?|pts?)?$/); if(!n) return {ok:false,txt:'écris un nombre de reps'};
+    return {ok:true,set:{reps:parseInt(n[1],10),stephReps:null,stephCals:null,emomTotalReps:null},txt:parseInt(n[1],10)+' reps'};
+  }
+  n=t.replace(',','.').match(/^(\d{1,6}(?:\.\d{1,2})?)\s*(?:kg|kgs|m|cal|cals|km)?$/);
+  if(!n) return {ok:false,txt:k==='dist'?'écris un nombre':'écris un poids en kg'};
+  var v=parseFloat(n[1]);
+  if(k==='dist') return {ok:true,set:{dist:v,ergoVal:v,distance:v,ergoUnit:_secUnit(w)},txt:v+' '+_secUnit(w)};
+  if(k==='ladder') return {ok:true,set:{load:v,clLoad:v,reps:v},txt:v+' kg'};
+  return {ok:true,set:{load:v},txt:v+' kg'};
+}
+// Nouveau score complet d'une ligne à partir de la frappe ; {err} si illisible, null si rien à faire
+function _secNew(r,o){
+  o=o||{}; var p=_secParse(o.v,r.info), tbs=String(o.tb||'').trim(), tb=tbs?_secTime(tbs):null;
+  if(p&&!p.ok) return {err:p.txt};
+  if(tbs&&tb==null) return {err:'tiebreak : écris 4:10'};
+  if(!p&&!tbs) return null;
+  if(!p&&!_anHasRaw(r.sc)) return {err:'il manque le score'};
+  var sc=Object.assign({},r.sc,p?p.set:{});
+  if(tbs){ sc.tiebreak=tb; sc.tiebreaks=null; }
+  sc.judgeOk=true; sc.teamName=r.team;
+  Object.keys(sc).forEach(function(k){ if(sc[k]===null||sc[k]===undefined) delete sc[k]; });
+  return {sc:sc,txt:p?p.txt:('tiebreak '+_secT(tb)),warn:p&&p.warn};
+}
+// ── Saisie dans la case ──────────────────────────────────────────────────────
+var _SEC_CELLS={}, _SEC_ED=null, _SEC_NEXT=null;
+var _SEC_ON=false; // ★ éteint par défaut : le classement est automatique, les cases ne s'ouvrent qu'en mode secours
+function toggleSecours(on){
+  _SEC_ON=(on===undefined)?!_SEC_ON:!!on; _SEC_NEXT=null; _secClose(true);
+  var b=document.getElementById('sec-toggle'), h=document.getElementById('sec-bandeau');
+  if(b){ b.textContent=_SEC_ON?'✅ Terminer le secours':'🆘 Secours'; b.setAttribute('aria-pressed',_SEC_ON?'true':'false'); b.style.background=_SEC_ON?'#12805C':'#fff'; b.style.color=_SEC_ON?'#fff':'#B42318'; b.style.borderColor=_SEC_ON?'#12805C':'#E9B4AE'; }
+  if(h) h.style.display=_SEC_ON?'block':'none';
+  loadClassement();
+}
+function _secEditing(){ return !!(_SEC_ED&&document.contains(_SEC_ED.box)&&_SEC_ED.box.offsetParent); }
+// Habille une case du tableau : on la touche → on tape. `e` = passage de l'équipe sur ce WOD.
+function _secCell(inner,e,team,cat,wid){
+  if(!e||!e.hid) return inner;
+  var key=e.hid+'_'+e.ln, d=_secDrafts()[key];
+  _SEC_CELLS[key]={key:key,hid:e.hid,ln:e.ln,team:team,info:e.wodInfo||{},sc:e.sc||{},wod:e.wodNom,cat:cat,wid:wid};
+  if(!_SEC_ON) return d?'<div>'+inner+'<div class="sec-att">⏳ '+_secEsc(d.v||d.tb)+' pas encore envoyé</div></div>':inner;
+  return '<div class="sec-cell'+(_anHasRaw(e.sc)?'':' vide')+'" data-sk="'+_secEsc(key)+'" data-w="'+_secEsc(wid)+'" role="button" tabindex="0" aria-label="Saisir le score de '+_secEsc(team)+', '+_secEsc(e.wodNom)+'">'+inner
+    +(d?'<div class="sec-att">⏳ '+_secEsc(d.v||d.tb)+' pas encore envoyé</div>':'')+'</div>';
+}
+function _secBind(){
+  var el=document.getElementById('classement-admin-content'); if(!el||el._sec) return; el._sec=1;
+  var st=document.createElement('style');
+  st.textContent='.sec-cell{cursor:pointer;border-radius:9px;padding:4px 2px;border:1.5px solid transparent}.sec-cell:hover,.sec-cell:focus{border-color:#1565C0;background:#F0F6FF;outline:none}.sec-cell.vide{border:1.5px dashed #B8C6D8;min-height:34px;display:flex;flex-direction:column;justify-content:center}'
+    +'.sec-att{font-size:11px;font-weight:800;color:#9A5B00;text-align:center}.sec-ed{display:flex;flex-direction:column;gap:5px;padding:5px;border:2px solid #1565C0;border-radius:10px;background:#fff;box-shadow:0 6px 18px rgba(15,28,46,.18)}'
+    +'.sec-ed input{width:100%;box-sizing:border-box;border:1.5px solid #CBD5E1;border-radius:7px;text-align:center;font-family:inherit;color:#0F1C2E;background:#fff;font-size:18px;font-weight:900;padding:8px 2px}.sec-ed input.tb{font-size:13px;font-weight:700;padding:6px 2px}.sec-ed input:focus{outline:none;border-color:#1565C0}.sec-ed input::placeholder{color:#94A3B8;font-weight:500;font-size:13px}'
+    +'.sec-ed .rl{font-size:12px;line-height:1.25;font-weight:800;text-align:center;min-height:15px}.sec-ed .bt{display:flex;gap:5px}.sec-ed .bt button{flex:1;border:none;border-radius:7px;padding:9px 0;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit}';
+  document.head.appendChild(st);
+  el.addEventListener('click',function(ev){
+    var b=ev.target.closest('[data-sb]'); if(b){ b.dataset.sb==='ok'?_secSave(false):_secClose(); return; }
+    if(ev.target.closest('.sec-ed')) return;
+    var c=ev.target.closest('.sec-cell'); if(c) _secOpen(c);
+  });
+  el.addEventListener('keydown',function(ev){
+    var inEd=ev.target.closest&&ev.target.closest('.sec-ed');
+    if(inEd){ if(ev.key==='Escape'){ ev.preventDefault(); _secClose(); } else if(ev.key==='Enter'&&ev.target.tagName==='INPUT'){ ev.preventDefault(); _secSave(true); } return; }
+    if((ev.key==='Enter'||ev.key===' ')&&ev.target.classList.contains('sec-cell')){ ev.preventDefault(); _secOpen(ev.target); }
+  });
+  el.addEventListener('input',function(ev){ if(ev.target.closest('.sec-ed')) _secRead(); });
+}
+function _secOpen(cell){
+  if(!_SEC_ON) return;
+  var r=_SEC_CELLS[cell.dataset.sk]; if(!r) return;
+  if(_secEditing()){ _SEC_ED.cell.innerHTML=_SEC_ED.html; _SEC_ED.cell.classList.add('sec-cell'); }
+  var k=_secKind(r.info), d=_secDrafts()[r.key]||{}, box=document.createElement('div'); box.className='sec-ed';
+  box.innerHTML='<input class="v" autocomplete="off" enterkeyhint="next" aria-label="Score de '+_secEsc(r.team)+'" placeholder="'+{time:'7:42 ou 85',reps:'reps',load:'kg',ladder:'kg',dist:_secUnit(r.info)}[k]+'" value="'+_secEsc(d.v||'')+'">'
+    +'<input class="tb" autocomplete="off" enterkeyhint="next" aria-label="Tiebreak de '+_secEsc(r.team)+'" placeholder="tiebreak" value="'+_secEsc(d.tb||'')+'"><div class="rl" aria-live="polite"></div>'
+    +'<div class="bt"><button data-sb="ok" aria-label="Enregistrer" style="background:#12805C;color:#fff">✓</button><button data-sb="no" aria-label="Annuler" style="background:#E8EEF6;color:#33475B">✕</button></div>';
+  _SEC_ED={r:r,cell:cell,html:cell.innerHTML,box:box}; cell.classList.remove('sec-cell'); cell.innerHTML=''; cell.appendChild(box);
+  _secRead(); box.querySelector('.v').focus();
+  try{ box.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(e){}
+}
+function _secVal(){ var b=_SEC_ED.box; return {v:b.querySelector('.v').value.trim(),tb:b.querySelector('.tb').value.trim()}; }
+function _secRead(){
+  var n=_secNew(_SEC_ED.r,_secVal()), l=_SEC_ED.box.querySelector('.rl'), v=_SEC_ED.box.querySelector('.v');
+  l.style.color=!n?'#55687C':n.err?'#B42318':n.warn?'#9A5B00':'#12805C'; v.style.borderColor=n&&n.err?'#B42318':'';
+  l.textContent=!n?(_secKind(_SEC_ED.r.info)==='time'?'temps, ou reps si pas fini':''):(n.err||n.txt+(n.warn?', '+n.warn:'')); return n;
+}
+// Ferme sans enregistrer et rattrape les mises à jour arrivées pendant la frappe
+function _secClose(sansMaj){
+  if(!_SEC_ED) return; var e=_SEC_ED; _SEC_ED=null;
+  if(document.contains(e.box)){ e.cell.innerHTML=e.html; e.cell.classList.add('sec-cell'); }
+  if(e.stale&&!sansMaj) loadClassement();
+}
+function _secSave(suite){
+  var ed=_SEC_ED, db=_secDb(), n=_secRead(), o=_secVal(), r=ed.r;
+  if(!n){ _secClose(); return; }
+  if(n.err) return;
+  if(!db){ toast('⚠️ Base non connectée, réessaie dans quelques secondes','#FFB020'); return; }
+  var now=Date.now(), d=_secDrafts(); d[r.key]=o; _secSetDrafts(d);          // gardé jusqu'à l'accusé de réception
+  var sc=Object.assign({},n.sc,{ts:now,modifiedAt:now,modifiedBy:'admin',justification:'Saisie en dur (admin)',_src:'admin',_priority:200,_editBy:'admin',_editReason:'Saisie en dur (admin)',_editTs:now}), up={};
+  up['scores/'+r.key]=sc; up['heats/'+r.hid+'/scores/'+r.ln]=sc;
+  up['system/scoreEdits/sec'+now+'_'+r.key]={hid:r.hid,ln:r.ln,cat:r.cat,wod:r.wod,teamName:r.team,prev:(r.sc.finalTime||r.sc.reps||r.sc.load||r.sc.dist||0),next:(sc.finalTime||sc.reps||sc.load||sc.dist||0),reason:'Saisie en dur (admin)',ts:now,by:'admin'};
+  var late=setTimeout(function(){ toast('📴 Pas de réponse du réseau. '+r.team+' est gardé et partira au retour : laisse cette page ouverte.','#FFB020',6000); },5000);
+  db.ref().update(up).then(function(){
+    clearTimeout(late); var c=_secDrafts(); if(c[r.key]&&c[r.key].v===o.v&&c[r.key].tb===o.tb){ delete c[r.key]; _secSetDrafts(c); }
+    toast('✅ '+r.team+' : '+n.txt); try{ publishClassementLite(); }catch(e){} loadClassement();
+  }).catch(function(e){ clearTimeout(late); toast('❌ Refusé : '+(e&&e.message||e)+'. Ta saisie est gardée, retouche la case.','#FF3B5C',6000); });
+  _SEC_NEXT=suite?r.wid:null; _SEC_ED=null; loadClassement();
+}
+// Après Entrée : ouvre la prochaine équipe sans score sur le même WOD
+function _secAfter(){
+  _secBind(); if(_SEC_NEXT==null) return; var w=_SEC_NEXT; _SEC_NEXT=null;
+  var c=[].slice.call(document.querySelectorAll('#classement-admin-content .sec-cell.vide')).filter(function(x){ return x.dataset.w===w&&!x.querySelector('.sec-att'); })[0];
+  if(c) _secOpen(c);
 }
 
 // ══════════════════════════════════════════════════════════
@@ -33404,12 +33570,13 @@ async function renderClassementModal(){
           var isTie=!!(prev&&e.val===prev.val&&e.tb===prev.tb);
           if(!isTie) rankPos=i+1;
           var pts=_cfPts(rankPos); // ★ points CrossFit réels
+          if((e.wInfo||{}).isFinal) pts=pts*Math.max(1,parseInt(e.wInfo.pointsMultiplier,10)||1); // ★ WOD final × points, comme les autres écrans
           var t=teamObjs[e.team]; if(!t) return;
           t.points+=pts; t.validated++;
+          (t.places=t.places||[]).push(rankPos);
           if(rankPos===1) t.podiums.p1++;
           else if(rankPos===2) t.podiums.p2++;
           else if(rankPos===3) t.podiums.p3++;
-          if(e.tb>0&&(t.bestTiebreak===null||e.tb<t.bestTiebreak)) t.bestTiebreak=e.tb;
           if(isTie) t.tieCount++;
           var nr=parseInt(e.sc.noReps||0,10)||0; t.totalNoReps+=nr;
           // Delta avec leader
@@ -33428,11 +33595,8 @@ async function renderClassementModal(){
         if(a.validated===0&&b.validated===0) return String(a.name||"").localeCompare(String(b.name||""),'fr',{sensitivity:'base'});
         if(a.validated===0) return 1; if(b.validated===0) return -1;
         if(a.points!==b.points) return b.points-a.points; // ★ PLUS de points = meilleur
-        if(b.podiums.p1!==a.podiums.p1) return b.podiums.p1-a.podiums.p1;
-        if(b.podiums.p2!==a.podiums.p2) return b.podiums.p2-a.podiums.p2;
-        var aTB=a.bestTiebreak!==null?a.bestTiebreak:999999;
-        var bTB=b.bestTiebreak!==null?b.bestTiebreak:999999;
-        return aTB-bTB||String(a.name||"").localeCompare(String(b.name||""),'fr',{sensitivity:'base'});
+        var _dp=_cfDep(a.places,b.places); if(_dp) return _dp; // ★ règle CrossFit
+        return String(a.name||"").localeCompare(String(b.name||""),'fr',{sensitivity:'base'});
       });
       var validTeams=teams.filter(function(t){ return t.validated>0; });
 

@@ -1861,33 +1861,15 @@ function getLeaders(){
     });
     if(Object.keys(leaders).length) return leaders;
   }
-  // Fallback : calcul local
-  var pts={},p1={};
-  var pts={},p1={};
+  // Fallback : calcul local, avec le MÊME calcul que le classement général (tous les heats ensemble)
+  var _hk={}; leaders={};
   Object.keys(HEATS).forEach(function(hid){
-    var h=HEATS[hid];if(!h||!h.catId||!(h.status==='done'||h.status==='timecap'))return;
-    var cid=String(h.catId),w=h.wodInfo||{};
-    var sf=String((w.scoreType||w.scoreFinale)||'').toLowerCase();
-    var isT=String((w.wodFormat)||'').toLowerCase()==='fortime'||sf==='time';
-    var grp=[];
-    Object.keys(h.slots||h.lanes||{}).forEach(function(ln){
-      var l=(h.slots||h.lanes)[ln];if(!l||!l.teamName)return;
-      var sc=getSc(hid,h,ln);
-      if(!(sc.judgeOk===true||sc.judgeOk===1||sc.judgeOk==='true'))return;
-      grp.push({t:l.teamName,v:isT?(sc.finalTime>0?-sc.finalTime:0):parseInt(sc.reps)||0});
-    });
-    grp.sort(function(a,b){return b.v-a.v;});var pp=1;
-    grp.forEach(function(e,i){
-      if(i>0&&e.v!==grp[i-1].v)pp=i+1;
-      if(!pts[cid])pts[cid]={};pts[cid][e.t]=(pts[cid][e.t]||0)+pp;
-      if(pp===1){if(!p1[cid])p1[cid]={};p1[cid][e.t]=(p1[cid][e.t]||0)+1;}
-    });
+    var h=HEATS[hid]; if(!h||!h.catId||!(h.status==='done'||h.status==='timecap')) return;
+    (_hk[String(h.catId)]=_hk[String(h.catId)]||[]).push(hid);
   });
-  var leaders={};
-  Object.keys(pts).forEach(function(cid){
-    var arr=Object.keys(pts[cid]).map(function(t){return{t:t,p:pts[cid][t],p1:p1[cid]&&p1[cid][t]||0};});
-    arr.sort(function(a,b){return a.p!==b.p?a.p-b.p:b.p1-a.p1;});
-    if(arr.length)leaders[cid]=arr[0].t;
+  Object.keys(_hk).forEach(function(cid){
+    var rk=_genCumulativeRanks(_hk[cid]);
+    Object.keys(rk).forEach(function(t){ if(rk[t]===1) leaders[cid]=t; });
   });
   return leaders;
 }
@@ -3784,7 +3766,7 @@ function buildWodClassement(h, catFilter){
     }
   }
   var catH=Object.keys(HEATS).filter(function(k){var hh=HEATS[k];return hh&&String(hh.catId)===catId&&(hh.status==='done'||hh.status==='timecap');});
-  var tpts={},tp1={};
+  var tpts={},tp1={},tpl={};
   var _cfg=[100,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,0];
   // ★ FIX 2 HEATS / MÊME CATÉGORIE : regrouper les équipes par WOD et les classer
   //   TOUTES ENSEMBLE (pas heat par heat) — sinon 2 heats = deux 1ers à 100 pts.
@@ -3808,17 +3790,17 @@ function buildWodClassement(h, catFilter){
         else v=-2000000;
       }
       else v=parseInt(sc.reps)||0;
-      byWod[wkey].teams.push({t:l.teamName, v:v});
+      byWod[wkey].teams.push({t:l.teamName, v:v, tb:_tbLive(sc), m:(ww.isFinal||hh.isFinal)?Math.max(1,parseInt(ww.pointsMultiplier,10)||1):1});
     });
   });
   Object.keys(byWod).forEach(function(wkey){
     var grp=byWod[wkey].teams;
-    grp.sort(function(a,b){return b.v-a.v;});
+    grp=grp.filter(function(e){return e.v!==0&&e.v>-2000000;}); grp.sort(function(a,b){return b.v-a.v||_tbCmp(a.tb,b.tb);});
     var pp=1;
-    grp.forEach(function(e,i){if(i>0&&e.v!==grp[i-1].v)pp=i+1;var pts=(pp>=1&&pp<=_cfg.length)?_cfg[pp-1]:0;tpts[e.t]=(tpts[e.t]||0)+pts;if(pp===1){if(!tp1[e.t])tp1[e.t]=0;tp1[e.t]++;}});
+    grp.forEach(function(e,i){if(i>0&&(e.v!==grp[i-1].v||_tbCmp(e.tb,grp[i-1].tb)!==0))pp=i+1;var pts=((pp>=1&&pp<=_cfg.length)?_cfg[pp-1]:0)*e.m;(tpl[e.t]=tpl[e.t]||[]).push(pp);tpts[e.t]=(tpts[e.t]||0)+pts;if(pp===1){if(!tp1[e.t])tp1[e.t]=0;tp1[e.t]++;}});
   });
-  var gen=Object.keys(tpts).map(function(t){return{t:t,p:tpts[t],p1:tp1[t]||0};});
-  gen.sort(function(a,b){return a.p!==b.p?b.p-a.p:b.p1-a.p1;}); // ★ PLUS de points = meilleur (CrossFit)
+  var gen=Object.keys(tpts).map(function(t){return{t:t,p:tpts[t],p1:tp1[t]||0,pl:tpl[t]};});
+  gen.sort(function(a,b){return a.p!==b.p?b.p-a.p:(_cfDep(a.pl,b.pl)||String(a.t).localeCompare(String(b.t),'fr',{sensitivity:'base'}));}); // ★ PLUS de points = meilleur (CrossFit)
   var seenG={}; gen.forEach(function(r){seenG[r.t]=true;});
   Object.keys(allTeams).forEach(function(tn){if(!seenG[tn])gen.push({t:tn,p:0,p1:0,nr:true});});
   return gen;
@@ -3942,9 +3924,26 @@ function renderHeatHtml(hid,h){
   });
   return html;
 }
+// ★ MÊME RÈGLE QUE L'ADMIN : ex æquo seulement si score ET tiebreak identiques.
+//   Tiebreaks comparés un par un (plus rapide = devant ; en avoir un passe devant ne pas en avoir).
+function _tbLive(sc){
+  if(sc&&Array.isArray(sc.tiebreaks)&&sc.tiebreaks.length) return sc.tiebreaks.map(function(t){return (t&&(parseInt(t.ts||t.val||0,10)||0))||0;}).filter(function(t){return t>0;});
+  var v=parseInt((sc&&sc.tiebreak)||0,10)||0; return v>0?[v]:[];
+}
+// ★ DÉPARTAGE GÉNÉRAL, RÈGLE CROSSFIT : à points égaux, la meilleure place obtenue sur un WOD
+//   passe devant ; si égal, la 2e meilleure place, etc. Le tiebreak ne sert qu'à l'intérieur d'un WOD.
+function _cfDep(a,b){
+  var n=function(x,y){return x-y;}, p=(a||[]).slice().sort(n), q=(b||[]).slice().sort(n);
+  for(var i=0;i<Math.max(p.length,q.length);i++){ var d=(p[i]||9999)-(q[i]||9999); if(d) return d; }
+  return 0;
+}
+function _tbCmp(a,b){
+  for(var i=0;i<Math.max(a.length,b.length);i++){ var x=a[i]||0,y=b[i]||0; if(x!==y) return !x?1:!y?-1:x-y; }
+  return 0;
+}
 // ── Classement cumulé (rangs) à partir d'une liste de heats — base des flèches de progression ──
 function _genCumulativeRanks(heatKeys, catFilter){
-  var tpts={},tp1={};
+  var tpts={},tp1={},tpl={};
   var _cfg=[100,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,0];
   var byWod={};
   (heatKeys||[]).forEach(function(k){
@@ -3965,17 +3964,17 @@ function _genCumulativeRanks(heatKeys, catFilter){
         else v=-2000000;
       }
       else v=parseInt(sc.reps)||0;
-      byWod[wkey].teams.push({t:l.teamName, v:v});
+      byWod[wkey].teams.push({t:l.teamName, v:v, tb:_tbLive(sc), m:(ww.isFinal||hh.isFinal)?Math.max(1,parseInt(ww.pointsMultiplier,10)||1):1});
     });
   });
   Object.keys(byWod).forEach(function(wkey){
     var grp=byWod[wkey].teams;
-    grp.sort(function(a,b){return b.v-a.v;});
+    grp=grp.filter(function(e){return e.v!==0&&e.v>-2000000;}); grp.sort(function(a,b){return b.v-a.v||_tbCmp(a.tb,b.tb);});
     var pp=1;
-    grp.forEach(function(e,i){if(i>0&&e.v!==grp[i-1].v)pp=i+1;var pts=(pp>=1&&pp<=_cfg.length)?_cfg[pp-1]:0;tpts[e.t]=(tpts[e.t]||0)+pts;if(pp===1){tp1[e.t]=(tp1[e.t]||0)+1;}});
+    grp.forEach(function(e,i){if(i>0&&(e.v!==grp[i-1].v||_tbCmp(e.tb,grp[i-1].tb)!==0))pp=i+1;var pts=((pp>=1&&pp<=_cfg.length)?_cfg[pp-1]:0)*e.m;(tpl[e.t]=tpl[e.t]||[]).push(pp);tpts[e.t]=(tpts[e.t]||0)+pts;if(pp===1){tp1[e.t]=(tp1[e.t]||0)+1;}});
   });
-  var g=Object.keys(tpts).map(function(t){return{t:t,p:tpts[t],p1:tp1[t]||0};});
-  g.sort(function(a,b){return a.p!==b.p?b.p-a.p:b.p1-a.p1;});
+  var g=Object.keys(tpts).map(function(t){return{t:t,p:tpts[t],p1:tp1[t]||0,pl:tpl[t]};});
+  g.sort(function(a,b){return a.p!==b.p?b.p-a.p:(_cfDep(a.pl,b.pl)||String(a.t).localeCompare(String(b.t),'fr',{sensitivity:'base'}));});
   var rank={}; g.forEach(function(t,i){rank[t.t]=i+1;});
   return rank;
 }

@@ -1637,6 +1637,13 @@ function normalizeFortimeScore(hid,ln,sc,h,lane,fallbackTs){
 }
 function scoreObj(hid,ln){var h=HD[hid]||{}, n=(h.scores||{})[ln]||null, f=(SC||{})[hid+'_'+ln]||null; return mergeScoreRecord(n,f);}
 /* ★ CLEAN LADDER v2 — départage TK : en course avant éliminé, puis plus avancé. a/b = {sc}. */
+// ★ DÉPARTAGE GÉNÉRAL, RÈGLE CROSSFIT : à points égaux, la meilleure place obtenue sur un WOD
+//   passe devant ; si égal, la 2e meilleure place, etc. Le tiebreak ne sert qu'à l'intérieur d'un WOD.
+function _cfDep(a,b){
+  var n=function(x,y){return x-y;}, p=(a||[]).slice().sort(n), q=(b||[]).slice().sort(n);
+  for(var i=0;i<Math.max(p.length,q.length);i++){ var d=(p[i]||9999)-(q[i]||9999); if(d) return d; }
+  return 0;
+}
 function clTieBreakTK(aSc,bSc,wod){
   if(String((wod&&(wod.wodFormat||wod.type))||'').toLowerCase()!=='cleanladder') return 0;
   var aElim=!!(aSc&&aSc.clOut), bElim=!!(bSc&&bSc.clOut);
@@ -4324,10 +4331,10 @@ function renderCatRank(zone,catName){
       var t=teamObjs[e.team]; if(!t) return;
       t.points+=pts;
       t.validated++;
+      (t.places=t.places||[]).push(rankPos);
       if(rankPos===1) t.podiums.p1++;
       else if(rankPos===2) t.podiums.p2++;
       else if(rankPos===3) t.podiums.p3++;
-      if(e.tb>0&&(t.bestTiebreak===null||e.tb<t.bestTiebreak)) t.bestTiebreak=e.tb;
     });
   });
   var rows=Object.values(teamObjs).sort(function(a,b){
@@ -4335,11 +4342,8 @@ function renderCatRank(zone,catName){
     if(a.validated===0) return 1;
     if(b.validated===0) return -1;
     if(a.points!==b.points) return b.points-a.points; // ★ PLUS de points = meilleur (CrossFit)
-    if(b.podiums.p1!==a.podiums.p1) return b.podiums.p1-a.podiums.p1;
-    if(b.podiums.p2!==a.podiums.p2) return b.podiums.p2-a.podiums.p2;
-    var aTB=a.bestTiebreak!==null?a.bestTiebreak:999999;
-    var bTB=b.bestTiebreak!==null?b.bestTiebreak:999999;
-    return aTB-bTB||String(a.name||"").localeCompare(String(b.name||""),'fr',{sensitivity:'base'});
+    var _dp=_cfDep(a.places,b.places); if(_dp) return _dp; // ★ règle CrossFit
+    return String(a.name||"").localeCompare(String(b.name||""),'fr',{sensitivity:'base'});
   }).filter(function(t){ return t.validated>0; });
   if(!rows.length){root.innerHTML='<div class="empty">AUCUNE DONNEE</div>'; return;}
   root.innerHTML=rows.slice(0,8).map(function(r,i){

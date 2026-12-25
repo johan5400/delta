@@ -841,7 +841,7 @@ function rankWod(catName,wodName,zone){
     // ★ AMRAP STEPH (demande chef) : à CALS ÉGALES, départage sur le TOTAL de reps
     //   effectuées (celui qui a fait le plus de reps passe devant). Uniquement pour
     //   ce format, pour ne pas toucher au départage des autres WOD.
-    if(String(wod.wodFormat||'').toLowerCase()==='amrapsteph'){
+    if(String((a.wod||{}).wodFormat||'').toLowerCase()==='amrapsteph'){ // ★ `wod` n'existe pas ici : 2 équipes à égalité plantaient la page
       var _arS=parseInt((a.sc&&a.sc.reps)||0,10)||0;
       var _brS=parseInt((b.sc&&b.sc.reps)||0,10)||0;
       if(_brS!==_arS) return _brS-_arS;
@@ -864,6 +864,13 @@ function crossfitPts(rang){
   // ★ Barème CrossFit officiel (cohérent admin/TK/live/podium) : 1er=100, 2e=95…
   var grid=[100,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,0];
   if(rang>=1 && rang<=grid.length) return grid[rang-1];
+  return 0;
+}
+// ★ DÉPARTAGE GÉNÉRAL, RÈGLE CROSSFIT : à points égaux, la meilleure place obtenue sur un WOD
+//   passe devant ; si égal, la 2e meilleure place, etc. Le tiebreak ne sert qu'à l'intérieur d'un WOD.
+function _cfDep(a,b){
+  var n=function(x,y){return x-y;}, p=(a||[]).slice().sort(n), q=(b||[]).slice().sort(n);
+  for(var i=0;i<Math.max(p.length,q.length);i++){ var d=(p[i]||9999)-(q[i]||9999); if(d) return d; }
   return 0;
 }
 function totalRanking(catName,zone){
@@ -916,12 +923,14 @@ function totalRanking(catName,zone){
         continue;
       }
       var j=i;
-      while(j<ranked.length&&ranked[j].val!==null&&ranked[j].val===ranked[i].val)j++;
+      // ★ MÊME RÈGLE QUE L'ADMIN : ex æquo seulement si score ET tiebreak identiques.
+      while(j<ranked.length&&ranked[j].val!==null&&ranked[j].val===ranked[i].val&&JSON.stringify(tbArrCl(ranked[j].sc))===JSON.stringify(tbArrCl(ranked[i].sc)))j++;
       for(var k=i;k<j;k++){
         var t=teams[ranked[k].teamName];
         if(!t) continue;
         var rawPts=crossfitPts(pos); // ★ barème CrossFit Team (1er=100, 2e=95…)
         t.points[name]=rawPts*mult;
+        (t.places=t.places||[]).push(pos);
         if(pos===1)t.podiums.p1++;
         else if(pos===2)t.podiums.p2++;
         else if(pos===3)t.podiums.p3++;
@@ -960,20 +969,10 @@ function totalRanking(catName,zone){
     t.total=total;
   });
 
-  // Tri : PLUS de points = meilleur (CrossFit). ★ RÈGLE CHEF : à points égaux, le TIE-BREAK
-  //   départage AVANT les podiums. Ordre : points → TB → 🥇 > 🥈 > 🥉 → score brut → alpha.
+  // Tri : PLUS de points = meilleur (CrossFit). À égalité : _cfDep().
   var sorted=Object.values(teams).sort(function(a,b){
     if(a.total!==b.total)return b.total-a.total;
-    // Meilleur tiebreak (plus petit = plus rapide) — AVANT les podiums
-    var aTB=a.bestTiebreak!==null?a.bestTiebreak:999999;
-    var bTB=b.bestTiebreak!==null?b.bestTiebreak:999999;
-    if(aTB!==bTB)return aTB-bTB;
-    // puis nombre de podiums 🥇 > 🥈 > 🥉
-    if(b.podiums.p1!==a.podiums.p1)return b.podiums.p1-a.podiums.p1;
-    if(b.podiums.p2!==a.podiums.p2)return b.podiums.p2-a.podiums.p2;
-    if(b.podiums.p3!==a.podiums.p3)return b.podiums.p3-a.podiums.p3;
-    // Plus haut score brut, puis alphabétique
-    if(b.rawScore!==a.rawScore)return b.rawScore-a.rawScore;
+    var _dp=_cfDep(a.places,b.places); if(_dp) return _dp; // ★ règle CrossFit
     return String(a.teamName||"").localeCompare(String(b.teamName||""));
   });
 
@@ -982,14 +981,7 @@ function totalRanking(catName,zone){
     if(i>0&&sorted[i-1].total===t.total){
       t.tied=true;
       var prev=sorted[i-1];
-      var aT=t.bestTiebreak!==null?t.bestTiebreak:999999;
-      var pT=prev.bestTiebreak!==null?prev.bestTiebreak:999999;
-      if(aT!==pT)t.tieReason='🎯 TB '+(t.bestTiebreak!==null?fmt(t.bestTiebreak):'—');
-      else if(prev.podiums.p1!==t.podiums.p1)t.tieReason='🥇×'+t.podiums.p1+' vs '+prev.podiums.p1;
-      else if(prev.podiums.p2!==t.podiums.p2)t.tieReason='🥈×'+t.podiums.p2;
-      else if(prev.podiums.p3!==t.podiums.p3)t.tieReason='🥉×'+t.podiums.p3;
-      else if(t.rawScore!==prev.rawScore)t.tieReason='📊 '+Math.abs(t.rawScore)+' bruts';
-      else t.tieReason='Alphabétique';
+      t.tieReason=_cfDep(prev.places,t.places)?('places : '+(t.places||[]).slice().sort(function(x,y){return x-y;}).map(function(r){return r+(r===1?'er':'e');}).join(', ')):'égalité parfaite';
     }
   });
   return {teams:sorted,wods:names};
@@ -1032,7 +1024,8 @@ function renderByTeam(catName){
     var ranked=rankWod(catName,wname,SEL_ZONE);
     ranked.forEach(function(r,idx){
       if(!teamData[r.teamName]) teamData[r.teamName]={};
-      teamData[r.teamName][wname]={sc:r.sc,wod:r.wod,val:r.val,rank:idx+1};
+      var _pv=ranked[idx-1], _eg=_pv&&_pv.val===r.val&&JSON.stringify(tbArrCl(_pv.sc))===JSON.stringify(tbArrCl(r.sc));
+      teamData[r.teamName][wname]={sc:r.sc,wod:r.wod,val:r.val,rank:_eg?teamData[_pv.teamName][wname].rank:idx+1}; // ex æquo : même rang
     });
     // Équipes sans score sur ce WOD
     var allTeams=getAllTeamsForCat(catName);
@@ -1144,7 +1137,7 @@ function renderByTeam(catName){
       var isTC=isFortime&&hasScore&&!sc.finalTime&&sc.reps>0;
       var rank=wd?wd.rank:null;
       var rankMedal=rank?(MEDALS[rank-1]||('#'+rank)):'';
-      var rankPts=rank?'<span style="display:inline-block;font-size:10px;font-weight:800;padding:1px 8px;border-radius:5px;margin:3px 0 5px;background:'+(rank===1?'rgba(255,209,102,.12)':rank===2?'rgba(192,200,220,.1)':rank===3?'rgba(205,127,50,.12)':'rgba(255,255,255,.06)')+';color:'+(rank===1?'#FFD166':rank===2?'#C0C8DC':rank===3?'#CD8B52':'var(--ink2)')+'">'+rank+' pt'+(rank>1?'s':'')+'</span>':'';
+      var rankPts=rank?'<span style="display:inline-block;font-size:10px;font-weight:800;padding:1px 8px;border-radius:5px;margin:3px 0 5px;background:'+(rank===1?'rgba(255,209,102,.12)':rank===2?'rgba(192,200,220,.1)':rank===3?'rgba(205,127,50,.12)':'rgba(255,255,255,.06)')+';color:'+(rank===1?'#FFD166':rank===2?'#C0C8DC':rank===3?'#CD8B52':'var(--ink2)')+'">'+(rank===1?'1er':rank+'e')+'</span>':'';
       var mainScore=hasScore?scoreDisplay(sc,wod,wd&&wd.h,wd&&wd.heat):(((wd&&wd.h&&(wd.h.status==='live'||wd.h.status==='timecap'))?'Saisie en cours…':'—'));
       var scoreCol=hasScore?(isTC?'#FFB020':'var(--ok)'):(wd&&wd.h&&(wd.h.status==='live'||wd.h.status==='timecap')?'var(--warn)':'var(--muted2)');
 
