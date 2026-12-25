@@ -3737,7 +3737,7 @@ function startJudge(){
     //   rouge → le heat se terminait et le score partait tout seul pendant l'arrêt.
     if(_gel) return;
     // ★ Départ annulé/retardé par le TK : on ne lance pas le chrono sans vrai GO (réseau OK).
-    if((HEAT_STATUS==='pre'||HEAT_STATUS==='pending') && _fbConnected===true && startTs && serverNow()>startTs+5000){ return; }
+    if((HEAT_STATUS==='pre'||HEAT_STATUS==='pending') && _prestartLockUntilTs<=serverNow() && _fbConnected===true && startTs && serverNow()>startTs+5000){ return; }
     // ★ FIX FLASH AMRAP STEPH (saisie cals impossible) : dès que la modale de saisie des
     //   calories/distance de fin est ouverte, le heat est terminé côté juge. Le tick 100ms
     //   ne sert plus qu'à rafraîchir l'UI et vole le focus de l'input à chaque passage
@@ -7363,6 +7363,7 @@ function triggerFBCountdown(target){
   stopReadyLiveWatch();
   // Bloquer la saisie pendant tout le countdown (prestart)
   _prestartLockUntilTs=target;
+  HEAT_START_TS=target; startTs=target; // cible éventuellement décalée après un arrêt d'urgence
   var useJudgePreview=!!SC;
   if(useJudgePreview){
     if(_currentScreen!=='s-judge'){
@@ -7377,6 +7378,7 @@ function triggerFBCountdown(target){
   clearInterval(window._cdIv);
   var _lastRem=-1;
   window._cdIv=setInterval(function(){
+    if(_gel) return; // ★ arrêt d'urgence pendant le décompte : la saisie reste verrouillée
     var rem=Math.ceil((target-serverNow())/1000);
     if(rem>0){
       if(useJudgePreview){
@@ -8306,6 +8308,7 @@ function listenHeatStatus(){
     try{ clearTimeout(window._mcd25Timer); }catch(e){}
     if(cd && cd.active && cd.target){
       var _mcdBascule=function(){
+        if(_gel) return; // arrêt d'urgence : pas de départ autonome
         var m=window._morningCd;
         if(!m||!m.active||!m.target) return;
         if(HEAT_STATUS==='live'||HEAT_STATUS==='timecap'||HEAT_STATUS==='done') return;
@@ -8404,6 +8407,9 @@ function listenHeatStatus(){
     if(el) el.style.display=u.active?'flex':'none';
     // reprise : le message « Compétition suspendue » restait 30 s par-dessus le bouton REP
     if(_gel && !u.active){ var _jm=document.getElementById('judge-msg-overlay'); if(_jm) _jm.style.display='none'; clearTimeout(window._jmsgTimer); }
+    clearTimeout(window._gelTm);
+    // heat pas encore parti : on attend 3 s, le temps que la nouvelle heure de départ du TK arrive
+    if(_gel && !u.active && (HEAT_STATUS==='pre'||HEAT_STATUS==='pending')){ window._gelTm=setTimeout(function(){ _gel=false; },3000); return; }
     _gel=!!u.active;   // le TK a déjà décalé l'heure de départ quand il lève l'arrêt → reprise au temps exact
   });
 

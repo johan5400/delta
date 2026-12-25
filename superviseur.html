@@ -258,7 +258,7 @@ function renderZones(){
         else if(!jid){cls='off';nm='⚠ sans juge';}
         else if(st==='live'&&!fresh&&sc){cls='off';nm='⚠ silence';}
         else if(sc&&sc.judgePrenom){cls='ok';nm=sc.judgePrenom;}
-        else{cls='ok';nm=(L.teamName||'').slice(0,7);}
+        else{cls='ok';nm=String(L.teamName||'').slice(0,7);}
       }
       lanes+='<div class="lane-chip '+cls+'">L'+i+'<small>'+esc(nm)+'</small></div>';
     }

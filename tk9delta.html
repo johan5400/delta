@@ -2527,6 +2527,8 @@ function applyUrgence(){
   _tkAutoBackup('gel');
 }
 function resumeUrgence(){
+  // ★ déjà repris (double clic, 2 écrans TK, décompte en cours) : ne pas décaler le départ une 2e fois
+  if(!urgence.active) return;
   // ★ GEL REEL DU CHRONO : tous les ecrans calculent le temps ecoule depuis
   //   heats/{id}/startTimestamp -> on decale le depart des heats LIVE du temps
   //   de pause pour que « Reprendre temps exact » soit vrai partout.
@@ -2540,6 +2542,7 @@ function resumeUrgence(){
     });
   }
   dbRef('system/urgence').set({active:false,ts:serverNow(),token:'foc2026zk'});
+  dbRef('system/resumeCountdown').set({active:false,ts:serverNow(),token:'foc2026zk'}); // un 3-2-1 en cours est annulé
 }
 
 // ═══════ POPUP DE REPRISE : 3 choix (temps exact / décompte 3-2-1 / recommencer) ═══════
@@ -2582,6 +2585,8 @@ function resumeExact(){ closeResumeChoice(); resumeUrgence(); }
 // 2) Décompte 3-2-1 synchronisé puis reprise au temps exact
 function resumeCountdown(cdSecs){
   closeResumeChoice();
+  if(!urgence.active) return;
+  var _gelTs=urgence.ts, _jeton=(window._repriseJeton=(window._repriseJeton||0)+1);
   var pausedMs = urgence.ts ? Math.max(0, Date.now()-urgence.ts) : 0;
   var CD = (typeof cdSecs==='number' && cdSecs>0) ? Math.round(cdSecs) : 3;
   var goAt = Math.round((serverNow()+ (CD+0.4)*1000)/1000)*1000; // instant de reprise, arrondi seconde
@@ -2592,6 +2597,8 @@ function resumeCountdown(cdSecs){
   // À goAt : décaler les heats live du temps de pause (temps exact) + lever l'urgence
   var wait = Math.max(0, goAt - serverNow());
   setTimeout(function(){
+    // reprise déjà faite autrement (temps exact, autre décompte, nouvel arrêt) → ce décompte ne compte plus
+    if(!urgence.active || urgence.ts!==_gelTs || window._repriseJeton!==_jeton){ return; }
     // ★ Décalage = pause AVANT le décompte (pausedMs) + durée du décompte lui-même
     //   (wait). La compétition reste gelée pendant le 3-2-1, donc ce temps compte aussi ;
     //   sans lui, le chrono sautait de ~3-4 s au redémarrage.
@@ -2752,7 +2759,16 @@ if(db) dbRef('system/morningCountdown').on('value',function(s){
     return;
   }
   if(banner)banner.style.display='flex';
+  var _gelDepuis=0;
   function tick(){
+    // ★ URGENCE pendant le décompte du matin : suspendu (avant : la journée se lançait sous l'arrêt).
+    //   À la reprise il repart où il en était, avec 10 s minimum pour prévenir tout le monde.
+    if(urgence && urgence.active){ if(!_gelDepuis) _gelDepuis=serverNow(); if(sub) sub.textContent='⏸ En pause (arrêt urgence)'; return; }
+    if(_gelDepuis){
+      var _reste=Math.max(10000, d.target-_gelDepuis); _gelDepuis=0; clearInterval(_mcdTkIv);
+      dbRef('system/morningCountdown').update({target:serverNow()+_reste});
+      return;
+    }
     var rem=Math.ceil((d.target-serverNow())/1000);
     if(rem<=0){
       if(val){val.textContent='GO !';val.style.color='#06d6a0';}

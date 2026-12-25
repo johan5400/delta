@@ -1929,7 +1929,7 @@ function movePasTotal(m,q,catId){ var p=movePas(m,catId); return p>0?(q*p)+' '+m
 // Progression « fait/total » en mètres. ex 3 clics → « 750/2500 m »
 function movePasProg(m,cr,q,catId){ var p=movePas(m,catId); if(p<=0)return null; return (cr*p)+'/'+(q*p)+' '+movePasUnit(m); }
 function progressInfoForWod(w,sc,catId){
-  var moves=(w&&w.mouvements)||[];
+  var moves=(w&&Array.isArray(w.mouvements))?w.mouvements.filter(Boolean):[];
   var idx=parseInt((sc&&sc.curMoveIdx)||0,10)||0;
   var moveReps=parseInt((sc&&sc.moveReps)||0,10)||0;
   var total=0, doneBefore=0, currentQty=0, currentMove=null;
@@ -2183,7 +2183,7 @@ function etaInfoForRow(row,w,h,catId){
   var elapsed=Math.max(1,Math.round((now()-h.startTimestamp)/1000));
   var cap=wodCapSec(w);
   var timeLeft=Math.max(0,cap-elapsed);
-  var moves=(w&&w.mouvements)||[];
+  var moves=(w&&Array.isArray(w.mouvements))?w.mouvements.filter(Boolean):[];
   var totalReps=parseInt(sc.reps||0,10)||0;
   var curMoveIdx=parseInt(sc.curMoveIdx||0,10)||0;
   var curMoveReps=parseInt(sc.moveReps||0,10)||0;
@@ -2714,7 +2714,7 @@ function renderRankCards(rows,w,st,showLiveChips,h,catId,catLeader){
     //   une liste PLATE de mouvements — son currentRound reste à 1. Le vrai
     //   tour est porté par le mouvement courant (.tour, posé à la publication).
     //   Sans ça, la pastille affichait « Tour 1/5 » toute la course.
-    var _movs=w.mouvements||[];
+    var _movs=Array.isArray(w.mouvements)?w.mouvements.filter(Boolean):[];
     var _curMov=_movs[_ci]||null;
     if(_curMov && parseInt(_curMov.tour)>0){ _cRound=parseInt(_curMov.tour); }
     var _movName=_curMov?(_curMov.nom||''):''
@@ -2992,7 +2992,7 @@ function renderRankCards(rows,w,st,showLiveChips,h,catId,catLeader){
       chipsHtml=cl2LiveBars(sc.barresCL, sc.clOut, val);
     } else
     if(showLiveChips&&st==='live'&&!val&&(w.mouvements||[]).length&&String(w.wodFormat||'').toLowerCase()!=='cleanladder'&&String(w.wodFormat||'').toLowerCase()!=='deathby'){
-      chipsHtml='<div class="chips">'+(w.mouvements||[]).map(function(m,mi){
+      chipsHtml='<div class="chips">'+(Array.isArray(w.mouvements)?w.mouvements.filter(Boolean):[]).map(function(m,mi){
         var q=adaptedQtyForMove(m,catId);
         // ★ BIKE / ERGO À CIBLE FIXE (bug chef WOD 6 : « affiche 10 au lieu de 22 ») : un
         //   mouvement ergo non-libre a une CIBLE dans ergoTarget (ex 22 cal), pas dans qty
@@ -3164,7 +3164,7 @@ function renderZone(zone){
   clearTeamIv(zone);
   _dh[zone]=dKey;_ds[zone]=st;
 
-  var moves=w.mouvements||[];
+  var moves=Array.isArray(w.mouvements)?w.mouvements.filter(Boolean):[];
   var movDefs=moves.map(function(m){
     var q=(catId&&m.qtyParCat&&m.qtyParCat[catId]!=null&&m.qtyParCat[catId]!=='')?parseInt(m.qtyParCat[catId])||0:parseInt(m.qty||m.ergoTarget||0)||0;
     var pw=(catId&&m.poids&&typeof m.poids==='object'&&m.poids[catId])?m.poids[catId]:(typeof m.poids==='string'?m.poids:'');
@@ -3387,7 +3387,7 @@ function startTeamBandIH(zone,ihTarget,doneHid,doneH,doneW,catId,catLeader){
   //   en cours pour qu'on ne voie JAMAIS à l'écran le WOD précédent ET le
   //   prochain en même temps. Le header devient le miroir de la teams-band.
   function _renderMovsFor(w, _catId){
-    var moves=(w&&w.mouvements)||[];
+    var moves=(w&&Array.isArray(w.mouvements))?w.mouvements.filter(Boolean):[];
     return moves.map(function(m,_i){
       var _tb=(m.tour>0&&(_i===0||(moves[_i-1]||{}).tour!==m.tour))?'<span style="background:rgba(255,209,102,.16);color:#FFD166;border:1px solid rgba(255,209,102,.4);border-radius:4px;padding:0 5px;font-size:10px;font-weight:900;letter-spacing:.5px;display:inline-flex;align-items:center;flex-shrink:0;margin-right:4px">T'+m.tour+'</span>':'';
       var q=(_catId&&m.qtyParCat&&m.qtyParCat[_catId]!=null&&m.qtyParCat[_catId]!=='')?parseInt(m.qtyParCat[_catId])||0:parseInt(m.qty||m.ergoTarget||0)||0;
