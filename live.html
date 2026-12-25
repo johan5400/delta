@@ -1890,7 +1890,7 @@ function adaptedQtyForMove(m,catId){
 function getMoveLoad(m,catId){
   if(!m)return 0;
   var raw='';
-  if(catId&&m.poids&&typeof m.poids==='object') raw=m.poids[catId]||'';
+  if(catId&&m.poids&&typeof m.poids==='object') raw=m.poids[catId]||m.poids.global||'';
   else if(typeof m.poids==='string'||typeof m.poids==='number') raw=m.poids;
   return parseFloat(String(raw).replace(',', '.'))||0;
 }

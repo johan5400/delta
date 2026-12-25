@@ -4606,7 +4606,7 @@ function calcMateriel(){
           // Par catégorie avec son poids
           catZone.forEach(function(cat){
             var catKey = 'cat_'+cat.id;
-            var poidsVal = poids[catKey]||'';
+            var poidsVal = _pickCatVal(poids, cat.id, cat.nom);
             if(!poidsVal) return;
             var nbLanes = cat.nbLignes||6;
             var poidsNum = parseFloat(String(poidsVal).replace(',','.').replace(/[^0-9.]/g,''))||0;
@@ -4642,7 +4642,7 @@ function calcMateriel(){
         if(nomLower.indexOf('kettlebell')>=0||nomLower.indexOf('kb')>=0||nomLower.indexOf('swing')>=0){
           catZone.forEach(function(cat){
             var catKey='cat_'+cat.id;
-            var poidsVal=poids[catKey]||'';
+            var poidsVal=_pickCatVal(poids, cat.id, cat.nom);
             pushItem(items,'Kettlebell — '+escHtml(cat.nom),poidsVal||'⚠ poids manquant',cat.nbLignes||6,'KB / heat','🔔','kb_'+cat.id);
           });
         }
@@ -4652,7 +4652,7 @@ function calcMateriel(){
         if(nomLower.indexOf('medball')>=0||nomLower.indexOf('wall ball')>=0||nomLower.indexOf('wallball')>=0){
           catZone.forEach(function(cat){
             var catKey='cat_'+cat.id;
-            var poidsVal=poids[catKey]||'';
+            var poidsVal=_pickCatVal(poids, cat.id, cat.nom);
             pushItem(items,'Medball / Wallball — '+escHtml(cat.nom),poidsVal||'⚠ poids manquant',cat.nbLignes||6,'balls / heat','⚽','ball_'+cat.id);
           });
         }
@@ -4756,7 +4756,129 @@ function _barWeightForCat(catNom, isFemmeExplicit){
 (function(global){
   if(global._cfStandard) return;
   function rx(p){ return new RegExp(p,'i'); }
+  // ★ Mouvement inconnu : règle générale, pour que la case ne soit jamais vide (l'organisateur peut préciser)
+  var GENERAL={ key:'general', generique:true, titre:'Règle générale',
+    criteres:['Amplitude complète, du départ à la fin du mouvement','Position finale marquée et contrôlée avant la rep suivante','En cas de doute, demander au Head Judge'],
+    norep:['Mouvement incomplet','Fin non contrôlée'] };
   var STD=[
+    /* ★ Variantes précises : à tester AVANT les noms généraux (devil press ≠ press, ring row ≠ rameur…) */
+    { key:'devilpress', re:rx('devil.?s?\\s*press'), titre:'Devil press',
+      criteres:['Burpee mains sur les haltères : poitrine au sol en bas','Les haltères montent du sol au-dessus de la tête','En haut : bras tendus, hanches et genoux ouverts'],
+      norep:['Poitrine ne touche pas le sol','Bras non verrouillés en haut','Hanches ou genoux non ouverts'] },
+    { key:'manmaker', re:rx('man.?maker'), titre:'Man maker',
+      criteres:['Pompe, puis tirage de chaque haltère en planche','Clean des haltères aux épaules','Finir bras tendus au-dessus de la tête, corps ouvert'],
+      norep:['Une étape du mouvement manque','Poitrine ne touche pas à la pompe','Bras non verrouillés en haut'] },
+    { key:'cluster', re:rx('\\bclusters?\\b'), titre:'Cluster (squat clean thruster)',
+      criteres:['Chaque rep part du sol','Réception en squat complet, hanches sous le haut des genoux','Finir bras tendus au-dessus de la tête, corps ouvert'],
+      norep:['Barre ne repart pas du sol','Squat non complet','Coudes non verrouillés en haut'] },
+    { key:'renegade', re:rx('renegade'), titre:'Renegade row',
+      criteres:['Position de planche, corps gainé','Tirer l’haltère jusqu’au buste, un bras puis l’autre'],
+      norep:['Haltère ne monte pas au buste','Hanches qui tournent ou genoux au sol'] },
+    { key:'ringrow', re:rx('ring\\s*rows?\\b|tirage.*anneau'), titre:'Ring row',
+      criteres:['Départ bras tendus, corps gainé','En haut : les anneaux touchent la poitrine'],
+      norep:['Bras non tendus en bas','Anneaux ne touchent pas la poitrine','Corps cassé aux hanches'] },
+    { key:'bentrow', re:rx('bent.?over\\s*rows?|barbell\\s*rows?|(db|dumbbell|kb|kettlebell)\\s*rows?\\b|rowing\\s*(barre|halt)'), titre:'Bent over row (tirage buste penché)',
+      criteres:['Buste penché, dos plat','Départ bras tendus','La charge monte jusqu’au buste'],
+      norep:['Charge ne touche pas le buste','Bras non tendus en bas'] },
+    { key:'sdhp', re:rx('sumo\\s*deadlift\\s*high|\\bsdhp\\b|high\\s*pull'), titre:'Sumo deadlift high pull',
+      criteres:['Barre part du sol, pieds larges, mains à l’intérieur','Extension complète des hanches et des genoux','Barre tirée jusqu’à la hauteur des clavicules, coudes au-dessus des mains'],
+      norep:['Barre pas assez haute','Hanches non ouvertes','Barre ne repart pas du sol'] },
+    { key:'burpeepullup', re:rx('burpees?.*(pull.?up|traction|chest.?to.?bar)'), titre:'Burpee pull-up',
+      criteres:['Burpee : poitrine et cuisses au sol','Puis traction : menton au-dessus de la barre'],
+      norep:['Poitrine ne touche pas le sol','Menton pas au-dessus de la barre'] },
+    { key:'burpeeboxjump', re:rx('burpees?.*box'), titre:'Burpee box jump',
+      criteres:['Burpee devant la box : poitrine et cuisses au sol','Saut, les deux pieds sur la box','Extension complète en haut si « box jump » ; passage libre si « over »'],
+      norep:['Poitrine ne touche pas le sol','Un pied pose avant l’autre au saut','Passage à côté de la box'] },
+    { key:'burpeebroad', re:rx('burpees?.*broad|burpees?.*longueur'), titre:'Burpee broad jump',
+      criteres:['Burpee : poitrine au sol','Saut en longueur, départ et réception à deux pieds','Mains reposées au niveau des pieds après chaque saut'],
+      norep:['Poitrine ne touche pas le sol','Pas ajoutés entre deux sauts','Départ ou réception sur un pied'] },
+    { key:'broadjump', re:rx('broad\\s*jump|saut.*longueur'), titre:'Broad jump (saut en longueur)',
+      criteres:['Départ à deux pieds derrière la ligne','Réception à deux pieds, distance franchie'],
+      norep:['Départ ou réception sur un pied','Distance non atteinte'] },
+    { key:'boxover', re:rx('box\\s*(get\\s*)?over|(over|par.?dessus).*box'), titre:'Box over (passage de box)',
+      criteres:['Passer entièrement de l’autre côté de la box','Box jump over : les deux pieds touchent la box ou la franchissent','Extension en haut non exigée'],
+      norep:['Passage à côté de la box','Réception du même côté'] },
+    { key:'overbar', re:rx('(over|par.?dessus).*(bar|barre)\\b.*(jump|hop|saut)|(jump|hop|saut).*(over|par.?dessus).*(bar|barre)\\b|bar\\s*hop|lateral\\s*(jump|hop)'), titre:'Saut par-dessus la barre',
+      criteres:['Départ et réception à deux pieds','Franchir entièrement la barre'],
+      norep:['Pied qui touche la barre','Barre enjambée un pied après l’autre'] },
+    { key:'hsw', re:rx('handstand\\s*walk|\\bhsw\\b|marche.*(mains|poirier)'), titre:'Handstand walk',
+      criteres:['Départ mains derrière la ligne','Avancer sur les mains, pieds en l’air','La section compte quand les deux mains ont passé la ligne'],
+      norep:['Un pied touche le sol avant la ligne','Mains au-delà de la ligne au départ'] },
+    { key:'kneeraise', re:rx('knees?\\s*raises?|genoux?.*(poitrine|elev|élev)|\\bhkr\\b'), titre:'Hanging knee raise',
+      criteres:['Suspendu à la barre, bras tendus','Les genoux montent au-dessus des hanches'],
+      norep:['Genoux sous les hanches','Pieds au sol'] },
+    { key:'k2e', re:rx('knees?.?to.?elbows?|\\bk2e\\b'), titre:'Knees-to-elbows',
+      criteres:['Départ bras tendus, suspendu à la barre','Les deux genoux touchent les coudes en même temps'],
+      norep:['Genoux ne touchent pas les coudes','Pieds ne repassent pas derrière la barre'] },
+    { key:'dip', re:rx('\\bdips?\\b'), titre:'Dip',
+      criteres:['Départ en appui, bras tendus','En bas : l’épaule passe sous le coude','Finir bras verrouillés'],
+      norep:['Descente trop courte','Bras non verrouillés en haut'] },
+    { key:'g2oh', re:rx('ground.?(to|2).?overhead|\\bg2oh\\b|\\bgtoh?\\b|sol.*tête'), titre:'Ground-to-overhead',
+      criteres:['La charge part du sol à chaque rep','Monter librement jusqu’au-dessus de la tête (arraché ou épaulé-jeté)','Finir bras tendus, hanches et genoux ouverts'],
+      norep:['Charge ne repart pas du sol','Bras non verrouillés en haut','Corps non ouvert'] },
+    { key:'s2oh', re:rx('shoulders?.?(to|2).?overhead|\\bs2oh\\b|\\bstoh\\b|[ée]paules?.*tête'), titre:'Shoulder-to-overhead',
+      criteres:['Départ barre aux épaules','Press, push press ou jerk au choix','Finir bras tendus, hanches et genoux ouverts, pieds alignés'],
+      norep:['Coudes non verrouillés','Hanches ou genoux non ouverts','Barre en avant de la tête'] },
+    { key:'getup', re:rx('get.?up|\\btgu\\b|relev[ée]\\s*turc'), titre:'Turkish get-up',
+      criteres:['Départ allongé, charge bras tendu','Se lever sans plier le bras','Debout, puis retour au sol contrôlé si demandé'],
+      norep:['Coude fléchi','Charge lâchée','Debout non atteint'] },
+    { key:'sbshoulder', re:rx('(sand.?bag|\\bsb\\b|d.?ball|stone|atlas|\\bsac\\b).*(shoulder|[ée]paule)|(over|to).?shoulder'), titre:'Charge à / par-dessus l’épaule',
+      criteres:['La charge part du sol','Elle passe sur (ou par-dessus) l’épaule','Hanches et genoux ouverts au passage'],
+      norep:['Charge ne passe pas l’épaule','Charge ne part pas du sol'] },
+    { key:'carry', re:rx('carry|carries|farmers?|fermier|\\byoke\\b|port[ée]e?\\b|transport'), titre:'Carry (porter)',
+      criteres:['Porter la charge sur toute la distance','La section compte quand l’athlète et la charge ont passé la ligne','Charge tenue comme demandé (mains, bras, au-dessus de la tête…)'],
+      norep:['Ligne non franchie','Charge traînée ou mal tenue','Reprise en avant du point de pose'] },
+    { key:'slam', re:rx('\\bslams?\\b'), titre:'Ball slam',
+      criteres:['Balle au-dessus de la tête, corps ouvert','Lancer la balle au sol avec force'],
+      norep:['Balle pas au-dessus de la tête','Balle simplement lâchée'] },
+    { key:'sled', re:rx('sled|tra[iî]neau|prowler'), titre:'Sled (traîneau)',
+      criteres:['Pousser ou tirer le traîneau sur toute la distance','Le traîneau entier passe la ligne'],
+      norep:['Traîneau pas entièrement derrière la ligne','Sortie du couloir'] },
+    { key:'bearcrawl', re:rx('bear\\s*crawl|marche.*ours'), titre:'Bear crawl',
+      criteres:['Mains et pieds au sol, genoux décollés','Distance complète'],
+      norep:['Genoux au sol','Ligne non franchie'] },
+    { key:'tire', re:rx('tire\\s*flip|pneu'), titre:'Tire flip (pneu)',
+      criteres:['Le pneu part à plat au sol','Il est retourné entièrement et retombe à plat'],
+      norep:['Pneu pas complètement retourné','Pneu qui revient du même côté'] },
+    { key:'wallsit', re:rx('wall\\s*sit|\\bchaise\\b'), titre:'Wall sit (chaise)',
+      criteres:['Dos au mur, cuisses parallèles au sol','Mains hors des cuisses','Tenir le temps demandé'],
+      norep:['Hanches au-dessus des genoux','Mains en appui sur les cuisses'] },
+    { key:'plank', re:rx('planche|plank|gainage'), titre:'Planche (gainage)',
+      criteres:['Corps droit des épaules aux talons','Tenir le temps demandé'],
+      norep:['Genou au sol','Hanches trop hautes ou qui tombent'] },
+    { key:'lsit', re:rx('\\bl.?sit\\b'), titre:'L-sit',
+      criteres:['Bras tendus, hanches pliées à angle droit','Talons à hauteur des hanches, jambes tendues'],
+      norep:['Talons sous les hanches','Pieds au sol'] },
+    { key:'hang', re:rx('dead\\s*hang|bar\\s*hang|suspension|^\\s*hang\\s*$'), titre:'Dead hang (suspension)',
+      criteres:['Suspendu à la barre, bras tendus','Tenir le temps demandé'],
+      norep:['Pieds au sol ou en appui','Une main lâche la barre'] },
+    { key:'vup', re:rx('\\bv.?ups?\\b'), titre:'V-up',
+      criteres:['En bas : bras et jambes tendus au sol','En haut : mains et pieds se touchent'],
+      norep:['Mains ne touchent pas les pieds','Épaules ou talons ne reviennent pas au sol'] },
+    { key:'hollow', re:rx('hollow|superman|arch\\s*hold'), titre:'Hollow / Superman',
+      criteres:['Bras et jambes tendus, décollés du sol','Position gardée pendant tout le mouvement'],
+      norep:['Pieds ou épaules au sol','Corps qui se plie'] },
+    { key:'climber', re:rx('mountain\\s*climb'), titre:'Mountain climbers',
+      criteres:['Position de planche, bras tendus','Genou ramené vers la poitrine, jambes alternées'],
+      norep:['Genou pas assez ramené','Hanches trop hautes'] },
+    { key:'jjack', re:rx('jumping\\s*jacks?'), titre:'Jumping jack',
+      criteres:['Mains qui se touchent au-dessus de la tête','Pieds écartés puis resserrés à chaque rep'],
+      norep:['Mains pas au-dessus de la tête','Pieds pas resserrés'] },
+    { key:'jumpsquat', re:rx('(squat|tuck).?jumps?|jump(ing)?\\s*squats?|squats?\\s*saut'), titre:'Squat jump / Tuck jump',
+      criteres:['Squat jump : hanches sous le haut des genoux en bas','Les deux pieds décollent, corps ouvert (genoux à la poitrine si tuck jump)'],
+      norep:['Descente trop courte','Pieds qui ne décollent pas'] },
+    { key:'hipthrust', re:rx('hip\\s*thrust|glute\\s*bridge|pont'), titre:'Hip thrust',
+      criteres:['Départ hanches basses','En haut : hanches ouvertes, alignées genoux-épaules'],
+      norep:['Extension des hanches incomplète'] },
+    { key:'curl', re:rx('\\bcurls?\\b'), titre:'Curl',
+      criteres:['Départ bras tendus','Charge montée jusqu’aux épaules'],
+      norep:['Bras non tendus en bas','Élan des hanches'] },
+    { key:'swim', re:rx('\\bswim|natation|\\bnage'), titre:'Natation',
+      criteres:['Parcourir la distance complète','Toucher le mur à chaque longueur'],
+      norep:['Mur non touché','Distance incomplète'] },
+    { key:'crossover', re:rx('cross.?over'), titre:'Crossover (corde croisée)',
+      criteres:['Les bras se croisent pendant le passage de corde','La corde passe sous les pieds à chaque rep'],
+      norep:['Bras non croisés','Pied touche la corde'] },
     { key:'thruster', re:rx('thruster'), titre:'Thruster',
       criteres:['Départ en front squat, hanches sous le haut des genoux en bas','Mouvement continu squat → press (pas de pause à l’épaule)','En haut : bras tendus, coudes verrouillés, barre au-dessus du centre, hanches/genoux ouverts'],
       norep:['Squat non complet (hanches au-dessus des genoux)','Coudes non verrouillés en haut','Barre finie en avant de la tête'] },
@@ -4769,16 +4891,16 @@ function _barWeightForCat(catNom, isFemmeExplicit){
     { key:'pullup', re:rx('pull.?up|traction|chin.?up|chest.?to.?bar|\\bc2b\\b|\\bctb\\b'), titre:'Traction (pull-up / C2B)',
       criteres:['Départ bras tendus (dead hang), coudes verrouillés','Pull-up : menton au-dessus de la barre','Chest-to-bar : la poitrine touche la barre'],
       norep:['Bras non tendus en bas','Menton pas au-dessus (ou poitrine ne touche pas en C2B)'] },
-    { key:'ttb', re:rx('toes.?to.?bar|\\bt2b\\b|pieds.*barre|knee.?to.?elbow|\\bk2e\\b'), titre:'Toes-to-bar',
+    { key:'ttb', re:rx('toes.?to.?bar|\\bt2b\\b|\\bttb\\b|pieds.*barre'), titre:'Toes-to-bar',
       criteres:['Départ bras tendus, hollow','Les deux pieds touchent la barre entre les mains'],
       norep:['Un seul pied touche','Les pieds ne touchent pas','Pas d’extension entre les reps'] },
     { key:'hspu', re:rx('hspu|handstand\\s*push|pompe.*poirier|poirier.*pompe'), titre:'Handstand push-up',
       criteres:['Départ appui renversé, bras verrouillés, talons au mur','En bas : la tête touche le sol (ou l’abmat)','En haut : bras tendus, hanches ouvertes, talons au mur'],
       norep:['Tête ne touche pas','Bras non verrouillés en haut','Talons quittent le mur (si requis)'] },
-    { key:'wallwalk', re:rx('wall\\s*walk|marche.*mur'), titre:'Wall walk',
+    { key:'wallwalk', re:rx('wall\\s*(walk|climb)|marche.*mur'), titre:'Wall walk',
       criteres:['Départ poitrine/cuisses au sol, mains sur la ligne','Monter les mains au mur jusqu’à la ligne haute','Redescendre contrôlé'],
       norep:['Mains ne touchent pas la ligne haute','Corps ne redescend pas au sol'] },
-    { key:'muscleup', re:rx('muscle.?up|\\bmu\\b'), titre:'Muscle-up',
+    { key:'muscleup', re:rx('muscle.?up|\\b[br]?mus?\\b'), titre:'Muscle-up',
       criteres:['Départ bras tendus (anneaux) ou sous la barre','Transition sans kip au sol','Finir en appui bras verrouillés (lockout)'],
       norep:['Pas de lockout en haut','Pieds touchent le sol (strict/ring)','Transition en plusieurs tentatives'] },
     { key:'snatch', re:rx('snatch|arrach'), titre:'Snatch (arraché)',
@@ -4787,10 +4909,10 @@ function _barWeightForCat(catNom, isFemmeExplicit){
     { key:'cleanjerk', re:rx('clean\\s*(and\\s*|&\\s*|\\+\\s*)?jerk|[ée]paul[ée].?jet[ée]|\\bc&?j\\b'), titre:'Clean & Jerk',
       criteres:['Clean : sol → épaules (front rack)','Jerk : épaules → au-dessus de la tête, bras verrouillés','Finir debout, tout verrouillé'],
       norep:['Bras non verrouillés en haut','Pas de debout final','Press-out au jerk'] },
-    { key:'clean', re:rx('\\bclean\\b|[ée]paul[ée]|power\\s*clean|hang\\s*clean|squat\\s*clean'), titre:'Clean (épaulé)',
+    { key:'clean', re:rx('\\bcleans?\\b|[ée]paul[ée]|power\\s*clean|hang\\s*clean|squat\\s*clean'), titre:'Clean (épaulé)',
       criteres:['Barre du sol aux épaules (front rack)','Réception coudes hauts','Finir debout, hanches/genoux ouverts'],
       norep:['Barre non réceptionnée en rack','Coudes bas (curl)','Debout non atteint'] },
-    { key:'jerk', re:rx('\\bjerk\\b|push\\s*jerk|split\\s*jerk|jet[ée]'), titre:'Jerk',
+    { key:'jerk', re:rx('\\bjerks?\\b|push\\s*jerk|split\\s*jerk|jet[ée]'), titre:'Jerk',
       criteres:['Barre des épaules au-dessus de la tête','Réception bras verrouillés','Finir debout, pieds alignés'],
       norep:['Bras non verrouillés','Press-out','Pieds non ramenés (split)'] },
     { key:'ohsquat', re:rx('overhead\\s*squat|\\bohs\\b'), titre:'Overhead squat',
@@ -4829,28 +4951,28 @@ function _barWeightForCat(catNom, isFemmeExplicit){
     { key:'pistol', re:rx('pistol|squat.*une\\s*jambe'), titre:'Pistol (squat 1 jambe)',
       criteres:['Descente sur une jambe, hanche sous le haut du genou','Jambe libre tendue devant','Finir debout sur une jambe'],
       norep:['Profondeur non atteinte','Jambe libre touche le sol','Appui de l’autre pied'] },
-    { key:'singleunder', re:rx('single.?under|singles?|\\bsu\\b|\\bsus\\b'), titre:'Single-under (corde simple)',
+    { key:'singleunder', re:rx('single.?under|\\bsingles\\b|corde.*saut|saut.*corde|jump\\s*rope|\\bsu\\b|\\bsus\\b'), titre:'Single-under (corde simple)',
       criteres:['La corde passe UNE fois sous les pieds par saut','Saut à la corde classique'],
       norep:['Pied touche la corde','Saut non effectué'] },
     { key:'dubs', re:rx('double.?under|\\bdus?\\b'), titre:'Double-under',
       criteres:['La corde passe DEUX fois sous les pieds par saut','Un seul saut par double passage'],
       norep:['La corde ne passe qu’une fois (single)','Pied touche la corde'] },
-    { key:'rowerg', re:rx('\\brow\\b|rameur|row\\s*erg'), titre:'Rameur (row)',
+    { key:'rowerg', re:rx('\\brow(er|ing)?\\b|rameur|row\\s*erg'), titre:'Rameur (row)',
       criteres:['Atteindre la distance / les calories au moniteur','Le moniteur fait foi'], norep:['Objectif moniteur non atteint'] },
-    { key:'bikeerg', re:rx('bike\\s*erg|assault\\s*bike|air\\s*bike|\\bbike\\b|v[ée]lo'), titre:'Bike erg / Assault bike',
+    { key:'bikeerg', re:rx('bike\\s*erg|assault\\s*bike|air\\s*bike|bike\\b|v[ée]lo'), titre:'Bike erg / Assault bike',
       criteres:['Atteindre les calories / la distance au moniteur','Le moniteur fait foi'], norep:['Objectif moniteur non atteint'] },
     { key:'skierg', re:rx('ski\\s*erg|\\bski\\b'), titre:'Ski erg',
       criteres:['Atteindre la distance / les calories au moniteur','Le moniteur fait foi'], norep:['Objectif moniteur non atteint'] },
-    { key:'run', re:rx('\\brun\\b|course|\\bcourir\\b'), titre:'Course (run)',
+    { key:'run', re:rx('\\brun(s|ning|ner)?\\b|course|\\bcourir\\b'), titre:'Course (run)',
       criteres:['Parcourir la distance complète balisée','Franchir la ligne / le demi-tour'], norep:['Demi-tour ou ligne non franchis'] },
     { key:'ropeclimb', re:rx('rope\\s*climb|mont[ée]e?.*corde|legless'), titre:'Rope climb (corde)',
       criteres:['Toucher la marque en haut (hauteur réglementaire)','Legless : sans les jambes si requis','Descente contrôlée'],
       norep:['Marque haute non touchée','Usage des jambes sur un legless'] },
-    { key:'airsquat', re:rx('air\\s*squat|\\bsquat\\b'), titre:'Air squat',
+    { key:'airsquat', re:rx('air\\s*squat|\\bsquats?\\b'), titre:'Air squat',
       criteres:['En bas : hanches sous le haut des genoux','En haut : hanches et genoux ouverts','Talons au sol, dos gainé'],
       norep:['Profondeur non atteinte','Debout non verrouillé en haut'] }
   ];
-  function _cfStandard(nom){ if(!nom) return null; var s=String(nom); for(var i=0;i<STD.length;i++){ if(STD[i].re.test(s)) return STD[i]; } return null; }
+  function _cfStandard(nom){ if(!nom) return null; var s=String(nom); for(var i=0;i<STD.length;i++){ if(STD[i].re.test(s)) return STD[i]; } return s.trim() ? GENERAL : null; }
   global._cfStandard = _cfStandard; global._CF_STANDARDS = STD;
 })(window);
 
@@ -7608,7 +7730,7 @@ function renderMatZone(z, mat){
       html+='<div style="margin-bottom:14px;">'
         +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;padding-bottom:5px;border-bottom:1px solid #F1F5F9;">'
           +'<span style="background:#EFF7FF;color:var(--blue);border:1px solid #BFDBFE;border-radius:5px;padding:2px 8px;font-size:10px;font-weight:800;">WOD '+(WODS.indexOf(w)+1)+'</span>'
-          +'<span style="font-size:13px;font-weight:900;color:var(--ink);">'+(w.nom||'Sans nom')+'</span>'
+          +'<span style="font-size:13px;font-weight:900;color:var(--ink);">'+escHtml(w.nom||'Sans nom')+'</span>'
           +'<span style="font-size:9px;color:#888;background:#F1F5F9;border-radius:4px;padding:1px 6px;">'+formatType(w)+'</span>'
         +'</div>';
 
@@ -7617,7 +7739,7 @@ function renderMatZone(z, mat){
         html+='<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:7px;border:1px solid '+(warn?'#FED7AA':'#E2E8F0')+';background:'+(warn?'#FFF7ED':'#F8FAFC')+';margin-bottom:3px;">'
           +'<span style="font-size:16px;width:22px;text-align:center;flex-shrink:0;">'+item.ico+'</span>'
           +'<div style="flex:1;min-width:0;">'
-            +'<div style="font-size:12px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+item.name+'</div>'
+            +'<div style="font-size:12px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escHtml(item.name)+'</div>'
             +'<div style="font-size:9px;color:#888;margin-top:1px;">'+item.detail+'</div>'
           +'</div>'
           +'<div style="text-align:right;flex-shrink:0;">'
@@ -8446,7 +8568,7 @@ function updateHeader(){
   document.getElementById("print-jour-title").textContent=nom+" – Fiche Pointage";
   document.getElementById("print-jour-sub").textContent="Jour "+activeJourDay;
   var pb=document.getElementById("print-ben-select");
-  if(pb){pb.innerHTML="";BENEVOLES.forEach(function(b){pb.innerHTML+='<option value="'+b.id+'">'+b.prenom+" "+b.nom+'</option>';});}
+  if(pb){pb.innerHTML="";BENEVOLES.forEach(function(b){pb.innerHTML+='<option value="'+b.id+'">'+escHtml(b.prenom)+" "+escHtml(b.nom)+'</option>';});}
   var mp=document.getElementById("m-pref-station");
   // Remplir select lié avec
   var ml=document.getElementById("m-linked");
@@ -8454,7 +8576,7 @@ function updateHeader(){
     var curId=editBenId||null;
     ml.innerHTML='<option value="">— Aucun lien —</option>'
       +BENEVOLES.filter(function(x){return x.id!==curId;}).map(function(x){
-        return'<option value="'+x.id+'">'+x.prenom+' '+x.nom+'</option>';
+        return'<option value="'+x.id+'">'+escHtml(x.prenom)+' '+escHtml(x.nom)+'</option>';
       }).join('');
   }
   if(mp){var cv=mp.value;mp.innerHTML='<option value="">Aucune</option>';STATIONS.forEach(function(s){mp.innerHTML+='<option value="'+s.name+'">'+s.name+'</option>';});if(cv)mp.value=cv;}
@@ -8842,7 +8964,7 @@ function renderPlanningView(){
     var jBadge='<span class="day-badge '+joursClass(b.jours)+'" style="font-size:9px;padding:1px 5px">'+joursLabel(b.jours)+'</span>';
     return'<tr style="'+(isAbsent?"opacity:.35":"")+'">'
       +'<td class="center" style="color:#bbb">'+(i+1)+'</td>'
-      +'<td class="bold">'+b.prenom+' '+b.nom+(b.isAthlete?' <span style="background:#4A148C;color:#fff;border-radius:3px;padding:0 4px;font-size:9px">🏃</span>':'')+(isAbsent?' <span style="background:#1E88E5;color:#fff;border-radius:3px;padding:0 4px;font-size:9px">ABS</span>':'')+'</td>'
+      +'<td class="bold">'+escHtml(b.prenom)+' '+escHtml(b.nom)+(b.isAthlete?' <span style="background:#4A148C;color:#fff;border-radius:3px;padding:0 4px;font-size:9px">🏃</span>':'')+(isAbsent?' <span style="background:#1E88E5;color:#fff;border-radius:3px;padding:0 4px;font-size:9px">ABS</span>':'')+'</td>'
       +'<td class="'+qClass(b.qualif)+' center bold">'+b.qualif+'</td>'
       +'<td class="center" style="font-size:10px;color:'+slotColor(b.slot)+'">'+slotEmoji(b.slot)+' '+b.slot+'</td>'
       +'<td class="center">'+jBadge+'</td>'
@@ -9741,7 +9863,7 @@ function renderJourView(){
     var athNote=b.isAthlete?'<span class="badge bg-course" style="font-size:9px;margin-left:4px">🏃 '+(b.wave||"")+(b.raceDay==="12"?" J1&J2":b.raceDay==="1"?" J1":" J2")+'</span>':"";
     return'<div style="background:'+bg+';border-radius:9px;padding:11px 14px;border:2px solid '+bc+'">'
       +'<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">'
-      +'<div style="flex:1;min-width:100px"><div style="font-weight:800;font-size:13px">'+b.prenom+' '+b.nom+athNote+'</div>'
+      +'<div style="flex:1;min-width:100px"><div style="font-weight:800;font-size:13px">'+escHtml(b.prenom)+' '+escHtml(b.nom)+athNote+'</div>'
       +'<div style="font-size:10px;color:#666;margin-top:1px">'+(b.tel||b.email||"—")+'</div></div>'
       +'<span class="day-badge '+joursClass(b.jours)+'" style="font-size:9px">'+joursLabel(b.jours)+'</span>'
       +'<span style="font-size:10px;color:'+slotColor(b.slot)+'">'+slotEmoji(b.slot)+' '+b.slot+'</span>'
@@ -9763,7 +9885,7 @@ function renderJourView(){
   document.getElementById("absents-list").innerHTML=absents.map(function(b){
     var dayR=day===1?(RESULT&&RESULT.day1):( RESULT&&RESULT.day2);
     var stas=dayR?(dayR.benPlanning.find(function(x){return x.id===b.id;})||{planning:[]}).planning.filter(function(p){return p.type==="station";}).map(function(p){return p.station.name;}).join(", ")||"—":"—";
-    return'<div style="display:flex;align-items:center;gap:7px;background:#fde8e8;border-radius:6px;padding:6px 10px;margin-bottom:4px"><span style="font-weight:700;font-size:11px">'+b.prenom+' '+b.nom+'</span><span style="font-size:9px;color:'+slotColor(b.slot)+'">'+slotEmoji(b.slot)+' '+b.slot+'</span><span style="font-size:10px;color:#666">→ '+stas+'</span></div>';
+    return'<div style="display:flex;align-items:center;gap:7px;background:#fde8e8;border-radius:6px;padding:6px 10px;margin-bottom:4px"><span style="font-weight:700;font-size:11px">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'</span><span style="font-size:9px;color:'+slotColor(b.slot)+'">'+slotEmoji(b.slot)+' '+b.slot+'</span><span style="font-size:10px;color:#666">→ '+stas+'</span></div>';
   }).join("");
   // Suggestions remplacement
   var suggs=buildReplacementSuggestions(day);
@@ -9773,10 +9895,10 @@ function renderJourView(){
       ra.style.display="block";
       rl.innerHTML=suggs.map(function(s){
         var cands=s.candidates.length
-          ?s.candidates.map(function(c){return'<span style="background:#fff8e0;border:1px solid #FF980066;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:700;color:#FF9800;margin:2px;display:inline-block">'+c.prenom+' '+c.nom+' (Q'+c.qualif+')</span>';}).join("")
+          ?s.candidates.map(function(c){return'<span style="background:#fff8e0;border:1px solid #FF980066;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:700;color:#FF9800;margin:2px;display:inline-block">'+escHtml(c.prenom)+' '+escHtml(c.nom)+' (Q'+c.qualif+')</span>';}).join("")
           :'<span style="color:#666;font-size:10px">Aucun remplaçant qualifié disponible</span>';
         return'<div style="background:#e8e8e2;border-radius:7px;padding:8px 11px;margin-bottom:6px;border-left:3px solid #FF9800">'
-          +'<div style="font-size:11px;margin-bottom:4px"><strong style="color:#2196F3">'+s.absent.prenom+' '+s.absent.nom+'</strong>'
+          +'<div style="font-size:11px;margin-bottom:4px"><strong style="color:#2196F3">'+escHtml(s.absent.prenom)+' '+escHtml(s.absent.nom)+'</strong>'
           +' absent · <span style="color:#666">'+s.slot+'</span> → <strong style="color:#FF9800">'+s.station.name+'</strong></div>'
           +'<div style="font-size:10px;color:#666;margin-bottom:4px">Remplaçants potentiels :</div><div>'+cands+'</div></div>';
       }).join("");
@@ -9878,7 +10000,7 @@ function renderStatsView(){
     var cs2=parseTime(document.getElementById("comp-start").value||"08:00"),ce2=parseTime(document.getElementById("comp-end").value||"18:00"),dur2=ce2-cs2||1;
     document.getElementById("stat-athletes-chart").innerHTML=athletes.map(function(b){
       var rd=b.raceDay==="12"?"J1&J2":b.raceDay==="1"?"Jour 1":"Jour 2";
-      return'<div style="margin-bottom:8px;background:#F0F9FF;border-radius:6px;padding:8px 10px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-weight:700;font-size:11px">'+b.prenom+' '+b.nom+'</span><span style="font-size:10px;color:#555">#'+(b.dossard||"—")+'</span><span class="day-badge '+(b.raceDay==="12"?"day12":b.raceDay==="1"?"day1":"day2")+'" style="font-size:9px">'+rd+'</span>'+(b.wave?'<span style="background:#EDE7F6;color:#6A1B9A;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:700">'+b.wave+'</span>':'')+'</div></div>';
+      return'<div style="margin-bottom:8px;background:#F0F9FF;border-radius:6px;padding:8px 10px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-weight:700;font-size:11px">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'</span><span style="font-size:10px;color:#555">#'+(b.dossard||"—")+'</span><span class="day-badge '+(b.raceDay==="12"?"day12":b.raceDay==="1"?"day1":"day2")+'" style="font-size:9px">'+rd+'</span>'+(b.wave?'<span style="background:#EDE7F6;color:#6A1B9A;border-radius:4px;padding:2px 7px;font-size:10px;font-weight:700">'+b.wave+'</span>':'')+'</div></div>';
     }).join("");
   }
   // ── STATS REPAS (toujours affichées) ──
@@ -9947,7 +10069,7 @@ function renderStatsView(){
         var repBadge=b.repas&&b.repas!=="Non renseigné"?'<span style="background:#fff3e0;color:#E65100;border-radius:3px;padding:1px 5px;font-size:9px">'+b.repas+'</span>':'';
         var tsBadge=b.tshirt?'<span style="background:#e3f2fd;color:var(--blue);border-radius:3px;padding:1px 5px;font-size:9px">'+b.tshirt+'</span>':'';
         return'<div style="background:#EBF0FA;border-left:3px solid '+col+';border-radius:5px;padding:7px 10px">'
-          +'<div style="font-weight:700;font-size:12px">'+b.prenom+' '+b.nom+'</div>'
+          +'<div style="font-weight:700;font-size:12px">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'</div>'
           +'<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px">'+jBadge+repBadge+tsBadge+'</div>'
           +(b.email?'<div style="font-size:10px;color:#888;margin-top:2px">'+b.email+'</div>':'')
           +'</div>';
@@ -10022,7 +10144,7 @@ function renderStatsView(){
     el.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px">'
       +hjs.map(function(b){
         var n=hc[String(b.id)]||0;
-        return '<div class="stat-bar-wrap"><span class="stat-label" style="font-size:9px">'+b.prenom+' '+b.nom+'<br><span style="color:#888;font-size:8px">'+joursLabel(b.jours)+'</span></span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:'+(n/maxH*100)+'%;background:#6A1B9A">👑 '+n+' heats</div></div><span class="stat-val" style="color:#555">'+n+'</span></div>';
+        return '<div class="stat-bar-wrap"><span class="stat-label" style="font-size:9px">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'<br><span style="color:#888;font-size:8px">'+joursLabel(b.jours)+'</span></span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:'+(n/maxH*100)+'%;background:#6A1B9A">👑 '+n+' heats</div></div><span class="stat-val" style="color:#555">'+n+'</span></div>';
       }).join("")
       +'</div>';
   })();
@@ -10819,7 +10941,7 @@ function editBen(id){
     if(ml){
       ml.innerHTML='<option value="">— Aucun lien —</option>';
       BENEVOLES.filter(function(x){return x.id!==id;}).forEach(function(x){
-        ml.innerHTML+='<option value="'+x.id+'">'+x.prenom+' '+x.nom+'</option>';
+        ml.innerHTML+='<option value="'+x.id+'">'+escHtml(x.prenom)+' '+escHtml(x.nom)+'</option>';
       });
       ml.value=b.linkedId||"";
     }
@@ -11009,7 +11131,7 @@ function openPrintModal(){
   if(pb){
     pb.innerHTML="";
     (BENEVOLES||[]).forEach(function(b){
-      pb.innerHTML+='<option value="'+b.id+'">'+(b.prenom||'')+" "+(b.nom||'')+'</option>';
+      pb.innerHTML+='<option value="'+b.id+'">'+escHtml(b.prenom)+" "+escHtml(b.nom)+'</option>';
     });
   }
 }
@@ -11202,13 +11324,13 @@ function printIndividual(){
       + '🏁 Aucun heat à juger assigné pour ce bénévole</div>';
   }
 
-  var html = '<html><head><meta charset="UTF-8"><title>Fiche bénévole · '+b.prenom+' '+b.nom+'</title>'
+  var html = '<html><head><meta charset="UTF-8"><title>Fiche bénévole · '+escHtml(b.prenom)+' '+escHtml(b.nom)+'</title>'
     +'<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:"Segoe UI",Arial,sans-serif;padding:20px;background:#fff}@media print{@page{size:A4;margin:10mm}}</style>'
     +'</head><body>'+_printHeaderHtml({sub:'Fiche bénévole'})
     +'<div style="font-family:\'Segoe UI\',Arial,sans-serif;max-width:620px;margin:0 auto">'
     +'<div style="background:#1A3A6B;color:#fff;padding:16px 20px;border-radius:10px;margin-bottom:16px;display:flex;align-items:center;gap:14px">'
     +  '<div style="width:46px;height:46px;border-radius:10px;background:linear-gradient(135deg,#1E88E5,#42A5F5);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">👤</div>'
-    +  '<div><div style="font-size:18px;font-weight:900">'+b.prenom+' '+b.nom+'</div>'
+    +  '<div><div style="font-size:18px;font-weight:900">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'</div>'
     +    '<div style="font-size:11px;opacity:.7">'+nom_ev+' · Fiche bénévole</div></div>'
     +'</div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;font-size:11px">'
@@ -11241,7 +11363,7 @@ function printBenevolesList(){
     var jours = b.jours==='12'?'J1+J2':b.jours==='2'?'J2':'J1';
     var bg = i%2===0?'#fff':'#F8FAFF';
     return '<tr style="background:'+bg+'">'
-      +'<td style="padding:5px 8px;border:1px solid #e2e8f0;font-weight:700">'+b.prenom+' '+b.nom+'</td>'
+      +'<td style="padding:5px 8px;border:1px solid #e2e8f0;font-weight:700">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'</td>'
       +'<td style="padding:5px 8px;border:1px solid #e2e8f0;text-align:center">'+jours+'</td>'
       +'<td style="padding:5px 8px;border:1px solid #e2e8f0">'+(b.slot||'—')+'</td>'
       +'<td style="padding:5px 8px;border:1px solid #e2e8f0;font-size:10px">'+(b.role||'—')+'</td>'
@@ -11304,7 +11426,7 @@ function printBenevolesPlanning(filterFn){
     body+='<table><thead><tr><th class="nm">Bénévole</th><th>Zone</th><th>Dispo J1</th><th>Dispo J2</th><th>Rotation J1</th><th>Rotation J2</th></tr></thead><tbody>';
     list.forEach(function(b){
       var r=rot[String(b.id)]||{};
-      body+='<tr><td class="nm">'+((b.prenom||'')+' '+(b.nom||''))+(b.isAthlete?' <span class="ath">🏃</span>':'')+'</td>'
+      body+='<tr><td class="nm">'+escHtml((b.prenom||'')+' '+(b.nom||''))+(b.isAthlete?' <span class="ath">🏃</span>':'')+'</td>'
         +'<td>'+(b.zoneAssign?('Z'+b.zoneAssign):'Toutes')+'</td>'
         +'<td>'+dispo(b.slotJ1)+'</td><td>'+dispo(b.slotJ2)+'</td>'
         +'<td class="rot">'+((r.j1&&r.j1.length)?r.j1.join('<br>'):'<span class="e">—</span>')+'</td>'
@@ -11393,7 +11515,7 @@ function buildPlanningHTML(b){
   var cs2El=document.getElementById("comp-start2"),ce2El=document.getElementById("comp-end2");
   var cs2=cs2El?cs2El.value||cs:cs,ce2=ce2El?ce2El.value||ce:ce;
   var judgeRows = getJudgeAssignmentRows(b.id);
-  var html='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Planning '+b.prenom+' '+b.nom+'</title>'
+  var html='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Planning '+escHtml(b.prenom)+' '+escHtml(b.nom)+'</title>'
     +'<style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:Arial,sans-serif;background:#fff;color:#222;font-size:13px;}'
     +'@media print{body{margin:0;}@page{size:A4;margin:12mm 14mm;}}</style></head><body>'+_printHeaderHtml({sub:'Planning'})
     +'<div style="max-width:680px;margin:0 auto;padding:24px 20px">'
@@ -11401,7 +11523,7 @@ function buildPlanningHTML(b){
     +'<div style="width:50px;height:50px;background:rgba(255,255,255,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;flex-shrink:0">K</div>'
     +'<div><div style="font-size:20px;font-weight:900;letter-spacing:2px">'+nom_ev+'</div>'
     +'<div style="font-size:11px;opacity:.85;margin-top:2px">Planning bénévole personnel · Confidentiel</div></div>'
-    +'<div style="margin-left:auto;text-align:right"><div style="font-size:14px;font-weight:800">'+b.prenom+' '+b.nom+'</div>'
+    +'<div style="margin-left:auto;text-align:right"><div style="font-size:14px;font-weight:800">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'</div>'
     +'<div style="font-size:10px;opacity:.8;margin-top:2px">Imprimé le '+new Date().toLocaleDateString("fr-FR")+'</div></div></div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px">'
     +'<div style="background:#F0F9FF;border-radius:8px;padding:12px">'
@@ -11517,7 +11639,7 @@ function renderMailList(){
     var hasEmail = !!b.email;
     var bg       = sent ? '#F0FDF4' : hasEmail ? '#fff' : '#FFF5F5';
     var borderL  = sent ? '#16A34A' : hasEmail ? '#BFDBFE' : '#FCA5A5';
-    return '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #F1F5F9;background:'+bg+';border-left:3px solid '+borderL+'">'      + '<div style="flex:1;min-width:0">'      +   '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'      +     '<span style="font-size:12px;font-weight:800;color:#1A3A6B">'+b.prenom+' '+b.nom+'</span>'      +     (b.role ? '<span style="font-size:9px;background:#E0F2FE;color:#0369A1;border-radius:4px;padding:1px 6px;font-weight:700">'+b.role+'</span>' : '')      +     (b.isAthlete ? '<span style="font-size:9px;background:#F3E8FF;color:var(--purple);border-radius:4px;padding:1px 6px;font-weight:700">Athlète</span>' : '')      +     (sent ? '<span style="font-size:9px;background:#DCFCE7;color:#16A34A;border-radius:4px;padding:1px 6px;font-weight:700">✓ Envoyé</span>' : '')      +   '</div>'      +   '<div style="font-size:10px;color:var(--ink2);margin-top:3px">'      +     (hasEmail ? '<a href="mailto:'+b.email+'" style="color:var(--blue);text-decoration:none">'+b.email+'</a>' : '<span style="color:#EF4444;font-weight:700">Aucun email</span>')      +     ' · '+joursLabel(b.jours)+' · '+(b.slot||'—')      +   '</div>'      + '</div>'      + '<div style="display:flex;gap:5px;flex-shrink:0">'      +   '<button style="padding:5px 10px;font-size:10px;font-weight:700;border-radius:6px;border:1px solid rgba(77,166,255,.2);background:#EFF7FF;color:var(--blue);cursor:pointer" onclick="sendMailTo('+b.id+')">📄 PDF</button>'      +   (hasEmail ? '<button style="padding:5px 10px;font-size:10px;font-weight:700;border-radius:6px;border:none;background:linear-gradient(135deg,#1565C0,#1E88E5);color:#fff;cursor:pointer" onclick="mailtoBenevole('+b.id+')">📧 Mail</button>' : '')      +   (!sent ? '<button style="padding:5px 10px;font-size:10px;font-weight:700;border-radius:6px;border:1.5px solid #BBF7D0;background:#F0FDF4;color:#16A34A;cursor:pointer" onclick="markMailSent('+b.id+')" title="Marquer comme envoyé">✓</button>' : '')      + '</div>'      + '</div>';
+    return '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #F1F5F9;background:'+bg+';border-left:3px solid '+borderL+'">'      + '<div style="flex:1;min-width:0">'      +   '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'      +     '<span style="font-size:12px;font-weight:800;color:#1A3A6B">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'</span>'      +     (b.role ? '<span style="font-size:9px;background:#E0F2FE;color:#0369A1;border-radius:4px;padding:1px 6px;font-weight:700">'+b.role+'</span>' : '')      +     (b.isAthlete ? '<span style="font-size:9px;background:#F3E8FF;color:var(--purple);border-radius:4px;padding:1px 6px;font-weight:700">Athlète</span>' : '')      +     (sent ? '<span style="font-size:9px;background:#DCFCE7;color:#16A34A;border-radius:4px;padding:1px 6px;font-weight:700">✓ Envoyé</span>' : '')      +   '</div>'      +   '<div style="font-size:10px;color:var(--ink2);margin-top:3px">'      +     (hasEmail ? '<a href="mailto:'+b.email+'" style="color:var(--blue);text-decoration:none">'+b.email+'</a>' : '<span style="color:#EF4444;font-weight:700">Aucun email</span>')      +     ' · '+joursLabel(b.jours)+' · '+(b.slot||'—')      +   '</div>'      + '</div>'      + '<div style="display:flex;gap:5px;flex-shrink:0">'      +   '<button style="padding:5px 10px;font-size:10px;font-weight:700;border-radius:6px;border:1px solid rgba(77,166,255,.2);background:#EFF7FF;color:var(--blue);cursor:pointer" onclick="sendMailTo('+b.id+')">📄 PDF</button>'      +   (hasEmail ? '<button style="padding:5px 10px;font-size:10px;font-weight:700;border-radius:6px;border:none;background:linear-gradient(135deg,#1565C0,#1E88E5);color:#fff;cursor:pointer" onclick="mailtoBenevole('+b.id+')">📧 Mail</button>' : '')      +   (!sent ? '<button style="padding:5px 10px;font-size:10px;font-weight:700;border-radius:6px;border:1.5px solid #BBF7D0;background:#F0FDF4;color:#16A34A;cursor:pointer" onclick="markMailSent('+b.id+')" title="Marquer comme envoyé">✓</button>' : '')      + '</div>'      + '</div>';
   }).join('') : '<div style="text-align:center;padding:30px;color:var(--ink2);font-size:12px">Aucun bénévole dans ce filtre</div>';
 }
 
@@ -11543,7 +11665,7 @@ function renderMailCenter(){
     return '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #F1F5F9;background:#fff;">'
       + '<div style="flex:1;min-width:0">'
       +   '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'
-      +     '<span style="font-size:12px;font-weight:800;color:#1A3A6B">'+b.prenom+' '+b.nom+'</span>'
+      +     '<span style="font-size:12px;font-weight:800;color:#1A3A6B">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'</span>'
       +     (b.role ? '<span style="font-size:9px;background:#E0F2FE;color:#0369A1;border-radius:4px;padding:1px 6px;font-weight:700">'+b.role+'</span>' : '')
       +     (b.isAthlete ? '<span style="font-size:9px;background:#F3E8FF;color:var(--purple);border-radius:4px;padding:1px 6px;font-weight:700">Athlète</span>' : '')
       +   '</div>'
@@ -11831,7 +11953,7 @@ function renderPrintCenter(){
   if(sel){
     sel.innerHTML = '';
     (BENEVOLES||[]).forEach(function(b){
-      sel.innerHTML += '<option value="'+b.id+'">'+(b.prenom||'')+' '+(b.nom||'')+'</option>';
+      sel.innerHTML += '<option value="'+b.id+'">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'</option>';
     });
   }
   // ★ Remplir le menu des WODs pour les scorecards
@@ -11840,7 +11962,7 @@ function renderPrintCenter(){
     wsel.innerHTML = '';
     (WODS||[]).forEach(function(w){
       var zlbl = w.zone ? (' · Z'+w.zone) : '';
-      wsel.innerHTML += '<option value="'+(w.id||'')+'">'+(w.nom||w.name||'WOD')+zlbl+'</option>';
+      wsel.innerHTML += '<option value="'+(w.id||'')+'">'+escHtml(w.nom||w.name||'WOD')+zlbl+'</option>';
     });
     if(!(WODS||[]).length) wsel.innerHTML = '<option value="">Aucun WOD créé</option>';
   }
@@ -13926,7 +14048,7 @@ function renderCatSidebar(){
       +'transition:all .12s;">'
       +'<div style="width:10px;height:10px;border-radius:3px;background:'+cat.couleur+';flex-shrink:0;box-shadow:0 1px 4px '+cat.couleur+'66;"></div>'
       +'<div style="flex:1;min-width:0;">'
-        +'<div style="font-size:12px;font-weight:800;color:'+(isActive?'#E2E8F0':'#94A3B8')+';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+cat.nom+'</div>'
+        +'<div style="font-size:12px;font-weight:800;color:'+(isActive?'#E2E8F0':'#94A3B8')+';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+escHtml(cat.nom)+'</div>'
         +'<div style="font-size:9px;color:var(--ink2);margin-top:2px;display:flex;align-items:center;gap:5px;">'
           +'<span style="color:'+zColor+'">'+categoryZoneLabel(cat)+'</span>'
           +' · <span>'+total+' éq.</span>'
@@ -15819,7 +15941,7 @@ function catTeamChipHtml(catId, t){
   return '<span class="cat-team-chip" data-teamid="'+escHtml(String(t.id))+'" style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px 4px 8px;background:var(--s2,#F5F8FF);border:1px solid var(--brd2);border-radius:20px;font-size:11px;font-weight:700;color:var(--ink);">'
     +'<span style="width:6px;height:6px;border-radius:50%;background:'+col+';flex-shrink:0;"></span>'
     +escHtml(t.nom)
-    +'<button onclick="removeTeamById('+catId+','+JSON.stringify(String(t.id))+')" title="Retirer" style="background:none;border:none;color:var(--mid);cursor:pointer;font-size:14px;line-height:1;padding:0;">×</button>'
+    +'<button onclick="removeTeamById('+catId+','+escHtml(JSON.stringify(String(t.id)))+')" title="Retirer" style="background:none;border:none;color:var(--mid);cursor:pointer;font-size:14px;line-height:1;padding:0;">×</button>'
     +'</span>';
 }
 
@@ -17781,7 +17903,7 @@ function renderHeatsTable(heats){
     var row = '<tr>'
       + '<td class="center bold" style="background:'+h.catCouleur+';color:#fff;font-size:13px">#'+h.globalNum+'</td>'
       + '<td style="background:'+catBg+'">'
-      + '<div style="font-weight:800;font-size:11px;color:'+h.catCouleur+'">'+h.catNom+'</div>'
+      + '<div style="font-weight:800;font-size:11px;color:'+h.catCouleur+'">'+escHtml(h.catNom)+'</div>'
       + '<div style="font-size:9px;color:#888">Heat '+getHeatDisplayNum(h)+'</div>'
       + '</td>';
 
@@ -17793,7 +17915,7 @@ function renderHeatsTable(heats){
         row += '<td style="background:#f5f5f5;color:#bbb;font-size:10px;text-align:center;font-style:italic">vide</td>';
       } else {
         row += '<td style="background:'+h.catCouleur+'15;text-align:center">'
-          + '<div style="font-weight:700;font-size:11px;color:'+h.catCouleur+'">'+slot.team.nom+'</div>'
+          + '<div style="font-weight:700;font-size:11px;color:'+h.catCouleur+'">'+escHtml(slot.team.nom)+'</div>'
           + '</td>';
       }
     }
@@ -17821,19 +17943,19 @@ function renderJugesPlanning(){
       + '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px">'
       + '<thead><tr><th style="background:#1E88E5;color:#fff;padding:6px 10px;text-align:left">WOD</th>'
       + heat.slots.filter(function(s){return !s.empty;}).map(function(s){
-          return '<th style="background:#1E88E520;padding:6px 10px;text-align:center;color:var(--ink);font-weight:700">L'+s.ligne+'<br><span style="font-size:9px;font-weight:500">'+s.team.nom+'</span></th>';
+          return '<th style="background:#1E88E520;padding:6px 10px;text-align:center;color:var(--ink);font-weight:700">L'+s.ligne+'<br><span style="font-size:9px;font-weight:500">'+escHtml(s.team.nom)+'</span></th>';
         }).join('')
       + '</tr></thead><tbody>'
       + wods.map(function(wod,wi){
           var bg = wi%2===0?'#f8fbff':'#fff';
           return '<tr style="background:'+bg+'">'
-            + '<td style="padding:6px 10px;font-weight:700;color:var(--blue);border-bottom:1px solid #e0e8ff">'+wod.name+'</td>'
+            + '<td style="padding:6px 10px;font-weight:700;color:var(--blue);border-bottom:1px solid #e0e8ff">'+escHtml(wod.name)+'</td>'
             + heat.slots.filter(function(s){return !s.empty;}).map(function(s){
                 // Assign juge: pick from available pool by rotation
                 var jugeIdx = (wi + s.ligne - 1) % juges.length;
                 var juge = juges[jugeIdx];
                 return '<td style="padding:6px 10px;text-align:center;border-bottom:1px solid #e0e8ff">'
-                  + (juge ? '<span style="font-size:10px;font-weight:600;color:#333">'+juge.prenom+' '+juge.nom+'</span>' : '<span style="color:#bbb">—</span>')
+                  + (juge ? '<span style="font-size:10px;font-weight:600;color:#333">'+escHtml(juge.prenom)+' '+escHtml(juge.nom)+'</span>' : '<span style="color:#bbb">—</span>')
                   + '</td>';
               }).join('')
             + '</tr>';
@@ -17965,8 +18087,8 @@ function renderZonesList(){
   if(!ZONES.length){el.innerHTML='<span style="color:#aaa;font-size:11px;font-style:italic">Aucune zone</span>';return;}
   el.innerHTML = ZONES.map(function(z){
     return '<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(77,166,255,.08);border:1px solid #90CAF9;border-radius:8px;padding:6px 12px">'
-      +'<span style="font-weight:700;font-size:12px;color:#1E88E5">📍 '+z.nom+'</span>'
-      +'<input value="'+z.nom+'" onchange="renameZone('+z.id+',this.value)" style="background:transparent;border:none;outline:none;font-weight:700;font-size:12px;color:var(--blue);width:'+(z.nom.length+1)+'ch;font-family:inherit">'
+      +'<span style="font-weight:700;font-size:12px;color:#1E88E5">📍 '+escHtml(z.nom)+'</span>'
+      +'<input value="'+escHtml(z.nom)+'" onchange="renameZone('+z.id+',this.value)" style="background:transparent;border:none;outline:none;font-weight:700;font-size:12px;color:var(--blue);width:'+(z.nom.length+1)+'ch;font-family:inherit">'
       +'<button onclick="deleteZone('+z.id+')" style="background:none;border:none;color:#EF5350;cursor:pointer;font-size:14px;padding:0">×</button>'
       +'</div>';
   }).join('');
@@ -17993,7 +18115,7 @@ function renderWodsList(){
     + WODS.map(function(w,i){
       return '<div style="display:flex;align-items:center;gap:8px;background:#EBF0FA;border:1px solid var(--brd2);border-radius:8px;padding:8px 12px">'
         +'<span style="background:#1E88E5;color:#fff;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700;flex-shrink:0">WOD '+(i+1)+'</span>'
-        +'<input value="'+w.nom+'" onchange="renameWod('+w.id+',\'nom\',this.value)" style="flex:2;background:transparent;border:none;border-bottom:1px dashed #90CAF9;outline:none;font-weight:700;font-size:12px;color:var(--ink);font-family:inherit;padding:2px 4px">'
+        +'<input value="'+escHtml(w.nom)+'" onchange="renameWod('+w.id+',\'nom\',this.value)" style="flex:2;background:transparent;border:none;border-bottom:1px dashed #90CAF9;outline:none;font-weight:700;font-size:12px;color:var(--ink);font-family:inherit;padding:2px 4px">'
         +'<input value="'+(w.desc||'')+'" placeholder="Description courte..." onchange="renameWod('+w.id+',\'desc\',this.value)" style="flex:3;background:transparent;border:none;border-bottom:1px dashed #ccc;outline:none;font-size:11px;color:#666;font-family:inherit;padding:2px 4px">'
         +'<input type="number" min="1" max="'+Math.max(1,WODS.length)+'" value="'+(i+1)+'" onchange="setWodOrderIndex('+w.id+',parseInt(this.value)||1)" title="Ordre du WOD" style="width:54px;background:#fff;border:1px solid var(--brd2);border-radius:6px;padding:6px 4px;font-family:var(--fm);font-size:12px;font-weight:900;color:var(--blue);text-align:center;outline:none">'
         +'<button onclick="deleteWod('+w.id+')" style="background:none;border:none;color:#EF5350;cursor:pointer;font-size:16px;flex-shrink:0">×</button>'
@@ -19378,7 +19500,7 @@ function renderPlanSidebar(){
         }).length;
         return '<div class="plan-cat-pill'+(_planCatId===cat.id?' active':'')+'" onclick="setPlanCat('+cat.id+')">'
           + '<div class="plan-cat-pill-dot" style="background:'+cat.couleur+'"></div>'
-          + '<div class="plan-cat-pill-name">'+cat.nom+'</div>'
+          + '<div class="plan-cat-pill-name">'+escHtml(cat.nom)+'</div>'
           + '<span class="plan-cat-pill-count">'+heatsForCat+'</span>'
           + '</div>';
       }).join('');
@@ -19549,7 +19671,7 @@ function renderPlanContent(){
           html += '<td style="padding:7px 10px;vertical-align:middle">'
             +'<div style="display:flex;align-items:center;gap:8px;min-width:0">'
             +    '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:#EFF6FF;color:#1D4ED8;font-size:11px;flex-shrink:0">⚖️</span>'
-            +    '<span style="font-weight:800;color:#1E88E5;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+juge.prenom+' '+juge.nom+'</span>'
+            +    '<span style="font-weight:800;color:#1E88E5;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(juge.prenom)+' '+escHtml(juge.nom)+'</span>'
             +'</div>'
             +'</td>';
         } else {
@@ -20082,6 +20204,8 @@ function buildScPreviewFromMovs(wod, catKey, catColor) {
       label = qty + ' - ' + nom;
     }
     var poids = (m.poids && m.poids[catKey]) || '';
+    var poidsCommun = (!poids && m.type!=='ergo' && m.poids && m.poids.global) || '';
+    if (poidsCommun) label += ' · ' + poidsCommun;
     var temps = (m.timeParCat && m.timeParCat[catKey]) || '';
     if (poids) { label += ' · ' + poids; hasCustom = true; }
     if (temps) { label += ' · ' + temps; hasCustom = true; }
@@ -20270,6 +20394,12 @@ function updateMouvement(wid, idx, field, val) {
   var m = w.mouvements[idx];
   var oldVal = m[field];
   m[field] = val;
+  // ★ poids commun : rangé dans poids.global = lu par juge, live, scorecards quand la catégorie n'a pas son propre poids
+  if(field==='poidsGlobal'){
+    if(!m.poids || typeof m.poids!=='object') m.poids = {};
+    val = String(val||'').trim(); m.poidsGlobal = val;
+    if(val) m.poids.global = val; else delete m.poids.global;
+  }
   w._customized = true;
   w.validated = false;
 
@@ -20340,6 +20470,7 @@ function renderToursPerso(w) {
       }
       html += '<button onclick="event.stopPropagation();deleteMouvTour('+w.id+','+ti+','+mi+')" style="background:rgba(255,59,92,.08);border:none;border-radius:5px;color:#DC2626;font-size:12px;font-weight:900;cursor:pointer;padding:3px 5px">×</button>';
       html += '</div>';
+      html += _stdCaseHtml(m, w.id, 't'+ti+'_'+mi, 4);   // ★ la case manquait en « tours perso »
     });
     html += '</div>';
   });
@@ -20376,6 +20507,7 @@ function updateMouvTour(wid,ti,mi,field,val){
   var w=WODS.find(function(x){return x.id===wid;});if(!w||!w.toursPerso||!w.toursPerso[ti]||!w.toursPerso[ti].mouvements[mi])return;
   w.toursPerso[ti].mouvements[mi][field]=val;
   autoSave();
+  if(field==='nom'||field==='type'){ var el=document.getElementById('mvts_'+wid); if(el) setTimeout(function(){ el.innerHTML=renderMouvements(w); },0); } // la case standard suit le nom
 }
 // ★ YOU GO I GO : applique « qui » à TOUS les mouvements du tour (alternance par tour).
 function setTourQui(wid,ti,val){
@@ -20445,7 +20577,7 @@ function renderMouvements(w) {
         +   '<select onchange="updateMouvement('+w.id+','+i+',\'ergoUnit\',this.value)" onclick="event.stopPropagation()" style="'+INP+'"><option value="m"'+(m.ergoUnit==='m'?' selected':'')+'>m</option><option value="cal"'+(m.ergoUnit==='cal'?' selected':'')+'>cal</option></select>'
         + '</div>'
         : '<div><label style="'+LBL+'">Poids / Charge</label>'
-        +   '<input value="'+escHtml(m.poids&&m.poids['global']||m.poidsGlobal||'')+'" placeholder="Ex: 40kg · 24kg KB · 20/15kg" onchange="updateMouvement('+w.id+','+i+',"poidsGlobal",this.value)" onclick="event.stopPropagation()" style="'+INP+'">'
+        +   '<input value="'+escHtml(m.poids&&m.poids['global']||m.poidsGlobal||'')+'" placeholder="Ex: 40kg · 24kg KB · 20/15kg" onchange="updateMouvement('+w.id+','+i+',\'poidsGlobal\',this.value)" onclick="event.stopPropagation()" style="'+INP+'">'
         +   '<div style="font-size:9px;color:#64748B;margin-top:2px">💡 Inclure l\'unité ici : <strong>40kg</strong>, <strong>24kg KB</strong>, <strong>20/15kg</strong>…</div>'
         + '</div>'
       )
@@ -20544,19 +20676,7 @@ function renderMouvements(w) {
 
     + '</div>'
     // ── Standard de validation (auto, modifiable) — ce que verra le juge via « ? » ──
-    + (function(){
-        var st=(typeof cfStandardFor==='function')?cfStandardFor(m):null;
-        var custom=!!(m.std && ((m.std.criteres&&m.std.criteres.length)||(m.std.norep&&m.std.norep.length)||m.std.txt));
-        var lbl = st ? (st.titre+(custom?' · personnalisé':' · auto')) : 'Aucun standard détecté';
-        var col = st ? (custom?'#B45309':'#1565C0') : '#94A3B8';
-        var bg  = st ? (custom?'rgba(245,158,11,.08)':'rgba(21,101,192,.06)') : 'rgba(148,163,184,.08)';
-        return '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:7px 10px;background:'+bg+';border:1px solid '+col+'40;border-radius:8px">'
-          + '<span style="font-size:14px;flex-shrink:0">⚖️</span>'
-          + '<div style="flex:1;min-width:0"><div style="font-size:9px;font-weight:800;color:'+col+';text-transform:uppercase;letter-spacing:.5px">Standard juge</div>'
-          + '<div style="font-size:11px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escHtml(lbl)+'</div></div>'
-          + '<button onclick="event.stopPropagation();openStdEditor('+w.id+','+i+')" style="flex-shrink:0;border:1px solid '+col+'66;background:#fff;color:'+col+';border-radius:6px;font-size:10px;font-weight:800;cursor:pointer;padding:5px 9px">'+(st?'Voir / modifier':'Ajouter')+'</button>'
-          + '</div>';
-      })()
+    + _stdCaseHtml(m, w.id, i, 8)
     + '</div>';
 
   }).join('');
@@ -20564,9 +20684,38 @@ function renderMouvements(w) {
 
 /* Éditeur de standard (organisateur) : montre l'auto, permet de surcharger.
    Stocke dans m.std = { criteres:[...], norep:[...] }. Vide → revient à l'auto. */
+// ★ La MÊME case « Standard juge » dans les 3 éditeurs : mouvements communs, tours perso, WOD final.
+//   wid='F' → WOD final ; idx='t2_1' → tour 3, mouvement 2 ; sinon n° du mouvement.
+function _stdMov(wid, idx){
+  if(wid==='F') return ((typeof WOD_FINAL!=='undefined'&&WOD_FINAL&&WOD_FINAL.mouvements)||[])[idx]||null;
+  var w=WODS.find(function(x){return String(x.id)===String(wid);}); if(!w) return null;
+  var t=/^t(\d+)_(\d+)$/.exec(String(idx));
+  if(t){ var tp=(w.toursPerso||[])[+t[1]]; return (tp&&tp.mouvements&&tp.mouvements[+t[2]])||null; }
+  return (w.mouvements||[])[idx]||null;
+}
+function _stdCaseHtml(m, wid, idx, mt){
+  var st=(typeof cfStandardFor==='function')?cfStandardFor(m):null;
+  var custom=!!(m.std && ((m.std.criteres&&m.std.criteres.length)||(m.std.norep&&m.std.norep.length)||m.std.txt));
+  var gen=!!(st&&st.generique&&!custom);
+  var lbl = st ? (st.titre+(custom?' · personnalisé':gen?' · règle générale, à préciser':' · auto')) : 'Écris le nom du mouvement';
+  var col = st ? ((custom||gen)?'#B45309':'#1565C0') : '#94A3B8';
+  var bg  = st ? ((custom||gen)?'rgba(245,158,11,.08)':'rgba(21,101,192,.06)') : 'rgba(148,163,184,.08)';
+  return '<div class="std-case" style="display:flex;align-items:center;gap:8px;margin:'+(mt||4)+'px 0 '+(mt===8?0:6)+'px;padding:'+(mt===8?'7px 10px':'4px 8px')+';background:'+bg+';border:1px solid '+col+'40;border-radius:8px">'
+    + '<span style="font-size:14px;flex-shrink:0">⚖️</span>'
+    + '<div style="flex:1;min-width:0">'+(mt===8?'<div style="font-size:9px;font-weight:800;color:'+col+';text-transform:uppercase;letter-spacing:.5px">Standard juge</div>':'')
+    + '<div style="font-size:11px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escHtml(lbl)+'</div></div>'
+    + (st?'<button onclick="event.stopPropagation();openStdEditor(\''+wid+'\',\''+idx+'\')" style="flex-shrink:0;border:1px solid '+col+'66;background:#fff;color:'+col+';border-radius:6px;font-size:10px;font-weight:800;cursor:pointer;padding:5px 9px">Voir / modifier</button>':'')
+    + '</div>';
+}
+// après modif : garder, et redessiner la bonne case
+function _stdApres(wid){
+  if(wid==='F'){ try{ saveWodFinal(); }catch(e){} try{ renderWodFinalMoves(); }catch(e){} return; }
+  try{ autoSave(); }catch(e){} // ★ saveWods() n'a jamais existé : le standard n'était ni gardé ni envoyé aux juges
+  var w=WODS.find(function(x){return String(x.id)===String(wid);}), el=w&&document.getElementById('mvts_'+w.id);
+  if(el) el.innerHTML=renderMouvements(w); else if(typeof renderProgWodsList==='function'){ try{ renderProgWodsList(); }catch(e){} }
+}
 function openStdEditor(wid, idx){
-  var w=WODS.find(function(x){return x.id===wid;}); if(!w||!w.mouvements||!w.mouvements[idx]) return;
-  var m=w.mouvements[idx];
+  var m=_stdMov(wid, idx); if(!m) return;
   var auto=(typeof _cfStandard==='function')?_cfStandard(m.nom||m.n||''):null;
   var cur=cfStandardFor(m) || auto || {titre:(m.nom||'Mouvement'),criteres:[],norep:[]};
   var critVal=(m.std&&m.std.criteres&&m.std.criteres.length)?m.std.criteres.join('\n'):(auto?auto.criteres.join('\n'):'');
@@ -20588,8 +20737,8 @@ function openStdEditor(wid, idx){
       +'<label style="font-size:10px;font-weight:800;color:#B91C1C;text-transform:uppercase;letter-spacing:.5px;display:block;margin:14px 0 4px">❌ No-rep si (une ligne = un cas)</label>'
       +'<textarea id="std-ed-norep" style="'+TA+'">'+escHtml(norepVal)+'</textarea>'
       +'<div style="display:flex;gap:8px;margin-top:16px">'
-        +'<button onclick="resetStd('+wid+','+idx+')" style="flex:1;border:1px solid #CBD5E1;background:#fff;color:#64748B;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer;padding:10px">↩ Revenir à l’auto</button>'
-        +'<button onclick="saveStd('+wid+','+idx+')" style="flex:2;border:none;background:#1565C0;color:#fff;border-radius:9px;font-size:12px;font-weight:900;cursor:pointer;padding:10px">💾 Enregistrer</button>'
+        +'<button onclick="resetStd(\''+wid+'\',\''+idx+'\')" style="flex:1;border:1px solid #CBD5E1;background:#fff;color:#64748B;border-radius:9px;font-size:12px;font-weight:800;cursor:pointer;padding:10px">↩ Revenir à l’auto</button>'
+        +'<button onclick="saveStd(\''+wid+'\',\''+idx+'\')" style="flex:2;border:none;background:#1565C0;color:#fff;border-radius:9px;font-size:12px;font-weight:900;cursor:pointer;padding:10px">💾 Enregistrer</button>'
       +'</div>'
     +'</div>'
   +'</div>';
@@ -20598,8 +20747,7 @@ function openStdEditor(wid, idx){
 function closeStdEditor(){ var e=document.getElementById('std-editor-ov'); if(e) e.remove(); }
 function _stdLines(id){ var el=document.getElementById(id); if(!el) return []; return el.value.split('\n').map(function(s){return s.trim();}).filter(Boolean); }
 function saveStd(wid, idx){
-  var w=WODS.find(function(x){return x.id===wid;}); if(!w||!w.mouvements||!w.mouvements[idx]) return;
-  var m=w.mouvements[idx];
+  var m=_stdMov(wid, idx); if(!m) return;
   var crit=_stdLines('std-ed-crit'), norep=_stdLines('std-ed-norep');
   var auto=(typeof _cfStandard==='function')?_cfStandard(m.nom||m.n||''):null;
   // Si identique à l'auto (ou vide), on ne stocke pas de surcharge → reste « auto ».
@@ -20607,16 +20755,14 @@ function saveStd(wid, idx){
   if((!crit.length && !norep.length) || sameAsAuto){ delete m.std; }
   else { m.std={ criteres:crit, norep:norep }; }
   closeStdEditor();
-  try{ autoSave(); }catch(e){} // ★ saveWods() n'a jamais existé : le standard n'était ni gardé ni envoyé aux juges
-  if(typeof renderWodsList==='function'){ try{ renderWodsList(); }catch(e){} }
+  _stdApres(wid);
   if(typeof toast==='function') toast('⚖️ Standard enregistré','#1565C0');
 }
 function resetStd(wid, idx){
-  var w=WODS.find(function(x){return x.id===wid;}); if(!w||!w.mouvements||!w.mouvements[idx]) return;
-  delete w.mouvements[idx].std;
+  var m=_stdMov(wid, idx); if(!m) return;
+  delete m.std;
   closeStdEditor();
-  try{ autoSave(); }catch(e){} // ★ saveWods() n'a jamais existé : le standard n'était ni gardé ni envoyé aux juges
-  if(typeof renderWodsList==='function'){ try{ renderWodsList(); }catch(e){} }
+  _stdApres(wid);
   if(typeof toast==='function') toast('↩ Standard auto rétabli','#64748B');
 }
 /* Résout le standard d'un mouvement (surcharge m.std prioritaire, sinon auto). */
@@ -20632,7 +20778,7 @@ function cfStandardFor(m){
   }
   var st=(typeof _cfStandard==='function')?_cfStandard(nom):null;
   if(!st) return null;
-  return { titre:st.titre, criteres:st.criteres, norep:st.norep, auto:true };
+  return { titre:(st.generique&&nom)?nom:st.titre, criteres:st.criteres, norep:st.norep, auto:true, generique:!!st.generique };
 }
 
 function updateMouvementPoids(wid, idx, catKey, val){
@@ -21647,6 +21793,7 @@ function updateWodFinalMove(idx,field,val) {
   if(!WOD_FINAL.mouvements||!WOD_FINAL.mouvements[idx]) return;
   WOD_FINAL.mouvements[idx][field]=val;
   saveWodFinal();
+  if(field==='nom') setTimeout(renderWodFinalMoves,0); // la case standard suit le nom
 }
 function updateWodFinalMoveCat(idx,catId,field,val) {
   if(!WOD_FINAL.mouvements||!WOD_FINAL.mouvements[idx]) return;
@@ -21673,8 +21820,8 @@ function renderWodFinalMoves() {
       var poids=m.poids&&m.poids[cat.id]?m.poids[cat.id]:'';
       return '<div style="display:grid;grid-template-columns:1fr 60px 80px;gap:4px;align-items:center;padding:3px 6px;border-radius:5px;background:'+catCls+';margin-top:2px">'
         +'<span style="font-size:9px;font-weight:800;color:#94A3B8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(cat.nom)+'</span>'
-        +'<input type="number" min="0" value="'+qty+'" placeholder="Qty" onchange="updateWodFinalMoveCat('+i+','+JSON.stringify(String(cat.id))+',' + "'qtyParCat'" + ',parseInt(this.value)||0)" onclick="event.stopPropagation()" style="'+IS+';color:#F59E0B;text-align:center">'
-        +'<input value="'+escHtml(poids)+'" placeholder="Poids" onchange="updateWodFinalMoveCat('+i+','+JSON.stringify(String(cat.id))+',' + "'poids'" + ',this.value)" onclick="event.stopPropagation()" style="'+IS+';color:#A78BFA">'
+        +'<input type="number" min="0" value="'+qty+'" placeholder="Qty" onchange="updateWodFinalMoveCat('+i+','+escHtml(JSON.stringify(String(cat.id)))+',' + "'qtyParCat'" + ',parseInt(this.value)||0)" onclick="event.stopPropagation()" style="'+IS+';color:#F59E0B;text-align:center">'
+        +'<input value="'+escHtml(poids)+'" placeholder="Poids" onchange="updateWodFinalMoveCat('+i+','+escHtml(JSON.stringify(String(cat.id)))+',' + "'poids'" + ',this.value)" onclick="event.stopPropagation()" style="'+IS+';color:#A78BFA">'
         +'</div>';
     }).join('');
     return '<div style="background:#1E293B;border:1px solid #334155;border-radius:8px;padding:8px;margin-bottom:4px">'
@@ -21683,6 +21830,7 @@ function renderWodFinalMoves() {
         +'<input type="number" min="0" value="'+(m.qty||10)+'" placeholder="Qté" onchange="updateWodFinalMove('+i+',\'qty\',parseInt(this.value)||0)" onclick="event.stopPropagation()" style="'+IS+';color:#60A5FA;text-align:center">'
         +'<button onclick="deleteWodFinalMove('+i+')" style="background:rgba(239,68,68,.15);border:none;border-radius:5px;color:#FF4757;font-size:12px;font-weight:900;cursor:pointer;padding:3px 6px">×</button>'
       +'</div>'
+      +'<div style="--ink:#E2E8F0">'+_stdCaseHtml(m, 'F', i, 4)+'</div>'
       +(cats.length?'<div style="display:grid;grid-template-columns:1fr 60px 80px;gap:4px;padding:0 6px;margin-bottom:2px"><span style="font-size:8px;font-weight:900;color:#475569;letter-spacing:1px">CATÉGORIE</span><span style="font-size:8px;font-weight:900;color:#475569;text-align:center">REPS</span><span style="font-size:8px;font-weight:900;color:#475569;text-align:center">POIDS</span></div>'+catRows:'')
       +'</div>';
   }).join('');
@@ -21708,11 +21856,11 @@ function renderWodFinalCutPerCat() {
     var max = ((cat.equipes||cat.teams)||[]).length;
     catCut = Math.min(catCut, max);
     return '<div style="display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid #1E293B">'
-      + '<div style="flex:1;font-size:12px;font-weight:700;color:#E2E8F0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (cat.nom||'—') + '</div>'
+      + '<div style="flex:1;font-size:12px;font-weight:700;color:#E2E8F0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escHtml(cat.nom||'—') + '</div>'
       + '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">'
       + '<span style="font-size:10px;color:#64748B">Top</span>'
       + '<input type="number" min="1" max="'+max+'" value="'+catCut+'" '
-      + 'onchange="if(!WOD_FINAL.cutPerCat)WOD_FINAL.cutPerCat={};WOD_FINAL.cutPerCat['+JSON.stringify(cat.id)+']=Math.min('+max+',Math.max(1,parseInt(this.value)||1));this.value=WOD_FINAL.cutPerCat['+JSON.stringify(cat.id)+'];saveWodFinal()" '
+      + 'onchange="if(!WOD_FINAL.cutPerCat)WOD_FINAL.cutPerCat={};WOD_FINAL.cutPerCat['+escHtml(JSON.stringify(cat.id))+']=Math.min('+max+',Math.max(1,parseInt(this.value)||1));this.value=WOD_FINAL.cutPerCat['+escHtml(JSON.stringify(cat.id))+'];saveWodFinal()" '
       + 'style="background:#0F1C2E;border:1.5px solid #F59E0B;border-radius:6px;padding:4px 6px;color:#F59E0B;font-size:14px;font-weight:900;outline:none;font-family:inherit;width:52px;text-align:center">'
       + '<span style="font-size:10px;color:#64748B">/ '+max+'</span>'
       + '</div></div>';
@@ -21797,7 +21945,7 @@ function renderWodFinalTeams() {
   el.innerHTML = WOD_FINAL.equipes.map(function(e, i) {
     return '<div style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.15);border-radius:7px;padding:5px 10px">'
       + '<span style="font-size:16px;font-weight:900;color:gold">' + (i+1) + '</span>'
-      + '<div style="flex:1"><div style="font-size:12px;font-weight:800">' + e.nom + '</div>'
+      + '<div style="flex:1"><div style="font-size:12px;font-weight:800">' + escHtml(e.nom) + '</div>'
       + '<div style="font-size:9px;opacity:.6">' + (e.cat||'') + '</div></div>'
       + '<button onclick="removeFinalTeam(' + e.id + ')" style="background:rgba(239,68,68,.4);border:none;color:#fff;border-radius:5px;padding:2px 7px;cursor:pointer;font-size:13px;font-weight:900">×</button>'
       + '</div>';
@@ -21832,6 +21980,10 @@ function pushWodFinalToFirebase() {
     scoreType: WOD_FINAL.score,
     description: WOD_FINAL.desc,
     judgeMode: 'movements',
+    // ★ les mouvements de la finale n'étaient jamais envoyés : le juge ne voyait que « Reps »
+    mouvements: (WOD_FINAL.mouvements||[]).filter(function(m){return m&&String(m.nom||'').trim();}).map(function(m){
+      return { nom:m.nom, type:m.type||'reps', qty:parseInt(m.qty,10)||0, poids:m.poids||{}, qtyParCat:m.qtyParCat||{}, std:m.std||null };
+    }),
     hasTiebreak: false,
     isFinal: true,
     inClassement: WOD_FINAL.inClassement,
@@ -21856,7 +22008,13 @@ function pushWodFinalToFirebase() {
       zone: parseInt(c.zone||1,10)||1,
       lanes: lanes,
       horaires: { final: { debut: heatStart, fin: heatStart + (WOD_FINAL.duree||15) } },
-      wodInfo: Object.assign({}, wodInfo),
+      // reps/poids de CETTE catégorie (le heat de finale a pour catId 'final_<id>')
+      wodInfo: Object.assign({}, wodInfo, { mouvements: wodInfo.mouvements.map(function(m){
+        var q=m.qtyParCat[c.id], pd=m.poids[c.id]||m.poids.global||'', o=Object.assign({}, m, { poids:{}, qtyParCat:{} });
+        if(q!=null && q!=='') o.qty=parseInt(q,10)||0;
+        if(pd) o.poids['final_'+String(c.id||idx)]=pd;
+        return o;
+      }) }),
       isFinal: true
     }));
   });
@@ -22177,7 +22335,7 @@ function renderRecapView(){
     +'<th class="bg-dark">Notes</th></tr></thead><tbody>'
     +BENEVOLES.map(function(b,i){
       return'<tr><td class="center" style="color:#888">'+(i+1)+'</td>'
-      +'<td class="bold">'+b.prenom+' '+b.nom+(b.linkedId?' <span style="background:#e8f5e9;color:#2E7D32;border:1px solid #2E7D32;border-radius:4px;padding:1px 5px;font-size:9px;font-weight:700">&#128279;</span>':'')+' </td>'
+      +'<td class="bold">'+escHtml(b.prenom)+' '+b.nom+(b.linkedId?' <span style="background:#e8f5e9;color:#2E7D32;border:1px solid #2E7D32;border-radius:4px;padding:1px 5px;font-size:9px;font-weight:700">&#128279;</span>':'')+' </td>'
         +'<td class="'+qClass(b.qualif)+' center bold">'+b.qualif+'</td>'
         +'<td class="center" style="font-size:10px;color:'+slotColor(b.slot)+'">'+slotEmoji(b.slot)+' '+b.slot+'</td>'
         +'<td class="center"><span class="day-badge '+joursClass(b.jours)+'" style="font-size:9px">'+joursLabel(b.jours)+'</span></td>'
@@ -22595,8 +22753,8 @@ function renderSynMain(){
         html += '<div style="flex:0 0 auto;align-self:center;background:linear-gradient(135deg,'+w.col+'ee,'+w.col+'b4);'
           +'border-radius:11px;border:1px solid rgba(255,255,255,.2);box-shadow:0 3px 14px '+w.col+'55, inset 0 1px 0 rgba(255,255,255,.28);'
           +'padding:9px 13px;min-width:120px"'
-          +' title="'+w.nom+' · '+hStart+'→'+hEnd+' · '+w.heats.length+'H'+_pauseTxt+'">'
-          +'<div style="font-size:13px;font-weight:900;color:#fff;white-space:nowrap;line-height:1.15;text-shadow:0 1px 2px rgba(0,0,0,.45)">'+w.nom+'</div>'
+          +' title="'+escHtml(w.nom)+' · '+hStart+'→'+hEnd+' · '+w.heats.length+'H'+_pauseTxt+'">'
+          +'<div style="font-size:13px;font-weight:900;color:#fff;white-space:nowrap;line-height:1.15;text-shadow:0 1px 2px rgba(0,0,0,.45)">'+escHtml(w.nom)+'</div>'
           +'<div style="display:flex;align-items:center;gap:7px;margin-top:3px">'
           +'<span style="font-size:11px;color:#fff;font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.4)">'+hStart+'→'+hEnd+'</span>'
           +'<span style="font-size:10px;font-weight:800;color:#fff;background:rgba(0,0,0,.22);border-radius:999px;padding:1px 7px;white-space:nowrap">'+w.heats.length+'H</span>'
@@ -22613,7 +22771,7 @@ function renderSynMain(){
             html += '<div style="flex:0 0 auto;align-self:center;display:flex;flex-direction:column;align-items:center;justify-content:center;'
               +'background:repeating-linear-gradient(135deg,#131B29,#131B29 6px,#0E1420 6px,#0E1420 12px);'
               +'border:1px dashed rgba(148,164,188,.4);border-radius:10px;padding:7px 11px;min-width:76px"'
-              +' title="Coupure de '+_gap+' min entre '+w.nom+' ('+hEnd+') et '+_next.nom+' ('+minToTimeStr(_next.tMin)+')">'
+              +' title="Coupure de '+_gap+' min entre '+escHtml(w.nom)+' ('+hEnd+') et '+escHtml(_next.nom)+' ('+minToTimeStr(_next.tMin)+')">'
               +'<span style="font-size:11px;font-weight:900;color:#F59E0B;white-space:nowrap">⏸ PAUSE</span>'
               +'<span style="font-size:12px;font-weight:900;color:#E6ECF5;white-space:nowrap">'+_gap+' min</span>'
               +'</div>';
@@ -22677,9 +22835,9 @@ function renderSynMain(){
           +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">'
           +'<span style="font-size:17px;font-weight:900;color:'+zColor2+';font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.5px">'+heureStr+'</span>'
           +(heureFin?'<span style="font-size:10px;color:#64748B;font-weight:600">→'+heureFin+'</span>':'')
-          +'<span style="background:'+col+';color:#fff;border-radius:6px;padding:2px 9px;font-size:10px;font-weight:900;box-shadow:0 0 12px '+col+'66">'+h.catNom+'</span>'
+          +'<span style="background:'+col+';color:#fff;border-radius:6px;padding:2px 9px;font-size:10px;font-weight:900;box-shadow:0 0 12px '+col+'66">'+escHtml(h.catNom)+'</span>'
           +'<span style="font-size:10px;color:#93A4BC;font-weight:800;background:rgba(255,255,255,.06);border-radius:5px;padding:2px 7px">H'+getHeatDisplayNum(h)+'/'+getHeatDisplayTotal(h)+'</span>'
-          +'<span style="font-size:10px;color:#64748B;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px;font-weight:600">'+h.wodNom+'</span>'
+          +'<span style="font-size:10px;color:#64748B;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px;font-weight:600">'+escHtml(h.wodNom)+'</span>'
           +'</div>'
           // Ligne 2 : équipes
           +'<div style="display:flex;flex-wrap:wrap;gap:5px">'
@@ -22790,7 +22948,7 @@ function renderSynZones(){
       return '<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;border-left:3px solid '+cat.couleur+';background:'+cat.couleur+'0d;margin-bottom:5px">'
         + '<div style="width:8px;height:8px;border-radius:50%;background:'+cat.couleur+';flex-shrink:0"></div>'
         + '<div style="flex:1;min-width:0">'
-        +   '<div style="font-size:11px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+cat.nom+'</div>'
+        +   '<div style="font-size:11px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escHtml(cat.nom)+'</div>'
         +   '<div style="font-size:9px;color:#3A5270">'+nbT+' équipes · '+nbH+' heat'+(nbH!==1?'s':'')+'<span style="margin-left:6px;color:#6A84A0">'+timeStr+'</span></div>'
         + '</div>'
         + '<div style="font-size:9px;font-weight:900;background:'+cat.couleur+'22;color:'+cat.couleur+';border-radius:4px;padding:2px 7px">'+nbH+'H</div>'
@@ -22963,7 +23121,7 @@ function renderSynTimeline(){
     html += '<div style="width:'+LABEL_W+'px;flex-shrink:0;padding:0 10px;display:flex;align-items:center;gap:7px;overflow:hidden;z-index:2;background:'+rowBg+'">'
       + '<div style="width:10px;height:10px;border-radius:3px;background:'+cat.couleur+';flex-shrink:0;box-shadow:0 1px 4px '+cat.couleur+'66"></div>'
       + '<div style="min-width:0">'
-      +   '<div style="font-size:11px;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+cat.nom+'</div>'
+      +   '<div style="font-size:11px;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(cat.nom)+'</div>'
       +   '<div style="font-size:9px;color:'+zColor+';font-weight:700">'+zLabel+' · '+cat.teams.length+' éq</div>'
       + '</div>'
       + '</div>';
@@ -22981,7 +23139,7 @@ function renderSynTimeline(){
       html += '<div style="position:absolute;left:'+pL+'%;width:'+pW+'%;min-width:34px;top:0;bottom:0;'
         + 'background:'+cat.couleur+alpha+';border-radius:5px;overflow:hidden;'
         + 'box-shadow:0 2px 6px '+cat.couleur+'44;cursor:default;border:1px solid rgba(255,255,255,.14)" '
-        + 'title="'+cat.nom+' · '+entry.wodNom+' · '+heatLbl+' · '+minToTimeStr(entry.debut)+'→'+minToTimeStr(entry.fin)+'">'
+        + 'title="'+escHtml(cat.nom)+' · '+escHtml(entry.wodNom)+' · '+heatLbl+' · '+minToTimeStr(entry.debut)+'→'+minToTimeStr(entry.fin)+'">'
         + '<div style="padding:3px 6px;height:100%;display:flex;flex-direction:column;justify-content:center">'
         + '<div style="font-size:9px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+heatLbl+'</div>'
         + '<div style="font-size:8px;color:rgba(255,255,255,.92);margin-top:2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+entry.wodNom+'</div>'
@@ -23248,7 +23406,7 @@ function printSynoptique(){
       return '<tr>'
         +'<td style="padding:3px 6px;border-bottom:1px solid #eee">'
         +  '<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:'+cat.couleur+';margin-right:5px;vertical-align:middle"></span>'
-        +  '<strong style="font-size:10px">'+cat.nom+'</strong>'
+        +  '<strong style="font-size:10px">'+escHtml(cat.nom)+'</strong>'
         +'</td>'
         +'<td style="padding:3px 6px;border-bottom:1px solid #eee;font-size:11px;color:#555;text-align:center">'+cat.teams.length+'</td>'
         +'<td style="padding:3px 6px;border-bottom:1px solid #eee;font-size:11px;color:#555;text-align:center">'+catHts.length+'</td>'
@@ -23285,7 +23443,7 @@ function printSynoptique(){
     return '<tr style="background:'+bg+'">'
       +'<td style="padding:3px 8px;border-bottom:1px solid #eee;white-space:nowrap;width:160px;min-width:160px">'
       +  '<span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:'+cat.couleur+';margin-right:5px;vertical-align:middle;box-shadow:0 1px 3px '+cat.couleur+'66"></span>'
-      +  '<strong style="font-size:10px;color:#1A3A6B">'+cat.nom+'</strong>'
+      +  '<strong style="font-size:10px;color:#1A3A6B">'+escHtml(cat.nom)+'</strong>'
       +  '<span style="font-size:10px;color:'+zC+';margin-left:5px;font-weight:700">Z'+(cat.zone||1)+'</span>'
       +'</td>'
       +'<td style="padding:2px 0;border-bottom:1px solid #eee">'
@@ -23312,7 +23470,7 @@ function printSynoptique(){
     var col=cols[wi%cols.length];
     return '<div style="position:absolute;left:'+pL+'%;width:'+pW+'%;height:100%;background:'+col
       +';display:flex;align-items:center;justify-content:center;overflow:hidden;border-right:2px solid rgba(255,255,255,.3)">'
-      +'<span style="font-size:11px;font-weight:900;color:#fff;white-space:nowrap;padding:0 6px;overflow:hidden;text-overflow:ellipsis">'+wod.nom+' · '+minToTimeStr(wS)+'–'+minToTimeStr(wE)+'</span>'
+      +'<span style="font-size:11px;font-weight:900;color:#fff;white-space:nowrap;padding:0 6px;overflow:hidden;text-overflow:ellipsis">'+escHtml(wod.nom)+' · '+minToTimeStr(wS)+'–'+minToTimeStr(wE)+'</span>'
       +'</div>';
   }).join('');
 
@@ -24273,7 +24431,7 @@ function renderProg(){
       return '<tr class="'+cls+'">'
         +'<td style="font-family:\'Bebas Neue\',monospace;font-size:14px;white-space:nowrap">'
         +  (icon?'<span style="margin-right:5px;font-size:10px">'+icon+'</span>':'')+minToTime(h.debut)+'</td>'
-        +'<td><span style="display:inline-block;width:7px;height:7px;border-radius:2px;background:'+h.catCouleur+';margin-right:6px;vertical-align:middle"></span>'+h.catNom+'</td>'
+        +'<td><span style="display:inline-block;width:7px;height:7px;border-radius:2px;background:'+h.catCouleur+';margin-right:6px;vertical-align:middle"></span>'+escHtml(h.catNom)+'</td>'
         +'<td style="color:#3A5270">'+h.heatNum+'/'+h.nbHeatsTotal+'</td>'
         +'<td style="color:var(--ink2);font-size:10px">'+wodStr+'</td>'
         +'<td style="font-size:10px;color:#3A5270">'+teamsStr+'</td>'
@@ -24581,7 +24739,7 @@ function renderCatTeamsList(cat){
   }
   el.innerHTML = cat.teams.map(function(t, i){
     return '<div style="display:inline-flex;align-items:center;gap:5px;background:#EFF7FF;border:1px solid rgba(77,166,255,.2);border-radius:7px;padding:4px 10px">'
-      +'<span contenteditable="true" onblur="renameTeam('+cat.id+','+i+',this.textContent)" style="font-size:11px;font-weight:700;color:#1E3A6B;outline:none;min-width:40px;cursor:text;" title="Cliquer pour renommer">'+t.nom+'</span>'
+      +'<span contenteditable="true" onblur="renameTeam('+cat.id+','+i+',this.textContent)" style="font-size:11px;font-weight:700;color:#1E3A6B;outline:none;min-width:40px;cursor:text;" title="Cliquer pour renommer">'+escHtml(t.nom)+'</span>'
       +'<button onclick="deleteTeamByIdx('+cat.id+','+i+')" style="background:none;border:none;color:var(--ink2);cursor:pointer;font-size:13px;padding:0;line-height:1">×</button>'
       +'</div>';
   }).join('');
@@ -24734,7 +24892,7 @@ function openWodCatOrder(wodId){
       +' style="display:flex;align-items:center;gap:8px;background:#F8FAFF;border:1.5px solid #E2E8F0;border-radius:8px;padding:8px 12px;cursor:grab">'
       +'<span style="color:#3A5270;font-size:14px">⠿</span>'
       +'<span style="width:10px;height:10px;border-radius:3px;background:'+cat.couleur+';flex-shrink:0"></span>'
-      +'<span style="font-size:12px;font-weight:700;color:var(--ink);flex:1">'+cat.nom+'</span>'
+      +'<span style="font-size:12px;font-weight:700;color:var(--ink);flex:1">'+escHtml(cat.nom)+'</span>'
       +'<span style="font-size:10px;color:#6A84A0">Z'+(cat.zone||1)+' · J'+(cat.jour||1)+'</span>'
       +'</div>';
   }).join('');
@@ -25129,7 +25287,7 @@ function renderQRSheet(){
         // Avatar initiale
         +'<div style="width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:#fff;flex-shrink:0;backdrop-filter:blur(4px);">'+initiale+'</div>'
         +'<div style="flex:1;min-width:0;">'
-          +'<div style="font-size:18px;font-weight:900;color:#fff;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+b.prenom+' <span style="opacity:.85;">'+b.nom.toUpperCase()+'</span></div>'
+          +'<div style="font-size:18px;font-weight:900;color:#fff;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+escHtml(b.prenom)+' <span style="opacity:.85;">'+escHtml(b.nom.toUpperCase())+'</span></div>'
           +'<div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap;">'
             +'<span style="background:rgba(0,0,0,.25);border-radius:999px;padding:2px 9px;font-size:9px;font-weight:800;color:rgba(255,255,255,.9);letter-spacing:.5px;">'+jours+'</span>'
             +(b.role?'<span style="background:rgba(0,0,0,.2);border-radius:999px;padding:2px 9px;font-size:9px;font-weight:700;color:rgba(255,255,255,.8);">'+b.role+'</span>':'')
@@ -25146,7 +25304,7 @@ function renderQRSheet(){
         // QR code centré, fond blanc, bien aéré
         +'<div style="display:flex;flex-direction:column;align-items:center;gap:8px;">'
           +'<div style="background:#fff;border-radius:16px;padding:14px;box-shadow:0 4px 20px rgba(0,0,0,.3);display:inline-block;">'
-            +'<img src="'+qrImg+'" width="200" height="200" style="display:block;border-radius:8px;" loading="lazy" alt="QR '+b.prenom+' '+b.nom+'">'
+            +'<img src="'+qrImg+'" width="200" height="200" style="display:block;border-radius:8px;" loading="lazy" alt="QR '+escHtml(b.prenom)+' '+escHtml(b.nom)+'">'
           +'</div>'
           +'<div style="font-size:9px;color:rgba(255,255,255,.25);letter-spacing:.5px;text-transform:uppercase;">Scanne pour ouvrir ton accès juge</div>'
         +'</div>'
@@ -26043,7 +26201,7 @@ function buildJudgeConflictBanner(){
   if(!conflicts.length) return '';
   var rows=conflicts.map(function(c){
     return '<div style="padding:10px 12px;border:1px solid #FCA5A5;border-radius:10px;background:#fff;margin-top:8px">'
-      +'<div style="font-weight:900;color:#B91C1C;font-size:13px">⚠️ '+c.name+' · Jour '+c.jour+'</div>'
+      +'<div style="font-weight:900;color:#B91C1C;font-size:13px">⚠️ '+escHtml(c.name)+' · Jour '+c.jour+'</div>'
       +'<div style="font-size:12px;color:#7F1D1D;margin-top:4px;line-height:1.5">'
       +'À <strong>'+(c.a.horaire||fmtMinHHMM(c.a.startMin))+'</strong>, programmé sur :<br>'
       +'• Zone '+c.a.zone+' · '+c.a.cat+' · Heat '+c.a.heat+' (L'+c.a.lane+')<br>'
@@ -26604,7 +26762,7 @@ function renderMobileBen(data, ben, nom_ev, d1, d2, resp, email, updatedAt){
   function heatCard(h){
     var wodHtml=h.wods.map(function(w){
       return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #F0E8DE;font-size:12px">'
-        +'<span style="font-weight:800;color:#1A3A6B">⚡ '+w.nom+(w.horaire?'':'')+'</span>'
+        +'<span style="font-weight:800;color:#1A3A6B">⚡ '+escHtml(w.nom)+(w.horaire?'':'')+'</span>'
         +'<span style="color:var(--blue);font-weight:700">'+(w.horaire||w.debut&&(w.debut+'→'+w.fin)||'')+'</span>'
         +'</div>';
     }).join('');
@@ -26613,8 +26771,8 @@ function renderMobileBen(data, ben, nom_ev, d1, d2, resp, email, updatedAt){
       +'<span style="background:#1A3A6B;color:#fff;border-radius:8px;padding:3px 10px;font-size:11px;font-weight:900">Heat #'+h.heatNum+'</span>'
       +'<span style="background:'+(h.zone===1?'#DBEAFE':'#DCFCE7')+';color:'+(h.zone===1?'#1E40AF':'#166534')+';border-radius:6px;padding:2px 8px;font-size:10px;font-weight:800">Zone '+h.zone+'</span>'
       +'</div>'
-      +'<div style="font-size:14px;font-weight:900;color:#D32F2F;margin-bottom:2px">'+h.catNom+'</div>'
-      +'<div style="font-size:11px;color:var(--ink2);margin-bottom:8px">Ligne <b>'+h.ligne+'</b>'+(h.teamNom?' · Équipe : <b>'+h.teamNom+'</b>':'')+'</div>'
+      +'<div style="font-size:14px;font-weight:900;color:#D32F2F;margin-bottom:2px">'+escHtml(h.catNom)+'</div>'
+      +'<div style="font-size:11px;color:var(--ink2);margin-bottom:8px">Ligne <b>'+h.ligne+'</b>'+(h.teamNom?' · Équipe : <b>'+escHtml(h.teamNom)+'</b>':'')+'</div>'
       +(wodHtml?'<div>'+wodHtml+'</div>':'')
       +'</div>';
   }
@@ -26627,7 +26785,7 @@ function renderMobileBen(data, ben, nom_ev, d1, d2, resp, email, updatedAt){
     +'<div><div style="font-size:16px;font-weight:900">'+nom_ev+'</div><div style="font-size:11px;opacity:.75;margin-top:2px">Planning bénévole · Confidentiel</div></div>'
     +'</div>'
     +'<div style="background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.07)">'
-    +'<div style="font-size:20px;font-weight:900;margin-bottom:6px">'+ben.name+'</div>'
+    +'<div style="font-size:20px;font-weight:900;margin-bottom:6px">'+escHtml(ben.name)+'</div>'
     +(ben.tshirt?'<span style="background:#FFF3E0;color:#E65100;border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700">👕 '+ben.tshirt+'</span>':'')
     +'</div>'
     +(!j1Html&&!j2Html?'<div style="background:#fff;border-radius:14px;padding:24px;text-align:center;color:#6A84A0">Aucun heat assigné</div>':j1Html+j2Html)
@@ -27669,8 +27827,9 @@ function _garderEnMemoire(db){
         if(btn){btn.style.background='linear-gradient(135deg,#7F1D1D,#B91C1C)';btn.title='⚠️ La journée est en cours — double confirmation requise';}
         if(btnA){btnA.style.background='linear-gradient(135deg,#7F1D1D,#B91C1C)';}
       } else {
-        if(btn){btn.style.background='';btn.title='';}
-        if(btnA){btnA.style.background='';}
+        // ★ vider le fond donnait un bouton blanc écrit en blanc → on remet la couleur normale
+        if(btn){btn.style.background='rgba(255,255,255,0.15)';btn.title='';}
+        if(btnA && btnA.style.background.indexOf('127, 29, 29')>=0){btnA.style.background='';} try{ checkGenBtn(); }catch(_e){}
       }
     }).catch(function(){});
   }
@@ -28437,7 +28596,7 @@ function openWodEditor(){
   document.getElementById('wod-edit-fields').style.display='none';
 }
 
-function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}  // ★ guillemets : « Box jump 24" » était coupé dans les cases
 
 document.addEventListener('change',function(e){
   if(e.target && e.target.id==='wod-edit-select'){
@@ -30603,7 +30762,7 @@ function lsRenderHeats() {
   if (wfc) {
     var wh = '<div class="ls-wod-chip ' + (lsWodFilter==='all'?'active':'') + '" onclick="lsFilterWod(\'all\')">Tous WODs</div>';
     WODS.forEach(function(w) {
-      wh += '<div class="ls-wod-chip ' + (lsWodFilter===w.id?'active':'') + '" onclick="lsFilterWod(' + w.id + ')">' + w.nom + '</div>';
+      wh += '<div class="ls-wod-chip ' + (lsWodFilter===w.id?'active':'') + '" onclick="lsFilterWod(' + w.id + ')">' + escHtml(w.nom) + '</div>';
     });
     wfc.innerHTML = wh;
   }
@@ -30643,7 +30802,7 @@ function lsRenderHeats() {
     // Fallback: no horaires yet, just show all heats flat
     WODS.forEach(function(w) {
       if (lsWodFilter !== 'all' && lsWodFilter !== w.id) return;
-      html += '<div style="font-size:10px;font-weight:800;color:#636366;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;margin-top:8px;padding:6px 10px;background:#e0e7f6;border-radius:7px">📋 ' + w.nom + '</div>';
+      html += '<div style="font-size:10px;font-weight:800;color:#636366;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;margin-top:8px;padding:6px 10px;background:#e0e7f6;border-radius:7px">📋 ' + escHtml(w.nom) + '</div>';
       allHeats.forEach(function(h) { html += lsHeatCardHTML(h, w); });
     });
   } else {
@@ -30661,7 +30820,7 @@ function lsRenderHeats() {
         var entry = zones[z][wid];
         var w = entry.wod;
         html += '<div style="font-size:10px;font-weight:800;color:#636366;text-transform:uppercase;letter-spacing:1px;margin:6px 0 4px;display:flex;align-items:center;gap:8px">'
-          + '<span style="background:#F0F4FA;border-radius:5px;padding:2px 8px;color:#6A84A0">📋 ' + w.nom + '</span>'
+          + '<span style="background:#F0F4FA;border-radius:5px;padding:2px 8px;color:#6A84A0">📋 ' + escHtml(w.nom) + '</span>'
           + (w.desc?'<span style="color:#3A3A3C">'+w.desc+'</span>':'')
           + '</div>';
         // Sort heats by scheduled time
@@ -30737,8 +30896,8 @@ function lsHeatCardHTML(h, wod) {
     return '<div class="ls-lane-row ' + (isOk ? 'has-score' : '') + '" style="' + (isOk ? 'border-color:#34C75944;background:#34C75908' : '') + '">'
       + '<div class="ls-lane-num">L' + s.ligne + '</div>'
       + '<div class="ls-lane-team" style="flex:1">'
-        + '<div style="font-weight:800">' + (s.team ? s.team.nom : '—') + '</div>'
-        + (judge ? '<div style="font-size:10px;color:#636366">👤 ' + judge + '</div>' : '<div style="font-size:10px;color:#444">Juge non connecté</div>')
+        + '<div style="font-weight:800">' + escHtml((s.team ? s.team.nom : '—')) + '</div>'
+        + (judge ? '<div style="font-size:10px;color:#636366">👤 ' + escHtml(judge) + '</div>' : '<div style="font-size:10px;color:#444">Juge non connecté</div>')
       + '</div>'
       + scoreDisplay
       + '</div>';
@@ -30858,7 +31017,7 @@ function lsRenderLeaderboard() {
   if (wc) {
     var wh = '<div class="ls-wod-chip ' + (lsLbWodFilter==='all'?'active':'') + '" onclick="lsLbFilterWod(\'all\')">Tous WODs</div>';
     WODS.forEach(function(w) {
-      wh += '<div class="ls-wod-chip ' + (lsLbWodFilter===w.id?'active':'') + '" onclick="lsLbFilterWod(' + w.id + ')">' + w.nom + '</div>';
+      wh += '<div class="ls-wod-chip ' + (lsLbWodFilter===w.id?'active':'') + '" onclick="lsLbFilterWod(' + w.id + ')">' + escHtml(w.nom) + '</div>';
     });
     wc.innerHTML = wh;
   }
@@ -30866,7 +31025,7 @@ function lsRenderLeaderboard() {
   if (cc) {
     var ch = '<div class="ls-wod-chip ' + (lsLbCatFilter==='all'?'active':'') + '" onclick="lsLbFilterCat(\'all\')">Toutes</div>';
     CATEGORIES.forEach(function(cat) {
-      ch += '<div class="ls-wod-chip ' + (lsLbCatFilter===cat.id?'active':'') + '" onclick="lsLbFilterCat(' + cat.id + ')" style="border-color:' + cat.couleur + '44;color:' + cat.couleur + '">' + cat.nom + '</div>';
+      ch += '<div class="ls-wod-chip ' + (lsLbCatFilter===cat.id?'active':'') + '" onclick="lsLbFilterCat(' + cat.id + ')" style="border-color:' + cat.couleur + '44;color:' + cat.couleur + '">' + escHtml(cat.nom) + '</div>';
     });
     cc.innerHTML = ch;
   }
@@ -30918,7 +31077,7 @@ function lsBuildLeaderboard(catFilter, wodFilter) {
     }).join(' · ');
     return '<div class="ls-lb-row ' + rc + '">'
       + '<div class="ls-rank">' + (i+1) + '</div>'
-      + '<div style="flex:1"><div class="ls-team-name">' + name + '</div>'
+      + '<div style="flex:1"><div class="ls-team-name">' + escHtml(name) + '</div>'
       + '<div style="font-size:10px;color:' + data.catColor + ';font-weight:700;margin-bottom:2px">' + data.catNom + '</div>'
       + '<div>' + wdet + '</div></div>'
       + '<div style="text-align:right"><div class="ls-big-score">' + data.points + '</div><div class="ls-pts">pts</div></div>'
@@ -30998,7 +31157,7 @@ function lsRenderQR() {
       html += '<div class="ls-panel" style="margin-bottom:10px">'
         + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">'
         + '<span class="ls-heat-badge">HEAT ' + getHeatDisplayNum(h) + '</span>'
-        + '<div style="font-size:13px;font-weight:800;color:#0F1C2E">' + h.catNom + '</div>'
+        + '<div style="font-size:13px;font-weight:800;color:#0F1C2E">' + escHtml(h.catNom) + '</div>'
         + (timeStr!=='—'?'<div style="font-size:12px;font-weight:700;color:#F0A020;margin-left:4px">⏰ ' + timeStr + '</div>':'')
         + (scoreTypeLabel?'<div style="font-size:10px;color:#636366;margin-left:auto">' + scoreTypeLabel + '</div>':'')
         + '</div>'
@@ -31008,7 +31167,7 @@ function lsRenderQR() {
         var qid = 'lsqr-' + h.globalNum + '-' + s.ligne;
         html += '<div style="background:#e5ebf8;border:1px solid rgba(0,0,0,.08);border-radius:10px;padding:12px;text-align:center">'
           + '<div style="font-size:10px;font-weight:800;color:#636366;letter-spacing:2px;text-transform:uppercase;margin-bottom:2px">LANE ' + s.ligne + '</div>'
-          + '<div style="font-size:12px;font-weight:800;color:#0F1C2E;margin-bottom:6px;line-height:1.2">' + (s.team?s.team.nom:'—') + '</div>'
+          + '<div style="font-size:12px;font-weight:800;color:#0F1C2E;margin-bottom:6px;line-height:1.2">' + escHtml((s.team?s.team.nom:'—')) + '</div>'
           + '<div style="background:#fff;padding:6px;border-radius:6px;display:inline-block" id="' + qid + '"></div>'
           + '<div style="margin-top:8px;display:flex;gap:4px;justify-content:center">'
           + '<button class="ls-btn ls-btn-ghost ls-btn-sm" style="font-size:9px" onclick="window.open(\'' + url + '\',\'_blank\')">🔗 Ouvrir</button>'
@@ -31294,7 +31453,7 @@ function lsRenderScorecards() {
   html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">';
   html += '<span style="font-size:10px;color:#636366;align-self:center;margin-right:4px">WOD :</span>';
   WODS.forEach(function(w) {
-    html += '<div class="ls-wod-chip active" onclick="lsScFilterWod(' + w.id + ')" id="ls-sc-wod-' + w.id + '">' + w.nom + '</div>';
+    html += '<div class="ls-wod-chip active" onclick="lsScFilterWod(' + w.id + ')" id="ls-sc-wod-' + w.id + '">' + escHtml(w.nom) + '</div>';
   });
   html += '</div>';
 
@@ -31331,7 +31490,7 @@ function lsRenderScList(wid, nomEv) {
     html += '<div style="margin-bottom:10px">'
       + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
       + '<span class="ls-heat-badge">HEAT ' + getHeatDisplayNum(h) + '</span>'
-      + '<span style="font-size:13px;font-weight:800;color:#0F1C2E">' + h.catNom + '</span>'
+      + '<span style="font-size:13px;font-weight:800;color:#0F1C2E">' + escHtml(h.catNom) + '</span>'
       + '<span style="font-size:11px;color:#636366">⏰ ' + timeStr + '</span>'
       + '</div>'
       + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px">';
@@ -31544,7 +31703,7 @@ function lsBuildScorecardHTML(heat, slot, wod, sc, nomEv, timeStr) {
       }
       var qty=_getCatVal(m.qtyParCat)!=null?_getCatVal(m.qtyParCat):(m.qty||0);
       var lbl=qty+' - '+nom;
-      var p=_getCatVal(m.poids)||(typeof m.poids==='string'?m.poids:'');
+      var p=_getCatVal(m.poids)||(m.poids&&m.poids.global)||(typeof m.poids==='string'?m.poids:'');
       var t=_getCatVal(m.timeParCat)||'';
       if(p)lbl+=' · '+p; if(t)lbl+=' · '+t; return lbl;
     });
@@ -31628,7 +31787,7 @@ function lsBuildScorecardHTML(heat, slot, wod, sc, nomEv, timeStr) {
     +  '</div>'
     +  '<div style="flex:1;min-width:0">'
     +    '<div style="font-size:8px;color:var(--ink2)">'+nomEv+' \u00b7 Heat #'+getHeatDisplayNum(heat)+' \u00b7 Lane '+slot.ligne+'</div>'
-    +    '<div style="font-size:16px;font-weight:900;line-height:1.1;margin-top:2px">'+wod.nom+'</div>'
+    +    '<div style="font-size:16px;font-weight:900;line-height:1.1;margin-top:2px">'+escHtml(wod.nom)+'</div>'
     +    '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px">'
     +      '<span style="background:'+catBg+';color:'+catColor+';border:1.5px solid '+catColor+';border-radius:4px;padding:1px 8px;font-size:10px;font-weight:900">'+escHtml(catNom)+'</span>'
     +      '<span style="background:'+fmtBg+';color:#fff;border-radius:4px;padding:1px 7px;font-size:10px;font-weight:900">'+fmtLabel+'</span>'
@@ -31736,7 +31895,7 @@ function printBlankScorecards(wodId, catId){
       }
       var qty = cv(m.qtyParCat)!=null ? cv(m.qtyParCat) : (m.qty||0);
       var lbl = qty+' - '+nom;
-      var p = cv(m.poids)||(typeof m.poids==='string'?m.poids:''); var t = cv(m.timeParCat)||'';
+      var p = cv(m.poids)||(m.poids&&m.poids.global)||(typeof m.poids==='string'?m.poids:''); var t = cv(m.timeParCat)||'';
       if(p)lbl+=' · '+p; if(t)lbl+=' · '+t; return lbl;
     }
     var rows=[];
@@ -32119,7 +32278,7 @@ function printScorecardWod(wodId) {
           }
           var qty=_cv2(m.qtyParCat)!=null?_cv2(m.qtyParCat):(m.qty||0);
           var lbl=qty+' - '+nom;
-          var p=_cv2(m.poids)||(typeof m.poids==='string'?m.poids:'');
+          var p=_cv2(m.poids)||(m.poids&&m.poids.global)||(typeof m.poids==='string'?m.poids:'');
           var t=_cv2(m.timeParCat)||'';
           if(p)lbl+=' · '+p; if(t)lbl+=' · '+t; return lbl;
       }
@@ -32425,7 +32584,7 @@ function printQRSheet(){
       +'<div class="card-header" style="background:linear-gradient(135deg,'+pal.top+','+pal.bot+');">'
         +'<div class="avatar">'+initiale+'</div>'
         +'<div class="header-info">'
-          +'<div class="name">'+b.prenom+' '+b.nom.toUpperCase()+'</div>'
+          +'<div class="name">'+escHtml(b.prenom)+' '+escHtml(b.nom.toUpperCase())+'</div>'
           +'<div class="meta">'
             +'<span class="badge-white">'+jours+'</span>'
             +(b.role?'<span class="badge-white">'+b.role+'</span>':'')
@@ -32970,7 +33129,7 @@ function fbInitData(){
 
   var ev = (typeof getStateToSave==='function' ? getStateToSave().ev : null)||{};
   document.getElementById('fb-data-detail').innerHTML =
-    '<strong>'+(ev.nom||'FOC 2026')+'</strong> · '+(ev.lieu||'—')+' · J1 : '+(ev.date1||'—')+' · J2 : '+(ev.date2||'—');
+    '<strong>'+escHtml(ev.nom||'FOC 2026')+'</strong> · '+escHtml(ev.lieu||'—')+' · J1 : '+(ev.date1||'—')+' · J2 : '+(ev.date2||'—');
   document.getElementById('fb-data-card').style.display='block';
 
   if(heats.length){

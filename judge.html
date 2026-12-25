@@ -1059,7 +1059,129 @@ function escH(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'
 (function(global){
   if(global._cfStandard) return;
   function rx(p){ return new RegExp(p,'i'); }
+  // ★ Mouvement inconnu : règle générale, pour que la case ne soit jamais vide (l'organisateur peut préciser)
+  var GENERAL={ key:'general', generique:true, titre:'Règle générale',
+    criteres:['Amplitude complète, du départ à la fin du mouvement','Position finale marquée et contrôlée avant la rep suivante','En cas de doute, demander au Head Judge'],
+    norep:['Mouvement incomplet','Fin non contrôlée'] };
   var STD=[
+    /* ★ Variantes précises : à tester AVANT les noms généraux (devil press ≠ press, ring row ≠ rameur…) */
+    { key:'devilpress', re:rx('devil.?s?\\s*press'), titre:'Devil press',
+      criteres:['Burpee mains sur les haltères : poitrine au sol en bas','Les haltères montent du sol au-dessus de la tête','En haut : bras tendus, hanches et genoux ouverts'],
+      norep:['Poitrine ne touche pas le sol','Bras non verrouillés en haut','Hanches ou genoux non ouverts'] },
+    { key:'manmaker', re:rx('man.?maker'), titre:'Man maker',
+      criteres:['Pompe, puis tirage de chaque haltère en planche','Clean des haltères aux épaules','Finir bras tendus au-dessus de la tête, corps ouvert'],
+      norep:['Une étape du mouvement manque','Poitrine ne touche pas à la pompe','Bras non verrouillés en haut'] },
+    { key:'cluster', re:rx('\\bclusters?\\b'), titre:'Cluster (squat clean thruster)',
+      criteres:['Chaque rep part du sol','Réception en squat complet, hanches sous le haut des genoux','Finir bras tendus au-dessus de la tête, corps ouvert'],
+      norep:['Barre ne repart pas du sol','Squat non complet','Coudes non verrouillés en haut'] },
+    { key:'renegade', re:rx('renegade'), titre:'Renegade row',
+      criteres:['Position de planche, corps gainé','Tirer l’haltère jusqu’au buste, un bras puis l’autre'],
+      norep:['Haltère ne monte pas au buste','Hanches qui tournent ou genoux au sol'] },
+    { key:'ringrow', re:rx('ring\\s*rows?\\b|tirage.*anneau'), titre:'Ring row',
+      criteres:['Départ bras tendus, corps gainé','En haut : les anneaux touchent la poitrine'],
+      norep:['Bras non tendus en bas','Anneaux ne touchent pas la poitrine','Corps cassé aux hanches'] },
+    { key:'bentrow', re:rx('bent.?over\\s*rows?|barbell\\s*rows?|(db|dumbbell|kb|kettlebell)\\s*rows?\\b|rowing\\s*(barre|halt)'), titre:'Bent over row (tirage buste penché)',
+      criteres:['Buste penché, dos plat','Départ bras tendus','La charge monte jusqu’au buste'],
+      norep:['Charge ne touche pas le buste','Bras non tendus en bas'] },
+    { key:'sdhp', re:rx('sumo\\s*deadlift\\s*high|\\bsdhp\\b|high\\s*pull'), titre:'Sumo deadlift high pull',
+      criteres:['Barre part du sol, pieds larges, mains à l’intérieur','Extension complète des hanches et des genoux','Barre tirée jusqu’à la hauteur des clavicules, coudes au-dessus des mains'],
+      norep:['Barre pas assez haute','Hanches non ouvertes','Barre ne repart pas du sol'] },
+    { key:'burpeepullup', re:rx('burpees?.*(pull.?up|traction|chest.?to.?bar)'), titre:'Burpee pull-up',
+      criteres:['Burpee : poitrine et cuisses au sol','Puis traction : menton au-dessus de la barre'],
+      norep:['Poitrine ne touche pas le sol','Menton pas au-dessus de la barre'] },
+    { key:'burpeeboxjump', re:rx('burpees?.*box'), titre:'Burpee box jump',
+      criteres:['Burpee devant la box : poitrine et cuisses au sol','Saut, les deux pieds sur la box','Extension complète en haut si « box jump » ; passage libre si « over »'],
+      norep:['Poitrine ne touche pas le sol','Un pied pose avant l’autre au saut','Passage à côté de la box'] },
+    { key:'burpeebroad', re:rx('burpees?.*broad|burpees?.*longueur'), titre:'Burpee broad jump',
+      criteres:['Burpee : poitrine au sol','Saut en longueur, départ et réception à deux pieds','Mains reposées au niveau des pieds après chaque saut'],
+      norep:['Poitrine ne touche pas le sol','Pas ajoutés entre deux sauts','Départ ou réception sur un pied'] },
+    { key:'broadjump', re:rx('broad\\s*jump|saut.*longueur'), titre:'Broad jump (saut en longueur)',
+      criteres:['Départ à deux pieds derrière la ligne','Réception à deux pieds, distance franchie'],
+      norep:['Départ ou réception sur un pied','Distance non atteinte'] },
+    { key:'boxover', re:rx('box\\s*(get\\s*)?over|(over|par.?dessus).*box'), titre:'Box over (passage de box)',
+      criteres:['Passer entièrement de l’autre côté de la box','Box jump over : les deux pieds touchent la box ou la franchissent','Extension en haut non exigée'],
+      norep:['Passage à côté de la box','Réception du même côté'] },
+    { key:'overbar', re:rx('(over|par.?dessus).*(bar|barre)\\b.*(jump|hop|saut)|(jump|hop|saut).*(over|par.?dessus).*(bar|barre)\\b|bar\\s*hop|lateral\\s*(jump|hop)'), titre:'Saut par-dessus la barre',
+      criteres:['Départ et réception à deux pieds','Franchir entièrement la barre'],
+      norep:['Pied qui touche la barre','Barre enjambée un pied après l’autre'] },
+    { key:'hsw', re:rx('handstand\\s*walk|\\bhsw\\b|marche.*(mains|poirier)'), titre:'Handstand walk',
+      criteres:['Départ mains derrière la ligne','Avancer sur les mains, pieds en l’air','La section compte quand les deux mains ont passé la ligne'],
+      norep:['Un pied touche le sol avant la ligne','Mains au-delà de la ligne au départ'] },
+    { key:'kneeraise', re:rx('knees?\\s*raises?|genoux?.*(poitrine|elev|élev)|\\bhkr\\b'), titre:'Hanging knee raise',
+      criteres:['Suspendu à la barre, bras tendus','Les genoux montent au-dessus des hanches'],
+      norep:['Genoux sous les hanches','Pieds au sol'] },
+    { key:'k2e', re:rx('knees?.?to.?elbows?|\\bk2e\\b'), titre:'Knees-to-elbows',
+      criteres:['Départ bras tendus, suspendu à la barre','Les deux genoux touchent les coudes en même temps'],
+      norep:['Genoux ne touchent pas les coudes','Pieds ne repassent pas derrière la barre'] },
+    { key:'dip', re:rx('\\bdips?\\b'), titre:'Dip',
+      criteres:['Départ en appui, bras tendus','En bas : l’épaule passe sous le coude','Finir bras verrouillés'],
+      norep:['Descente trop courte','Bras non verrouillés en haut'] },
+    { key:'g2oh', re:rx('ground.?(to|2).?overhead|\\bg2oh\\b|\\bgtoh?\\b|sol.*tête'), titre:'Ground-to-overhead',
+      criteres:['La charge part du sol à chaque rep','Monter librement jusqu’au-dessus de la tête (arraché ou épaulé-jeté)','Finir bras tendus, hanches et genoux ouverts'],
+      norep:['Charge ne repart pas du sol','Bras non verrouillés en haut','Corps non ouvert'] },
+    { key:'s2oh', re:rx('shoulders?.?(to|2).?overhead|\\bs2oh\\b|\\bstoh\\b|[ée]paules?.*tête'), titre:'Shoulder-to-overhead',
+      criteres:['Départ barre aux épaules','Press, push press ou jerk au choix','Finir bras tendus, hanches et genoux ouverts, pieds alignés'],
+      norep:['Coudes non verrouillés','Hanches ou genoux non ouverts','Barre en avant de la tête'] },
+    { key:'getup', re:rx('get.?up|\\btgu\\b|relev[ée]\\s*turc'), titre:'Turkish get-up',
+      criteres:['Départ allongé, charge bras tendu','Se lever sans plier le bras','Debout, puis retour au sol contrôlé si demandé'],
+      norep:['Coude fléchi','Charge lâchée','Debout non atteint'] },
+    { key:'sbshoulder', re:rx('(sand.?bag|\\bsb\\b|d.?ball|stone|atlas|\\bsac\\b).*(shoulder|[ée]paule)|(over|to).?shoulder'), titre:'Charge à / par-dessus l’épaule',
+      criteres:['La charge part du sol','Elle passe sur (ou par-dessus) l’épaule','Hanches et genoux ouverts au passage'],
+      norep:['Charge ne passe pas l’épaule','Charge ne part pas du sol'] },
+    { key:'carry', re:rx('carry|carries|farmers?|fermier|\\byoke\\b|port[ée]e?\\b|transport'), titre:'Carry (porter)',
+      criteres:['Porter la charge sur toute la distance','La section compte quand l’athlète et la charge ont passé la ligne','Charge tenue comme demandé (mains, bras, au-dessus de la tête…)'],
+      norep:['Ligne non franchie','Charge traînée ou mal tenue','Reprise en avant du point de pose'] },
+    { key:'slam', re:rx('\\bslams?\\b'), titre:'Ball slam',
+      criteres:['Balle au-dessus de la tête, corps ouvert','Lancer la balle au sol avec force'],
+      norep:['Balle pas au-dessus de la tête','Balle simplement lâchée'] },
+    { key:'sled', re:rx('sled|tra[iî]neau|prowler'), titre:'Sled (traîneau)',
+      criteres:['Pousser ou tirer le traîneau sur toute la distance','Le traîneau entier passe la ligne'],
+      norep:['Traîneau pas entièrement derrière la ligne','Sortie du couloir'] },
+    { key:'bearcrawl', re:rx('bear\\s*crawl|marche.*ours'), titre:'Bear crawl',
+      criteres:['Mains et pieds au sol, genoux décollés','Distance complète'],
+      norep:['Genoux au sol','Ligne non franchie'] },
+    { key:'tire', re:rx('tire\\s*flip|pneu'), titre:'Tire flip (pneu)',
+      criteres:['Le pneu part à plat au sol','Il est retourné entièrement et retombe à plat'],
+      norep:['Pneu pas complètement retourné','Pneu qui revient du même côté'] },
+    { key:'wallsit', re:rx('wall\\s*sit|\\bchaise\\b'), titre:'Wall sit (chaise)',
+      criteres:['Dos au mur, cuisses parallèles au sol','Mains hors des cuisses','Tenir le temps demandé'],
+      norep:['Hanches au-dessus des genoux','Mains en appui sur les cuisses'] },
+    { key:'plank', re:rx('planche|plank|gainage'), titre:'Planche (gainage)',
+      criteres:['Corps droit des épaules aux talons','Tenir le temps demandé'],
+      norep:['Genou au sol','Hanches trop hautes ou qui tombent'] },
+    { key:'lsit', re:rx('\\bl.?sit\\b'), titre:'L-sit',
+      criteres:['Bras tendus, hanches pliées à angle droit','Talons à hauteur des hanches, jambes tendues'],
+      norep:['Talons sous les hanches','Pieds au sol'] },
+    { key:'hang', re:rx('dead\\s*hang|bar\\s*hang|suspension|^\\s*hang\\s*$'), titre:'Dead hang (suspension)',
+      criteres:['Suspendu à la barre, bras tendus','Tenir le temps demandé'],
+      norep:['Pieds au sol ou en appui','Une main lâche la barre'] },
+    { key:'vup', re:rx('\\bv.?ups?\\b'), titre:'V-up',
+      criteres:['En bas : bras et jambes tendus au sol','En haut : mains et pieds se touchent'],
+      norep:['Mains ne touchent pas les pieds','Épaules ou talons ne reviennent pas au sol'] },
+    { key:'hollow', re:rx('hollow|superman|arch\\s*hold'), titre:'Hollow / Superman',
+      criteres:['Bras et jambes tendus, décollés du sol','Position gardée pendant tout le mouvement'],
+      norep:['Pieds ou épaules au sol','Corps qui se plie'] },
+    { key:'climber', re:rx('mountain\\s*climb'), titre:'Mountain climbers',
+      criteres:['Position de planche, bras tendus','Genou ramené vers la poitrine, jambes alternées'],
+      norep:['Genou pas assez ramené','Hanches trop hautes'] },
+    { key:'jjack', re:rx('jumping\\s*jacks?'), titre:'Jumping jack',
+      criteres:['Mains qui se touchent au-dessus de la tête','Pieds écartés puis resserrés à chaque rep'],
+      norep:['Mains pas au-dessus de la tête','Pieds pas resserrés'] },
+    { key:'jumpsquat', re:rx('(squat|tuck).?jumps?|jump(ing)?\\s*squats?|squats?\\s*saut'), titre:'Squat jump / Tuck jump',
+      criteres:['Squat jump : hanches sous le haut des genoux en bas','Les deux pieds décollent, corps ouvert (genoux à la poitrine si tuck jump)'],
+      norep:['Descente trop courte','Pieds qui ne décollent pas'] },
+    { key:'hipthrust', re:rx('hip\\s*thrust|glute\\s*bridge|pont'), titre:'Hip thrust',
+      criteres:['Départ hanches basses','En haut : hanches ouvertes, alignées genoux-épaules'],
+      norep:['Extension des hanches incomplète'] },
+    { key:'curl', re:rx('\\bcurls?\\b'), titre:'Curl',
+      criteres:['Départ bras tendus','Charge montée jusqu’aux épaules'],
+      norep:['Bras non tendus en bas','Élan des hanches'] },
+    { key:'swim', re:rx('\\bswim|natation|\\bnage'), titre:'Natation',
+      criteres:['Parcourir la distance complète','Toucher le mur à chaque longueur'],
+      norep:['Mur non touché','Distance incomplète'] },
+    { key:'crossover', re:rx('cross.?over'), titre:'Crossover (corde croisée)',
+      criteres:['Les bras se croisent pendant le passage de corde','La corde passe sous les pieds à chaque rep'],
+      norep:['Bras non croisés','Pied touche la corde'] },
     { key:'thruster', re:rx('thruster'), titre:'Thruster',
       criteres:['Départ en front squat, hanches sous le haut des genoux en bas','Mouvement continu squat → press (pas de pause à l’épaule)','En haut : bras tendus, coudes verrouillés, barre au-dessus du centre, hanches/genoux ouverts'],
       norep:['Squat non complet (hanches au-dessus des genoux)','Coudes non verrouillés en haut','Barre finie en avant de la tête'] },
@@ -1072,16 +1194,16 @@ function escH(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'
     { key:'pullup', re:rx('pull.?up|traction|chin.?up|chest.?to.?bar|\\bc2b\\b|\\bctb\\b'), titre:'Traction (pull-up / C2B)',
       criteres:['Départ bras tendus (dead hang), coudes verrouillés','Pull-up : menton au-dessus de la barre','Chest-to-bar : la poitrine touche la barre'],
       norep:['Bras non tendus en bas','Menton pas au-dessus (ou poitrine ne touche pas en C2B)'] },
-    { key:'ttb', re:rx('toes.?to.?bar|\\bt2b\\b|pieds.*barre|knee.?to.?elbow|\\bk2e\\b'), titre:'Toes-to-bar',
+    { key:'ttb', re:rx('toes.?to.?bar|\\bt2b\\b|\\bttb\\b|pieds.*barre'), titre:'Toes-to-bar',
       criteres:['Départ bras tendus, hollow','Les deux pieds touchent la barre entre les mains'],
       norep:['Un seul pied touche','Les pieds ne touchent pas','Pas d’extension entre les reps'] },
     { key:'hspu', re:rx('hspu|handstand\\s*push|pompe.*poirier|poirier.*pompe'), titre:'Handstand push-up',
       criteres:['Départ appui renversé, bras verrouillés, talons au mur','En bas : la tête touche le sol (ou l’abmat)','En haut : bras tendus, hanches ouvertes, talons au mur'],
       norep:['Tête ne touche pas','Bras non verrouillés en haut','Talons quittent le mur (si requis)'] },
-    { key:'wallwalk', re:rx('wall\\s*walk|marche.*mur'), titre:'Wall walk',
+    { key:'wallwalk', re:rx('wall\\s*(walk|climb)|marche.*mur'), titre:'Wall walk',
       criteres:['Départ poitrine/cuisses au sol, mains sur la ligne','Monter les mains au mur jusqu’à la ligne haute','Redescendre contrôlé'],
       norep:['Mains ne touchent pas la ligne haute','Corps ne redescend pas au sol'] },
-    { key:'muscleup', re:rx('muscle.?up|\\bmu\\b'), titre:'Muscle-up',
+    { key:'muscleup', re:rx('muscle.?up|\\b[br]?mus?\\b'), titre:'Muscle-up',
       criteres:['Départ bras tendus (anneaux) ou sous la barre','Transition sans kip au sol','Finir en appui bras verrouillés (lockout)'],
       norep:['Pas de lockout en haut','Pieds touchent le sol (strict/ring)','Transition en plusieurs tentatives'] },
     { key:'snatch', re:rx('snatch|arrach'), titre:'Snatch (arraché)',
@@ -1090,10 +1212,10 @@ function escH(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'
     { key:'cleanjerk', re:rx('clean\\s*(and\\s*|&\\s*|\\+\\s*)?jerk|[ée]paul[ée].?jet[ée]|\\bc&?j\\b'), titre:'Clean & Jerk',
       criteres:['Clean : sol → épaules (front rack)','Jerk : épaules → au-dessus de la tête, bras verrouillés','Finir debout, tout verrouillé'],
       norep:['Bras non verrouillés en haut','Pas de debout final','Press-out au jerk'] },
-    { key:'clean', re:rx('\\bclean\\b|[ée]paul[ée]|power\\s*clean|hang\\s*clean|squat\\s*clean'), titre:'Clean (épaulé)',
+    { key:'clean', re:rx('\\bcleans?\\b|[ée]paul[ée]|power\\s*clean|hang\\s*clean|squat\\s*clean'), titre:'Clean (épaulé)',
       criteres:['Barre du sol aux épaules (front rack)','Réception coudes hauts','Finir debout, hanches/genoux ouverts'],
       norep:['Barre non réceptionnée en rack','Coudes bas (curl)','Debout non atteint'] },
-    { key:'jerk', re:rx('\\bjerk\\b|push\\s*jerk|split\\s*jerk|jet[ée]'), titre:'Jerk',
+    { key:'jerk', re:rx('\\bjerks?\\b|push\\s*jerk|split\\s*jerk|jet[ée]'), titre:'Jerk',
       criteres:['Barre des épaules au-dessus de la tête','Réception bras verrouillés','Finir debout, pieds alignés'],
       norep:['Bras non verrouillés','Press-out','Pieds non ramenés (split)'] },
     { key:'ohsquat', re:rx('overhead\\s*squat|\\bohs\\b'), titre:'Overhead squat',
@@ -1132,32 +1254,32 @@ function escH(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'
     { key:'pistol', re:rx('pistol|squat.*une\\s*jambe'), titre:'Pistol (squat 1 jambe)',
       criteres:['Descente sur une jambe, hanche sous le haut du genou','Jambe libre tendue devant','Finir debout sur une jambe'],
       norep:['Profondeur non atteinte','Jambe libre touche le sol','Appui de l’autre pied'] },
-    { key:'singleunder', re:rx('single.?under|singles?|\\bsu\\b|\\bsus\\b'), titre:'Single-under (corde simple)',
+    { key:'singleunder', re:rx('single.?under|\\bsingles\\b|corde.*saut|saut.*corde|jump\\s*rope|\\bsu\\b|\\bsus\\b'), titre:'Single-under (corde simple)',
       criteres:['La corde passe UNE fois sous les pieds par saut','Saut à la corde classique'],
       norep:['Pied touche la corde','Saut non effectué'] },
     { key:'dubs', re:rx('double.?under|\\bdus?\\b'), titre:'Double-under',
       criteres:['La corde passe DEUX fois sous les pieds par saut','Un seul saut par double passage'],
       norep:['La corde ne passe qu’une fois (single)','Pied touche la corde'] },
-    { key:'rowerg', re:rx('\\brow\\b|rameur|row\\s*erg'), titre:'Rameur (row)',
+    { key:'rowerg', re:rx('\\brow(er|ing)?\\b|rameur|row\\s*erg'), titre:'Rameur (row)',
       criteres:['Atteindre la distance / les calories au moniteur','Le moniteur fait foi'],
       norep:['Objectif moniteur non atteint'] },
-    { key:'bikeerg', re:rx('bike\\s*erg|assault\\s*bike|air\\s*bike|\\bbike\\b|v[ée]lo'), titre:'Bike erg / Assault bike',
+    { key:'bikeerg', re:rx('bike\\s*erg|assault\\s*bike|air\\s*bike|bike\\b|v[ée]lo'), titre:'Bike erg / Assault bike',
       criteres:['Atteindre les calories / la distance au moniteur','Le moniteur fait foi'],
       norep:['Objectif moniteur non atteint'] },
     { key:'skierg', re:rx('ski\\s*erg|\\bski\\b'), titre:'Ski erg',
       criteres:['Atteindre la distance / les calories au moniteur','Le moniteur fait foi'],
       norep:['Objectif moniteur non atteint'] },
-    { key:'run', re:rx('\\brun\\b|course|\\bcourir\\b'), titre:'Course (run)',
+    { key:'run', re:rx('\\brun(s|ning|ner)?\\b|course|\\bcourir\\b'), titre:'Course (run)',
       criteres:['Parcourir la distance complète balisée','Franchir la ligne / le demi-tour'],
       norep:['Demi-tour ou ligne non franchis'] },
     { key:'ropeclimb', re:rx('rope\\s*climb|mont[ée]e?.*corde|legless'), titre:'Rope climb (corde)',
       criteres:['Toucher la marque en haut (hauteur réglementaire)','Legless : sans les jambes si requis','Descente contrôlée'],
       norep:['Marque haute non touchée','Usage des jambes sur un legless'] },
-    { key:'airsquat', re:rx('air\\s*squat|\\bsquat\\b'), titre:'Air squat',
+    { key:'airsquat', re:rx('air\\s*squat|\\bsquats?\\b'), titre:'Air squat',
       criteres:['En bas : hanches sous le haut des genoux','En haut : hanches et genoux ouverts','Talons au sol, dos gainé'],
       norep:['Profondeur non atteinte','Debout non verrouillé en haut'] }
   ];
-  function _cfStandard(nom){ if(!nom) return null; var s=String(nom); for(var i=0;i<STD.length;i++){ if(STD[i].re.test(s)) return STD[i]; } return null; }
+  function _cfStandard(nom){ if(!nom) return null; var s=String(nom); for(var i=0;i<STD.length;i++){ if(STD[i].re.test(s)) return STD[i]; } return s.trim() ? GENERAL : null; }
   global._cfStandard = _cfStandard;
   global._CF_STANDARDS = STD;
 })(window);
@@ -1179,7 +1301,7 @@ function cfStandardFor(m){
   }
   var st=(typeof _cfStandard==='function')?_cfStandard(nom):null;
   if(!st) return null;
-  return { titre:st.titre, criteres:st.criteres, norep:st.norep, auto:true };
+  return { titre:(st.generique&&nom)?nom:st.titre, criteres:st.criteres, norep:st.norep, auto:true, generique:!!st.generique };
 }
 
 /* Popup standard (déclenché par le « ? » sur le brief). Lecture seule, non bloquant. */
@@ -1197,7 +1319,7 @@ function openStdPopup(titre, std){
       +'<button onclick="closeStdPopup()" style="background:rgba(255,255,255,.2);border:none;color:#fff;width:30px;height:30px;border-radius:8px;font-size:18px;cursor:pointer;flex-shrink:0">✕</button>'
     +'</div>'
     +'<div style="padding:16px 18px">'
-      +(std.auto?'<div style="font-size:11px;color:#7E93B0;margin-bottom:12px">Standard CrossFit automatique · indicatif</div>':'<div style="font-size:11px;color:#FFB020;margin-bottom:12px">Standard défini par l’organisateur</div>')
+      +(std.auto?'<div style="font-size:11px;color:#7E93B0;margin-bottom:12px">'+(std.generique?'Règle générale · demande au Head Judge en cas de doute':'Standard CrossFit automatique · indicatif')+'</div>':'<div style="font-size:11px;color:#FFB020;margin-bottom:12px">Standard défini par l’organisateur</div>')
       +(crit?'<div style="font-size:12px;font-weight:900;color:#4ADE80;letter-spacing:.5px;margin-bottom:4px">✅ VALIDE SI</div><ul style="margin:0 0 16px;padding-left:20px">'+crit+'</ul>':'')
       +(nrep?'<div style="font-size:12px;font-weight:900;color:#FF6B6B;letter-spacing:.5px;margin-bottom:4px">❌ NO-REP SI</div><ul style="margin:0;padding-left:20px">'+nrep+'</ul>':'')
     +'</div>'
@@ -1766,6 +1888,8 @@ function wodToScenario(wod){
         baseQty = parseInt(m.qtyParCat[catId])||baseQty;
       if(m.poids && m.poids[catId])
         basePoids = m.poids[catId];
+      else if(m.poids && m.poids.global)   // ★ poids commun à toutes les catégories
+        basePoids = m.poids.global;
       // ★ H/F : poids Femme (barre 2) pour les catégories mixtes.
       if(m.poidsF && m.poidsF[catId] != null && m.poidsF[catId] !== '')
         basePoidsF = m.poidsF[catId];
@@ -2848,12 +2972,12 @@ function showNextScreen(){
           +'<div style="font-size:36px;opacity:.35;flex-shrink:0">👥</div>'
           +'<div>'
             +'<div class="next-card-lbl">Équipe à juger</div>'
-            +'<div style="font-family:var(--ff);font-size:clamp(22px,5.5vw,30px);color:#fff;letter-spacing:1px;line-height:1.1">'+teamName+'</div>'
+            +'<div style="font-family:var(--ff);font-size:clamp(22px,5.5vw,30px);color:#fff;letter-spacing:1px;line-height:1.1">'+escH(teamName)+'</div>'
           +'</div>'
         +'</div>'
         +'<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
           +'<span style="font-family:var(--ff);font-size:18px;color:#B06EFF;letter-spacing:1px">'+wodName+'</span>'
-          +(catName?'<span style="font-family:var(--fc);font-size:12px;font-weight:800;color:rgba(255,255,255,.5);padding:3px 10px;border-radius:8px;background:rgba(255,255,255,.07)">'+catName+'</span>':'')
+          +(catName?'<span style="font-family:var(--fc);font-size:12px;font-weight:800;color:rgba(255,255,255,.5);padding:3px 10px;border-radius:8px;background:rgba(255,255,255,.07)">'+escH(catName)+'</span>':'')
         +'</div>'
       +'</div>';
     }

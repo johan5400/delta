@@ -282,7 +282,8 @@ function p2(n){return String(n).padStart(2,'0');}
 function fmt(sec){sec=Math.max(0,Math.floor(sec||0));return Math.floor(sec/60)+':'+p2(sec%60);}
 function escH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function escHtml(s){return escH(s);}
-function escQ(s){return String(s||'').replace(/'/g,"\\'");}
+// ★ nom placé dans un onclick="…('nom')" : \\ ' " & < > neutralisés (un nom avec des guillemets cassait le bouton)
+function escQ(s){return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function fmtT(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+(s%60<10?'0':'')+(s%60);}
 function wodCapSec(wod){
   wod=wod||{};
