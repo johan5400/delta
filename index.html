@@ -3253,7 +3253,7 @@ function guidePapierHtml(quoi){
     corps+='<section><h2 style="--c:'+p.c+'"><b>'+p.n+'</b>'+p.t+'</h2>'+p.e.map(carte).join('')+'</section>';
   });
   return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>BOX CREW - '+titre+'</title><style>'
-    +'@page{size:A4 portrait;margin:13mm 13mm 14mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    +'@page{size:A4 portrait;margin:9mm 12mm 9mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     +'body{margin:0;font:11pt/1.42 "Segoe UI",Inter,Arial,sans-serif;color:#0F1C2E}'
     +'h1{font-size:20pt;margin:10px 0 2px}.s{color:#475569;margin:0 0 10px}'
     +'h2{display:flex;align-items:center;gap:9px;font-size:15pt;margin:18px 0 8px;padding-bottom:5px;border-bottom:2.5px solid var(--c);break-after:avoid}h2 b{background:var(--c);color:#fff;min-width:27px;height:27px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13pt}'
@@ -3261,7 +3261,7 @@ function guidePapierHtml(quoi){
     +'ol{list-style:none;counter-reset:g;margin:0;padding:0}li{counter-increment:g;display:grid;grid-template-columns:20px 1.25fr 1fr;gap:12px;padding:5px 0;border-top:1px solid #D5DDE8;break-inside:avoid}li::before{content:counter(g);font-weight:800;text-align:right}'
     +'.r{color:#42526A}.g-bt{display:inline-block;border:1.2px solid #12395F;background:#EAF1F8;color:#0B2A48;border-radius:5px;padding:0 6px;font-weight:700}.g-in{display:inline-block;border:1px dashed #64748B;border-radius:4px;padding:0 5px;font-weight:600}.g-tab{font:inherit;font-weight:700;color:#1E40AF;background:none;border:0;border-bottom:1.5px solid #1E40AF;padding:0 2px}'
     +'p{margin:5px 0 0}.ok,.w{padding:5px 9px;border-left:3px solid #047857;background:#F0FAF5;break-inside:avoid}.w{border-color:#B45309;background:#FFF8EB}.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:10pt;margin:0 0 4px}.leg[hidden]{display:none}h1+.leg+article{margin-top:10px}'
-    +'</style></head><body>'+_printHeaderHtml({sub:titre})+'<h1>'+titre+'</h1>'+(fiche?'':'<p class="s">À gauche, ce que tu fais. À droite, ce que ça déclenche.</p>')
+    +'</style></head><body>'+_printHeaderHtml({sub:titre,rep:1})+'<h1>'+titre+'</h1>'+(fiche?'':'<p class="s">À gauche, ce que tu fais. À droite, ce que ça déclenche.</p>')
     +'<div class="leg"'+(fiche?' hidden':'')+'><span><span class="g-bt">Bouton</span> à toucher</span><span><span class="g-in">Case</span> à remplir</span>'+(fiche?'':'<span><span class="g-tab">Onglet</span> en haut de l’admin</span>')+'</div>'+corps+'</body></html>';
 }
 function printGuide(quoi){ printHtmlInHiddenFrame(guidePapierHtml(quoi||'tout')); }
@@ -7649,7 +7649,7 @@ function printLogPlanning(){ _ensureBuildHeatsLoaded(function(){
   var ids=Object.keys(per).sort(function(a,b){return per[a].n.localeCompare(per[b].n);});
   if(ids.length) h+='<h2 class="pb">Feuille de chaque bénévole</h2><div class="g">'+ids.map(function(k){ var q=per[k]; return '<div class="c"><h3>'+E(q.n)+' <small>'+q.l.length+' changement'+(q.l.length>1?'s':'')+'</small></h3>'+q.l.map(function(o){return '<div><b>'+(Object.keys(days).length>1?'J'+o.x.d+' ':'')+tm(o.x)+'</b> Zone '+o.x.z+' · '+lg(o.p)+'</div>';}).join('')+'</div>'; }).join('')+'</div>';
   var html='<!doctype html><html><head><meta charset="utf-8"><title>Planning logistique</title><style>@page{size:A4 landscape;margin:9mm}body{font-family:Arial,sans-serif;color:#17202c;margin:0;font-size:12px}h2{font-size:17px;margin:12px 0 8px}h3{font-size:14px;margin:0 0 6px}small{color:#5b6672;font-weight:400}table{width:100%;border-collapse:collapse}th{background:#17202c;color:#fff;text-align:left;padding:6px 8px;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}td{border-bottom:1px solid #c5ced8;padding:6px 8px;vertical-align:top;line-height:1.45}tr{page-break-inside:avoid}.ko{color:#b3261e;font-weight:700}.pb{page-break-before:always}.g{columns:3;column-gap:14px}.c{break-inside:avoid;border:1px solid #c5ced8;border-radius:5px;padding:9px 11px;margin-bottom:10px;line-height:1.6}</style></head><body>'
-    +'<div style="zoom:.5">'+((typeof _printHeaderHtml==='function')?_printHeaderHtml({sub:'Planning logistique'}):'')+'</div>'+h+'</body></html>';
+    +((typeof _printHeaderHtml==='function')?_printHeaderHtml({sub:'Planning logistique',rep:1,petit:1}):'')+h+'</body></html>';
   if(typeof printHtmlInHiddenFrame==='function') printHtmlInHiddenFrame(html); else { var w=window.open('','_blank'); w.document.write(html); w.document.close(); w.print(); }
 }); }
 function _buildPlansCss(){
@@ -10867,7 +10867,7 @@ function printHeadJudgePlanning(){
     +'.chk{display:inline-block;color:#fff;font-weight:900;border-radius:5px;padding:1px 7px;font-size:9px}'
     +'tr:nth-child(even) td.hcell{background:#F8FAFF}'
     +'.no-print{margin-bottom:12px}@media print{body{padding:8px}.no-print{display:none}@page{size:A4 landscape;margin:8mm}}'
-    +'</style></head><body>'+_printHeaderHtml({sub:'Planning Head Judge'})
+    +'</style></head><body>'+_printHeaderHtml({sub:'Planning Head Judge',rep:1})
     +'<div class="no-print"><button onclick="window.print()" style="padding:7px 16px;background:#0F172A;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;margin-right:8px">\ud83d\udda8\ufe0f Imprimer</button><button onclick="window.close()" style="padding:7px 16px;background:#e2e8f0;border:none;border-radius:6px;cursor:pointer">\u2715 Fermer</button></div>'
     +'<h1>\ud83e\uddd1\u200d\u2696\ufe0f Planning head judge \u00b7 '+nom_ev+'</h1>'
     +'<div class="sub">'+hjs.length+' head judge'+(hjs.length>1?'s':'')+' \u00b7 case color\u00e9e = supervise le heat \u00b7 imprim\u00e9 le '+new Date().toLocaleDateString('fr-FR')+'</div>'
@@ -11239,24 +11239,37 @@ function _printEventName(){
 // opts.sub = sous-titre optionnel (ex "Planning bénévoles").
 // ★ Logos sponsors à droite de l'en-tête de TOUTES les impressions. Même hauteur que l'en-tête :
 //   aucune feuille ne s'allonge. Un logo clair sur fond transparent reçoit un fond foncé (sinon invisible sur papier).
-var _spFond={};
+var _spPret={}; // id → {src,url,r (largeur/hauteur),clair,sig}
 function _spPrintOn(){ try{ return localStorage.getItem('bc_sponsors_print')!=='0'; }catch(e){ return true; } }
 function _spPrintSet(on){ try{ localStorage.setItem('bc_sponsors_print',on?'1':'0'); }catch(e){} toast(on?'✅ Logos sponsors sur les impressions':'Logos sponsors retirés des impressions', on?'#059669':'#64748B'); }
-function _spAnalyse(){
-  (SPONSORS||[]).forEach(function(s){
-    if(!s||!s.img||_spFond[s.id]!=null) return;
-    _spFond[s.id]=0;
-    var im=new Image();
-    im.onload=function(){ try{
-      var c=document.createElement('canvas'); c.width=48; c.height=Math.max(1,Math.round(48*im.height/im.width));
-      var x=c.getContext('2d'); x.drawImage(im,0,0,c.width,c.height);
-      var d=x.getImageData(0,0,c.width,c.height).data, n=0, lum=0, vide=0;
-      for(var i=0;i<d.length;i+=4){ if(d[i+3]<40){ vide++; continue; } n++; lum+=.299*d[i]+.587*d[i+1]+.114*d[i+2]; }
-      if(n && vide>d.length/4*.1 && lum/n>200) _spFond[s.id]=1;
-    }catch(e){} };
-    im.src=s.img;
-  });
+// Prépare un logo pour le papier : fond uni retiré, marges coupées, proportions et signature (repérer le doublon avec le logo de la compét).
+function _spPrep(src,cb,avecFond){
+  var im=new Image();
+  im.onload=function(){ var o={src:src,url:src,r:(im.width/im.height)||1,clair:false,sig:null}; try{
+    var cv=null; try{ cv=(window._detourer&&!avecFond)?window._detourer(im):null; }catch(e){}
+    if(!cv){ cv=document.createElement('canvas'); cv.width=im.width; cv.height=im.height; cv.getContext('2d').drawImage(im,0,0); }
+    var W=cv.width,H=cv.height,d=cv.getContext('2d').getImageData(0,0,W,H).data,x0=W,y0=H,x1=-1,y1=-1,n=0,lum=0;
+    for(var y=0;y<H;y++)for(var x=0;x<W;x++){ var k=(y*W+x)*4; if(d[k+3]<60) continue; n++; lum+=.299*d[k]+.587*d[k+1]+.114*d[k+2]; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+    if(n && n<W*H*.97 && lum/n>200 && !avecFond){
+      var c0=document.createElement('canvas'); c0.width=im.width; c0.height=im.height; var q0=c0.getContext('2d'); q0.drawImage(im,0,0);
+      var z0=q0.getImageData(0,0,im.width,im.height).data, pl=0; for(var a0=3;a0<z0.length;a0+=4) if(z0[a0]>250) pl++;
+      if(pl>z0.length/4*.97) return _spPrep(src,cb,true);
+    }
+    if(x1>x0&&y1>y0){
+      var w=x1-x0+1,h=y1-y0+1,c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(cv,x0,y0,w,h,0,0,w,h);
+      o.url=c.toDataURL('image/png'); o.r=w/h; o.clair=(n<W*H*.97 && lum/n>200);
+      var t=document.createElement('canvas'); t.width=t.height=16; var q=t.getContext('2d'); q.fillStyle='#fff'; q.fillRect(0,0,16,16); q.imageSmoothingQuality='high'; q.drawImage(c,0,0,16,16);
+      var z=q.getImageData(0,0,16,16).data; o.sig=[]; for(var i=0;i<z.length;i+=4) o.sig.push(z[i],z[i+1],z[i+2]);
+    } }catch(e){} cb(o); };
+  im.src=src;
 }
+function _spAnalyse(){
+  (SPONSORS||[]).forEach(function(s){ if(s&&s.img&&!(_spPret[s.id]&&_spPret[s.id].src===s.img)) _spPrep(s.img,function(o){ _spPret[s.id]=o; }); });
+  var c=_printCompLogoData(); if(c&&!(_spPret._comp&&_spPret._comp.src===c)) _spPrep(c,function(o){ _spPret._comp=o; });
+}
+document.addEventListener('pointerdown',function(){ try{ _spAnalyse(); }catch(e){} },true); // prêt avant le clic « Imprimer »
+function _spDoublon(p){ var c=_spPret._comp; if(!c||!c.sig||!p||!p.sig||c.src!==_printCompLogoData()) return false;
+  if(Math.abs(c.r-p.r)>.15*c.r) return false; var t=0; for(var i=0;i<c.sig.length;i++) t+=Math.abs(c.sig[i]-p.sig[i]); return t/c.sig.length<22; }
 function _spCache(ts){ try{ localStorage.setItem('bc_sponsors_cache',JSON.stringify({ts:ts,list:SPONSORS})); }catch(e){} _spAnalyse(); }
 // Au démarrage : on ne relit que la date (quelques octets) ; les images seulement si elles ont changé.
 (function _spDemarre(essai){
@@ -11272,11 +11285,14 @@ function _spCache(ts){ try{ localStorage.setItem('bc_sponsors_cache',JSON.string
 })(0);
 function _printSponsorsHtml(){
   if(!_spPrintOn()) return '';
-  var L=(SPONSORS||[]).filter(function(s){ return s&&s.img; }).slice(0,12); if(!L.length) return '';
-  // Grille qui rétrécit avec la page : un logo n'est jamais coupé. !important = le style propre à chaque feuille ne les déforme pas.
-  var deux=L.length>4, col=deux?Math.ceil(L.length/2):L.length, h=deux?20:38, w=deux?60:88;
-  return '<div class="bc-print-sponsors" style="display:grid;grid-template-columns:repeat('+col+',minmax(0,1fr));align-items:center;gap:5px 9px;width:'+(col*(w+9))+'px;max-width:50%;flex:0 1 auto">'
-    +L.map(function(s){ var f=_spFond[s.id]; return '<img src="'+s.img+'" alt="'+escHtml(s.nom||'Sponsor')+'" style="display:block!important;width:100%!important;height:'+h+'px!important;max-width:none!important;margin:0!important;border:0!important;box-shadow:none!important;box-sizing:border-box!important;object-fit:contain!important;padding:'+(f?'3px 5px':'0')+'!important;border-radius:'+(f?'4px':'0')+'!important;background:'+(f?'#16202E':'none')+'!important;-webkit-print-color-adjust:exact;print-color-adjust:exact">'; }).join('')+'</div>';
+  // Le logo de la compét est déjà à gauche : s'il est aussi dans les sponsors, on ne l'imprime pas deux fois.
+  var L=(SPONSORS||[]).filter(function(s){ return s&&s.img; }).slice(0,12).map(function(s){ var p=_spPret[s.id]; return {nom:s.nom,p:(p&&p.src===s.img)?p:{url:s.img,r:1.6,clair:false}}; }).filter(function(x){ return !_spDoublon(x.p); });
+  if(!L.length) return '';
+  // Chaque logo prend sa vraie largeur : même écart partout, et la ligne rétrécit sans rien couper.
+  var deux=L.length>4, h=deux?20:42, m=deux?62:100, n=Math.ceil(L.length/(deux?2:1)), rangs=[L.slice(0,n)]; if(deux) rangs.push(L.slice(n));
+  return '<div class="bc-print-sponsors" style="display:flex;flex-direction:column;gap:5px;max-width:50%;min-width:0;flex:0 1 auto">'+rangs.map(function(R){
+    return '<div style="display:flex;justify-content:flex-end;align-items:center;gap:'+(deux?10:16)+'px">'+R.map(function(x){ var p=x.p, w=Math.round(Math.min(m,h*p.r)+(p.clair?10:0));
+      return '<img src="'+p.url+'" alt="'+escHtml(x.nom||'Sponsor')+'" style="display:block!important;flex:0 1 '+w+'px;width:'+w+'px!important;min-width:0!important;height:'+h+'px!important;max-width:none!important;margin:0!important;border:0!important;box-shadow:none!important;box-sizing:border-box!important;object-fit:contain!important;padding:'+(p.clair?'3px 5px':'0')+'!important;border-radius:'+(p.clair?'4px':'0')+'!important;background:'+(p.clair?'#16202E':'none')+'!important;-webkit-print-color-adjust:exact;print-color-adjust:exact">'; }).join('')+'</div>'; }).join('')+'</div>';
 }
 function _printHeaderHtml(opts){
   opts = opts || {};
@@ -11286,12 +11302,18 @@ function _printHeaderHtml(opts){
   var imgCss='height:46px;width:auto;max-width:150px;object-fit:contain;display:block';
   var compImg = comp ? ('<img src="'+comp+'" alt="Logo compétition" style="'+imgCss+'">') : '';
   var sep = comp ? '<div style="width:1px;height:38px;background:#D4D9E2;flex-shrink:0"></div>' : '';
-  return '<div class="bc-print-header" style="display:flex;align-items:center;gap:14px;padding:0 0 10px;margin:0 0 14px;border-bottom:2px solid #E8421A;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
+  var H='<div class="bc-print-header" style="display:flex;align-items:center;gap:14px;padding:0 0 10px;margin:0 0 14px;border-bottom:2px solid #E8421A;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
     +'<div style="display:flex;align-items:center;gap:12px;flex-shrink:0"><img src="'+_printLogoUrl()+'" alt="BOX CREW" style="'+imgCss+'">'+sep+compImg+'</div>'
     +'<div style="min-width:0;flex:1"><div style="font-size:16px;font-weight:800;color:#0F1A2B;letter-spacing:.3px;line-height:1.1">'+escHtml(ev)+'</div>'
     +'<div style="font-size:9px;font-weight:700;color:#8191A8;letter-spacing:2px;text-transform:uppercase;margin-top:2px">'+escHtml(sub)+'</div></div>'
     +_printSponsorsHtml()
     +'</div>';
+  if(!opts.rep) return H;
+  // rep : l'en-tête devient l'en-tête d'un tableau qui enveloppe TOUTE la feuille → le navigateur le réimprime en haut de CHAQUE page.
+  // (balises laissées ouvertes exprès : le navigateur les ferme à </body>)
+  var c='padding:0!important;border:0!important;background:none!important;text-align:inherit!important;font:inherit;color:inherit;height:auto!important;vertical-align:top!important;width:auto!important;letter-spacing:normal;text-transform:none;position:static!important';
+  if(opts.petit) H='<div style="zoom:.5">'+H+'</div>';
+  return '<table class="bc-rep" style="width:100%!important;border-collapse:collapse!important;border:0!important;margin:0!important;table-layout:fixed!important;background:none!important;box-shadow:none!important;border-radius:0!important;overflow:visible!important;font-size:inherit"><thead style="display:table-header-group!important;background:none!important"><tr style="background:none!important"><td style="'+c+'">'+H+'</td></tr></thead><tbody><tr style="background:none!important;break-inside:auto!important;page-break-inside:auto!important"><td style="'+c+'">';
 }
 
 function printSheet(id){
@@ -11477,7 +11499,7 @@ function printBenevolesList(){
   if(!pw){ toast('Popup bloquée','#D32F2F'); return; }
   pw.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Liste bénévoles · '+nom_ev+'</title>'
     +'<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;padding:16px}h1{font-size:15px;color:#1A3A6B;margin-bottom:10px;font-weight:900}table{width:100%;border-collapse:collapse;font-size:11px}th{background:#1A3A6B;color:#fff;padding:6px 8px;text-align:left;font-size:10px;font-weight:700}.no-print{margin-bottom:12px}@media print{.no-print{display:none}@page{size:A4 landscape;margin:8mm}}</style>'
-    +'</head><body>'+_printHeaderHtml({sub:'Liste des bénévoles'})
+    +'</head><body>'+_printHeaderHtml({sub:'Liste des bénévoles',rep:1})
     +'<div class="no-print"><button onclick="window.print()" style="padding:7px 16px;background:#1A3A6B;color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;margin-right:8px">🖨️ Imprimer</button><button onclick="window.close()" style="padding:7px 16px;background:#e2e8f0;border:none;border-radius:6px;font-size:12px;cursor:pointer">✕ Fermer</button></div>'
     +'<h1>👥 Liste bénévoles · '+nom_ev+' ('+sorted.length+')</h1>'
     +'<table><thead><tr><th>Nom</th><th>Jours</th><th>Créneau</th><th>Rôle</th><th>T-Shirt</th><th>Repas</th><th>Email</th></tr></thead>'
@@ -11553,7 +11575,7 @@ function printBenevolesPlanning(filterFn){
     +'.cell-pause{background:#FEF3C7;color:#B45309;font-weight:700;border-radius:3px;padding:2px 4px}'
     +'.cell-empty,.e{color:#CBD5E1}.ath{color:#9333EA}'
     +'.no-print{margin-bottom:12px}@media print{body{padding:8px}.no-print{display:none}@page{size:A4 landscape;margin:8mm}}'
-    +'</style></head><body>'+_printHeaderHtml({sub:'Planning bénévoles'})
+    +'</style></head><body>'+_printHeaderHtml({sub:'Planning bénévoles',rep:1})
     +'<div class="no-print"><button onclick="window.print()" style="padding:7px 16px;background:#0F172A;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer;margin-right:8px">🖨️ Imprimer</button><button onclick="window.close()" style="padding:7px 16px;background:#e2e8f0;border:none;border-radius:6px;cursor:pointer">✕ Fermer</button></div>'
     +'<h1>👥 Planning bénévoles · '+nom_ev+'</h1>'
     +'<div class="sub">Par fonction · disponibilités J1/J2 · '+titleSuffix+' · sans QR · imprimé le '+new Date().toLocaleDateString('fr-FR')+'</div>'
@@ -11618,7 +11640,7 @@ function buildPlanningHTML(b){
   var judgeRows = getJudgeAssignmentRows(b.id);
   var html='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Planning '+escHtml(b.prenom)+' '+escHtml(b.nom)+'</title>'
     +'<style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:Arial,sans-serif;background:#fff;color:#222;font-size:13px;}'
-    +'@media print{body{margin:0;}@page{size:A4;margin:12mm 14mm;}}</style></head><body>'+_printHeaderHtml({sub:'Planning'})
+    +'@media print{body{margin:0;}@page{size:A4;margin:12mm 14mm;}}</style></head><body>'+_printHeaderHtml({sub:'Planning',rep:1})
     +'<div style="max-width:680px;margin:0 auto;padding:24px 20px">'
     +'<div style="background:#1E88E5;color:#fff;padding:18px 22px;border-radius:10px;margin-bottom:18px;display:flex;align-items:center;gap:16px">'
     +'<div style="width:50px;height:50px;background:rgba(255,255,255,.2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;flex-shrink:0">K</div>'
@@ -11811,7 +11833,7 @@ function printPDFPlanning(){
   if(!w){ toast('Popup bloquée — autorise les popups','#D32F2F'); return; }
   w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Planning ' + nom + '</title>'
     + '<style>@media print{@page{size:A4;margin:12mm;}body{margin:0;}}</style></head>'
-    + '<body>' + _printHeaderHtml({sub:'Planning bénévole'}) + div.innerHTML + '');
+    + '<body>' + _printHeaderHtml({sub:'Planning bénévole',rep:1}) + div.innerHTML + '');
   w.document.close();
   w.focus();
   setTimeout(function(){ w.print(); }, 500);
@@ -12536,7 +12558,7 @@ var _HS_CSS=''
   +'.ft{margin-top:6px;font-size:7.5pt;color:#94A3B8;text-align:center}'
   +'@page{size:A4 portrait;margin:10mm}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
 function hsSheetDocument(pagesHtml,eventName){
-  return '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Résultats par heat · '+_hsEsc(eventName)+'</title><style>'+_HS_CSS+'</style></head><body>'+_printHeaderHtml({sub:'Résultats par heat'})+pagesHtml+'</body></html>';
+  return '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Résultats par heat · '+_hsEsc(eventName)+'</title><style>'+_HS_CSS+'</style></head><body>'+_printHeaderHtml({sub:'Résultats par heat',rep:1})+pagesHtml+'</body></html>';
 }
 function _hsEventName(){ return (document.getElementById('ev-nom')||{}).value||'FOC 2026'; }
 
@@ -17866,10 +17888,13 @@ tr.alt td{background:#FCFDFE}
 .judge-sub{font-size:10px;color:#64748B;margin-top:2px}
 .judge-miss{font-size:10px;color:#B91C1C;font-weight:800;margin-top:8px}
 .footer{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:10px;color:#64748B}
+.page{--k:1}
+.team{font-size:calc(12px*var(--k))}.judge{font-size:calc(11px*var(--k))}.heat-badge{font-size:calc(12px*var(--k))}.time-start{font-size:calc(16px*var(--k))}.lane-empty{min-height:0;height:100%;background:none}
+td.heat,td.time,td.lane{vertical-align:middle!important}tr{break-inside:avoid}.team,.judge{overflow-wrap:anywhere}.time-start{white-space:nowrap}.cat-pill{font-size:12px}
 @media print{
   @page{size:A4 landscape;margin:8mm}
   body{padding:0;background:#fff}
-  .page{border:none;border-radius:0;padding:0;margin:0 0 10mm 0;box-shadow:none}
+  .page{border:none;border-radius:0;padding:0;margin:0;box-shadow:none}
   .hero-head,.chip,.cat-pill,.heat-badge,.summary,.lane-empty,table.plan thead th,tr.alt td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 `;
@@ -17888,15 +17913,10 @@ tr.alt td{background:#FCFDFE}
     var lanes = [];
     for(var lane=1; lane<=page.laneMax; lane++) lanes.push(lane);
 
-    html += '<section class="page">'+_printHeaderHtml({sub:'Planning WOD'});
-    html += '<div class="topline">'
-      + '<div><div class="title">'+esc(nom_ev)+'</div><div class="subtitle">Planning impression · 1 page par WOD · équipes + juges + horaires</div></div>'
-      + '<div class="meta-wrap">'
-      +   '<span class="chip">📅 '+dayLabel+'</span>'
-      +   '<span class="chip" style="background:'+zoneTheme.bg+';border-color:'+zoneTheme.bd+';color:'+zoneTheme.fg+'">📍 '+zoneLabel(wod.zone)+(resp ? ' · '+esc(resp) : '')+'</span>'
-      +   '<span class="chip">🖨️ Page '+(idx+1)+' / '+printWods.length+'</span>'
-      + '</div>'
-      + '</div>';
+    // La feuille remplit la page : peu de heats = lignes plus hautes et texte plus grand ; beaucoup = plus serré.
+    var nH=page.heats.length, rowH=Math.max(44,Math.min(235,Math.floor(500/nH))), k=Math.max(.85,Math.min(1.15,rowH/75)).toFixed(2);
+    html += '<section class="page" style="--k:'+k+'">'+_printHeaderHtml({sub:'Planning WOD · '+dayLabel+' · '+zoneLabel(wod.zone)+(resp&&resp!==zoneLabel(wod.zone)?' · '+resp:'')+' · page '+(idx+1)+'/'+printWods.length});
+    var nCat=page.heats.map(function(h){ return String(h.catId); }).filter(function(v,i,a){ return a.indexOf(v)===i; }).length;
 
     html += '<div class="hero">'
       + '<div class="hero-head">'
@@ -17907,22 +17927,16 @@ tr.alt td{background:#FCFDFE}
       +   '</div>'
       +   '<div class="hero-side">'
       +     '<div class="hero-time">'+(page.start != null ? esc(minToTimeStr(page.start)) : '—')+' <span style="font-size:13px;color:rgba(255,255,255,.65)">→</span> '+(page.end != null ? esc(minToTimeStr(page.end)) : '—')+'</div>'
-      +     '<div class="hero-small">'+page.heats.length+' heat'+(page.heats.length>1?'s':'')+' · '+formatMmss(wod.duree||0)+'/heat · inter '+formatMmss(wod.interHeat||0)+'</div>'
+      +     '<div class="hero-small">'+totalTeams+' équipes · '+nCat+' catégorie'+(nCat>1?'s':'')+' · '+page.heats.length+' heat'+(page.heats.length>1?'s':'')+' · '+formatMmss(wod.duree||0)+'/heat · inter '+formatMmss(wod.interHeat||0)+'</div>'
       +   '</div>'
-      + '</div>'
-      + '<div class="summary">'
-      +   '<div class="kpi"><div class="k">Zone</div><div class="v">'+esc(zoneLabel(wod.zone))+'</div></div>'
-      +   '<div class="kpi"><div class="k">Catégories</div><div class="v">'+page.heats.map(function(h){ return String(h.catId); }).filter(function(v, i, arr){ return arr.indexOf(v)===i; }).length+'</div></div>'
-      +   '<div class="kpi"><div class="k">Heats</div><div class="v">'+page.heats.length+'</div></div>'
-      +   '<div class="kpi"><div class="k">Équipes</div><div class="v">'+totalTeams+'</div></div>'
       + '</div>'
       + '</div>';
 
     html += '<table class="plan">';
     html += '<thead><tr>'
       + '<th class="left" style="width:118px">Heat</th>'
-      + '<th class="left" style="width:170px">Catégorie</th>'
-      + '<th style="width:92px">Horaire</th>';
+      + '<th class="left" style="width:135px">Catégorie</th>'
+      + '<th style="width:128px">Horaire</th>';
     lanes.forEach(function(l){
       html += '<th>Lane '+l+'</th>';
     });
@@ -17932,7 +17946,7 @@ tr.alt td{background:#FCFDFE}
       var catColor = heat.catCouleur || '#1D4ED8';
       var schedule = getWodScheduleForHeat(heat, wod);
       var rowClass = (rowIdx % 2 === 1) ? ' class="alt"' : '';
-      html += '<tr'+rowClass+'>';
+      html += '<tr'+rowClass+' style="height:'+rowH+'px">';
       html += '<td class="heat">'
         + '<span class="heat-badge" style="background:'+catColor+'">Heat #'+getHeatDisplayNum(heat)+'</span>'
         + '<div class="heat-sub">Heat '+getHeatDisplayNum(heat)+'/'+getHeatDisplayTotal(heat)+'</div>'
@@ -17958,7 +17972,6 @@ tr.alt td{background:#FCFDFE}
           + '<div class="team">'+esc(teamName)+'</div>'
           + (judge
             ? '<div class="judge">⚖️ '+esc((judge.prenom||'') + ' ' + (judge.nom||''))+'</div>'
-              + '<div class="judge-sub">'+(judge.zoneAssign ? '📍 Zone '+esc(judge.zoneAssign) : 'Juge assigné')+'</div>'
             : '<div class="judge-miss">⚠️ juge non assigné</div>')
           + '</td>';
       });
@@ -17968,7 +17981,7 @@ tr.alt td{background:#FCFDFE}
 
     html += '</tbody></table>';
     html += '<div class="footer">'
-      + '<div>'+esc(nom_ev)+' · '+dayLabel+' · '+esc(zoneLabel(wod.zone))+'</div>'
+      + '<div></div>'
       + '<div>Document généré le '+new Date().toLocaleString('fr-FR')+'</div>'
       + '</div>';
     html += '</section>';
@@ -22577,7 +22590,7 @@ function imprimerRecapA4(fmt,orient){
     + '.alert-ok{background:#f1f8e9;border:1px solid #4CAF50;border-radius:4px;padding:5px 8px;font-size:10px;color:#2e7d32;}'
     + '@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}'
     + '</style></head><body>'
-    + _printHeaderHtml({sub:'Récap matériel'})
+    + _printHeaderHtml({sub:'Récap matériel',rep:1})
     + '<div class="page">'
     + '<div class="header">'
     + '<div class="header-left"><h1>' + nom_ev + '</h1><p>' + n1 + (n2 ? ' · ' + n2 : '') + (lieu ? ' · ' + lieu : '') + '</p></div>'
@@ -23651,7 +23664,7 @@ function printSynoptique(){
     +'@media screen{body{padding:10px;background:#F0F9FF;}.page-wrap{background:#fff;padding:14px;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.1);}}'
     +'</style>'
     +'</head><body>'
-    +_printHeaderHtml({sub:'Synoptique'})
+    +_printHeaderHtml({sub:'Synoptique',rep:1})
     +'<div class="page-wrap">'
 
     +'<div style="background:linear-gradient(135deg,#1A3A6B,#1E88E5);border-radius:10px;padding:12px 18px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;color:#fff">'
@@ -25164,7 +25177,7 @@ function printTeamJudgeQR(){
     +'.card{border:1.5px solid #DDD6FE;border-radius:10px;padding:10px;text-align:center;page-break-inside:avoid}'
     +'.card img{width:118px;height:118px;display:block;margin:0 auto 6px}'
     +'.nm{font-size:11px;font-weight:800;color:#0F172A;line-height:1.2}.jr{font-size:9px;color:#7C3AED;margin-top:3px;font-weight:700}'
-    +'@media print{@page{size:A4;margin:10mm}button{display:none!important}}</style></head><body>'+_printHeaderHtml({sub:'QR équipes'})
+    +'@media print{@page{size:A4;margin:10mm}button{display:none!important}}</style></head><body>'+_printHeaderHtml({sub:'QR équipes',rep:1})
     +'<div style="margin-bottom:10px"><button onclick="window.print()" style="padding:8px 18px;background:#7C3AED;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">🖨️ Imprimer A4</button></div>'
     +'<h2>🔄 QR Équipes-juges · '+escHtml(nomEv)+'</h2>'
     +'<div class="hint">Chaque équipe scanne SON QR pour ouvrir l\'appli de jugement avec ses passages à juger. Colle-les à chaque poste ou distribue-les.</div>'
@@ -25200,7 +25213,7 @@ function printJugeQRSheet(){
     +'.card{border:1px solid #CBD5E1;border-radius:10px;padding:10px;text-align:center;page-break-inside:avoid}'
     +'.card img{width:110px;height:110px;display:block;margin:0 auto 6px}'
     +'.nm{font-size:11px;font-weight:800}.jr{font-size:9px;color:#666;margin-top:2px}'
-    +'@media print{@page{size:A4;margin:10mm}button{display:none!important}}</style></head><body>'+_printHeaderHtml({sub:'QR juges'})
+    +'@media print{@page{size:A4;margin:10mm}button{display:none!important}}</style></head><body>'+_printHeaderHtml({sub:'QR juges',rep:1})
     +'<div style="margin-bottom:10px"><button onclick="window.print()" style="padding:8px 18px;background:#1565C0;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">🖨️ Imprimer A4</button></div>'
     +'<h2>⚖️ QR Codes Juges · '+escHtml(nomEv)+'</h2>'
     +'<div class="hint">Chaque juge scanne SON QR nominatif — ou le QR d\'accès commun ci-dessous puis choisit son prénom.</div>'
@@ -25904,7 +25917,7 @@ function printJudgePlanning(){
     + '.pjwrap .jp-drag span[style*="background"]{padding:0 4px!important;font-size:8px!important}'
     + '.jp-cell,.jp-drag{cursor:default!important}'
     + '@media print{.page{padding:6px}@page{size:A4 landscape;margin:6mm}}'
-    + '</style></head><body>' + _printHeaderHtml({sub:'Planning juge'}) + body + '</body></html>';
+    + '</style></head><body>' + _printHeaderHtml({sub:'Planning juge',rep:1}) + body + '</body></html>';
 
   var w = window.open('','_blank');
   if(!w){ toast('Popup bloqué — autorise les popups','#E65100'); return; }
@@ -26565,7 +26578,7 @@ function printInternalTeamSheets(){
     +'td{padding:6px 9px;border:1px solid #E2E8F0}.c{text-align:center}'
     +'tr:nth-child(even) td{background:#F8FAFF}'
     +'@media print{@page{size:A4 portrait;margin:12mm}}'
-    +'</style></head><body>'+_printHeaderHtml({sub:'Fiches équipes'})+body+'</body></html>';
+    +'</style></head><body>'+_printHeaderHtml({sub:'Fiches équipes',rep:1})+body+'</body></html>';
   var w=window.open('','_blank'); if(!w){ toast('Popup bloqué — autorise les popups','#E65100'); return; }
   w.document.write(html); w.document.close(); w.focus(); setTimeout(function(){ w.print(); },600);
 }
@@ -27491,7 +27504,7 @@ function exportAnalyseTeam(){
   w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Débrief '+_anEsc(t.name)+' — FOC 2026</title>'
     +'<style>:root{--ink:#1A2233;--ink2:#33415C;--ink3:#6B7A93;--brd2:#E2E7F0;--fm:ui-monospace,monospace;--ff:Arial,sans-serif;--accent:#FF8A00}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1A2233;margin:0;padding:16px;max-width:820px;margin:0 auto}sup{font-size:.6em}@media print{body{padding:0}button{display:none}}</style></head><body>'
     +'<div style="text-align:center;margin-bottom:8px"><button onclick="window.print()" style="background:#FF8A00;color:#1a0e00;border:none;border-radius:8px;padding:10px 24px;font-weight:800;font-size:14px;cursor:pointer">🖨️ Imprimer / Enregistrer en PDF</button></div>'
-    +_printHeaderHtml({sub:'Analyse équipe'})
+    +_printHeaderHtml({sub:'Analyse équipe',rep:1})
     +rep+'</body></html>');
   w.document.close();
 }
@@ -32048,7 +32061,7 @@ function printBlankScorecards(wodId, catId){
     + '.bsc{background:#fff;border:2px solid #0F172A;break-inside:avoid}'
     + '@media print{body{background:#fff}.topbar{display:none}.grid{grid-template-columns:1fr 1fr;gap:12px;padding:8px}}'
     + '</style></head><body>'
-    + _printHeaderHtml({sub:'Scorecards vierges'})
+    + _printHeaderHtml({sub:'Scorecards vierges',rep:1})
     + '<div class="topbar"><div><b>Scorecards VIERGES · '+escHtml(wod.nom||'')+'</b> <span style="opacity:.7;font-size:11px">— '+cats.length+' catégorie(s) · '+capLabel+'</span></div>'
     + '<button onclick="window.print()" style="background:#1E88E5;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-weight:900;cursor:pointer;font-size:13px">🖨️ Imprimer</button></div>'
     + '<div class="grid">'+cards+'</div>'
@@ -32469,7 +32482,7 @@ function printScorecardWod(wodId) {
         + '</div>'
         + '</div>';
     }
-    var cards = '';
+    var cardsL = [];
     var count = 0;
     var scoredCount = 0;
     HEATS_RESULT.forEach(function(heat) {
@@ -32477,7 +32490,7 @@ function printScorecardWod(wodId) {
       if (String(heat.wodId) !== String(wodId)) return;
       heat.slots.forEach(function(slot) {
         if (!slot.empty && slot.team) {
-          cards += buildCard(heat, slot);
+          cardsL.push(buildCard(heat, slot));
           count++;
           if (LS_SCORES[heat.globalNum+'_'+slot.ligne]) scoredCount++;
         }
@@ -32486,6 +32499,7 @@ function printScorecardWod(wodId) {
 
     if (!count) { _scDone = true; toast('Aucune équipe dans les heats', '#E65100'); try{ _printWin.close(); }catch(e){} return; }
 
+    var pg = _scPages(cardsL);
     var w = _printWin; // ★ FIX : réutiliser la fenêtre déjà ouverte
     w.document.open();
     w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Scorecards — '+escHtml(wod.nom)+'</title>'
@@ -32494,10 +32508,11 @@ function printScorecardWod(wodId) {
       + '.topbar{background:#e0e7f6;color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:100}'
       + '.badge{display:inline-block;background:rgba(255,255,255,.15);border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;margin-left:8px}'
       + '.badge-ok{background:#16A34A}'
-      + '.sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px;padding:20px}'
-      + '@media print{body{background:#fff}.topbar{display:none}.sc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px}}'
+      + '.sc-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:20px;max-width:1000px;margin:auto}'
+      + '@page{size:A4 portrait;margin:8mm}'
+      + '@media print{body{background:#fff}.topbar{display:none}.sc-grid{max-width:none;gap:12px;padding:0;zoom:'+pg.k+';break-after:page}.sc-grid:last-child{break-after:auto}}'
       + '</style></head><body>'
-      + _printHeaderHtml({sub:'Scorecards'})
+      + _printHeaderHtml({sub:'Scorecards',rep:1})
       + '<div class="topbar">'
       +   '<div><b>Scorecards · '+escHtml(wod.nom)+'</b>'
       +   '<span class="badge">'+count+' équipes</span>'
@@ -32507,8 +32522,7 @@ function printScorecardWod(wodId) {
       +     '<button onclick="window.print()" style="background:#1E88E5;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-weight:900;cursor:pointer;font-size:13px">🖨️ Imprimer</button>'
       +   '</div>'
       + '</div>'
-      + '<div class="sc-grid">' + cards + '</div>'
-      + '');
+      + pg.html);
     w.document.close();
     _scDone = true;
     toast('✅ ' + count + ' scorecards · ' + scoredCount + ' scores pré-remplis');
@@ -32576,13 +32590,27 @@ function printScorecardWod(wodId) {
   }
 }
 
+// Répartit les scorecards en pages A4 entières (2 de large) : mesure la vraie hauteur, réduit si besoin → aucune n'est coupée.
+function _scPages(L){
+  var parPage=2, k=1;
+  try{
+    var f=document.createElement('iframe'); f.style.cssText='position:fixed;left:-9999px;top:0;width:734px;height:1000px;border:0;visibility:hidden'; document.body.appendChild(f);
+    var d=f.contentWindow.document; d.open(); d.write('<!DOCTYPE html><body style="margin:0;font-family:Arial,sans-serif"><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start">'+L.join('')+'</div></body>'); d.close();
+    var h=0; Array.prototype.forEach.call(d.body.firstChild.children,function(c){ h=Math.max(h,c.offsetHeight); });
+    document.body.removeChild(f);
+    var dispo=965; // A4 moins marges et en-tête
+    if(h){ if(h*2+12<=dispo/.8){ parPage=4; k=Math.min(1,dispo/(h*2+12)); } else k=Math.min(1,dispo/h); }
+  }catch(e){}
+  var html=''; for(var i=0;i<L.length;i+=parPage) html+='<div class="sc-grid">'+L.slice(i,i+parPage).join('')+'</div>';
+  return {k:k.toFixed(3),html:html};
+}
 function lsPrintAllScorecards() {
   var cards = document.querySelectorAll('.ls-sc-card');
   if (!cards.length) { toast('Aucune scorecard à imprimer'); return; }
   var w = window.open('', '_blank', 'width=1100,height=800');
   var html = '<html><head><title>Scorecards FOC 2026</title>'
     + '<style>body{margin:20px;font-family:Arial,sans-serif;background:#fff;} .ls-sc-card{break-inside:avoid;margin-bottom:24px;} @media print{body{margin:8px}.ls-sc-card{break-inside:avoid;margin-bottom:16px;} button{display:none!important}}</style>'
-    + '</head><body>'+_printHeaderHtml({sub:'Scorecards'});
+    + '</head><body>'+_printHeaderHtml({sub:'Scorecards',rep:1});
   cards.forEach(function(c) { html += c.outerHTML; });
   html += '<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print();},500)}</scr'+'ipt>';
   html += '';
@@ -32691,7 +32719,7 @@ function printQRSheet(){
     +'}'
     +'</style></head>'
     +'<body>'
-    +_printHeaderHtml({sub:'QR Juges'})
+    +_printHeaderHtml({sub:'QR Juges',rep:1})
     +'<div class="no-print" style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">'
     +'<h1>📱 QR Juges · FOC 2026</h1>'
     +'<button onclick="window.print()" style="padding:8px 18px;background:#1E3A5F;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">🖨️ Imprimer</button>'
@@ -32935,6 +32963,7 @@ window.db = db;
   //  jamais trouée. Sûr : si déjà transparent, si les coins ne sont pas d'une
   //  couleur uniforme (photo/dégradé), ou si le détourage effacerait quasi tout,
   //  on NE TOUCHE À RIEN (copie conforme de l'image). Retourne un <canvas>.
+  window._detourer=function(im){ return _autoTrimToCanvas(im); };
   function _autoTrimToCanvas(imgEl){
     var iw=imgEl.naturalWidth||imgEl.width, ih=imgEl.naturalHeight||imgEl.height;
     if(!iw||!ih) return null;
@@ -33786,7 +33815,7 @@ function printClassementPDF(){
   });
   var body=clone.innerHTML;
   var ev=_printEventName();
-  var head=_printHeaderHtml({sub:'Palmar\u00E8s \u00B7 Classement final'});
+  var head=_printHeaderHtml({sub:'Palmar\u00E8s \u00B7 Classement final',rep:1});
   var win=window.open('','_blank');
   if(!win){ toast('Autorise les pop-ups pour le PDF','#E65100',4000); return; }
   var doc='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Palmar\u00E8s \u00B7 '+escHtml(ev)+'</title>'
