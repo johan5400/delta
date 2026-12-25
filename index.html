@@ -3026,7 +3026,8 @@ function checkPassword(){
   <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;padding-bottom:14px;border-bottom:2px solid var(--brd2)">
     <div style="flex:1">
       <div style="font-size:20px;font-weight:900;color:var(--ink);letter-spacing:.3px">🤝 Sponsors &amp; Partenaires</div>
-      <div style="font-size:11px;color:var(--ink3);margin-top:3px;font-weight:600">Déposez vos logos · ils s'affichent en plein écran sur le live pendant les coupures</div>
+      <div style="font-size:11px;color:var(--ink3);margin-top:3px;font-weight:600">Déposez vos logos · ils s'affichent sur le live pendant les coupures et en haut des impressions</div>
+      <label style="display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer"><input type="checkbox" id="sp-print-on" checked onchange="_spPrintSet(this.checked)" style="width:18px;height:18px">Afficher les logos sur les impressions</label>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <span id="sp-count" style="font-size:11px;color:var(--ink3);font-weight:700"></span>
@@ -3527,7 +3528,7 @@ function loadSponsors(){
   try{
     db.ref('system/sponsors').once('value').then(function(s){
       var v=s.val();
-      if(v && Array.isArray(v.list)){ SPONSORS=v.list; renderSponsors(); }
+      if(v && Array.isArray(v.list)){ SPONSORS=v.list; renderSponsors(); _spCache(v.ts||0); }
     }).catch(function(){});
   }catch(e){}
   if(!_spInited){ _spInited=true; _bindSponsorUI(); }
@@ -3593,6 +3594,7 @@ function renderSponsors(){
   var empty=document.getElementById('sp-empty');
   var cnt=document.getElementById('sp-count');
   if(!grid) return;
+  var _spo=document.getElementById('sp-print-on'); if(_spo) _spo.checked=_spPrintOn();
   if(cnt) cnt.textContent=SPONSORS.length+' / 12';
   if(empty) empty.style.display=(SPONSORS.length||!YO_HIDDEN)?'none':'block';
 
@@ -3681,7 +3683,8 @@ function removeSponsor(i){
 }
 function saveSponsors(){
   var db=getDb(); if(!db) return;
-  try{ db.ref('system/sponsors').set({list:SPONSORS, ts:Date.now()}).catch(function(){}); }catch(e){}
+  var _ts=Date.now(); _spCache(_ts);
+  try{ db.ref('system/sponsors').set({list:SPONSORS, ts:_ts}).catch(function(){}); }catch(e){}
   autoSave();
 }
 function previewSponsorLive(){
@@ -11234,6 +11237,47 @@ function _printEventName(){
 // HTML de l'en-tête — 100% styles INLINE (aucune dépendance CSS), pour pouvoir
 // l'insérer tel quel juste après <body> dans n'importe quelle feuille.
 // opts.sub = sous-titre optionnel (ex "Planning bénévoles").
+// ★ Logos sponsors à droite de l'en-tête de TOUTES les impressions. Même hauteur que l'en-tête :
+//   aucune feuille ne s'allonge. Un logo clair sur fond transparent reçoit un fond foncé (sinon invisible sur papier).
+var _spFond={};
+function _spPrintOn(){ try{ return localStorage.getItem('bc_sponsors_print')!=='0'; }catch(e){ return true; } }
+function _spPrintSet(on){ try{ localStorage.setItem('bc_sponsors_print',on?'1':'0'); }catch(e){} toast(on?'✅ Logos sponsors sur les impressions':'Logos sponsors retirés des impressions', on?'#059669':'#64748B'); }
+function _spAnalyse(){
+  (SPONSORS||[]).forEach(function(s){
+    if(!s||!s.img||_spFond[s.id]!=null) return;
+    _spFond[s.id]=0;
+    var im=new Image();
+    im.onload=function(){ try{
+      var c=document.createElement('canvas'); c.width=48; c.height=Math.max(1,Math.round(48*im.height/im.width));
+      var x=c.getContext('2d'); x.drawImage(im,0,0,c.width,c.height);
+      var d=x.getImageData(0,0,c.width,c.height).data, n=0, lum=0, vide=0;
+      for(var i=0;i<d.length;i+=4){ if(d[i+3]<40){ vide++; continue; } n++; lum+=.299*d[i]+.587*d[i+1]+.114*d[i+2]; }
+      if(n && vide>d.length/4*.1 && lum/n>200) _spFond[s.id]=1;
+    }catch(e){} };
+    im.src=s.img;
+  });
+}
+function _spCache(ts){ try{ localStorage.setItem('bc_sponsors_cache',JSON.stringify({ts:ts,list:SPONSORS})); }catch(e){} _spAnalyse(); }
+// Au démarrage : on ne relit que la date (quelques octets) ; les images seulement si elles ont changé.
+(function _spDemarre(essai){
+  if(!essai){ try{ var c0=JSON.parse(localStorage.getItem('bc_sponsors_cache')||'null'); if(c0&&Array.isArray(c0.list)&&!SPONSORS.length){ SPONSORS=c0.list; _spAnalyse(); } }catch(e){} }
+  var d=null; try{ d=getDb(); }catch(e){}
+  if(!d||typeof d.ref!=='function'){ if((essai||0)<30) setTimeout(function(){ _spDemarre((essai||0)+1); },1000); return; }
+  d.ref('system/sponsors/ts').once('value').then(function(s){
+    var ts=s.val()||0, c=null; try{ c=JSON.parse(localStorage.getItem('bc_sponsors_cache')||'null'); }catch(e){}
+    if(c && c.ts===ts && Array.isArray(c.list)) return;
+    if(!ts){ if(c) SPONSORS=[]; try{ localStorage.removeItem('bc_sponsors_cache'); }catch(e){} return; }
+    return d.ref('system/sponsors').once('value').then(function(q){ var v=q.val(); if(v&&Array.isArray(v.list)){ SPONSORS=v.list; _spCache(ts); } });
+  }).catch(function(){});
+})(0);
+function _printSponsorsHtml(){
+  if(!_spPrintOn()) return '';
+  var L=(SPONSORS||[]).filter(function(s){ return s&&s.img; }).slice(0,12); if(!L.length) return '';
+  // Grille qui rétrécit avec la page : un logo n'est jamais coupé. !important = le style propre à chaque feuille ne les déforme pas.
+  var deux=L.length>4, col=deux?Math.ceil(L.length/2):L.length, h=deux?20:38, w=deux?60:88;
+  return '<div class="bc-print-sponsors" style="display:grid;grid-template-columns:repeat('+col+',minmax(0,1fr));align-items:center;gap:5px 9px;width:'+(col*(w+9))+'px;max-width:50%;flex:0 1 auto">'
+    +L.map(function(s){ var f=_spFond[s.id]; return '<img src="'+s.img+'" alt="'+escHtml(s.nom||'Sponsor')+'" style="display:block!important;width:100%!important;height:'+h+'px!important;max-width:none!important;margin:0!important;border:0!important;box-shadow:none!important;box-sizing:border-box!important;object-fit:contain!important;padding:'+(f?'3px 5px':'0')+'!important;border-radius:'+(f?'4px':'0')+'!important;background:'+(f?'#16202E':'none')+'!important;-webkit-print-color-adjust:exact;print-color-adjust:exact">'; }).join('')+'</div>';
+}
 function _printHeaderHtml(opts){
   opts = opts || {};
   var comp = _printCompLogoData();
@@ -11246,6 +11290,7 @@ function _printHeaderHtml(opts){
     +'<div style="display:flex;align-items:center;gap:12px;flex-shrink:0"><img src="'+_printLogoUrl()+'" alt="BOX CREW" style="'+imgCss+'">'+sep+compImg+'</div>'
     +'<div style="min-width:0;flex:1"><div style="font-size:16px;font-weight:800;color:#0F1A2B;letter-spacing:.3px;line-height:1.1">'+escHtml(ev)+'</div>'
     +'<div style="font-size:9px;font-weight:700;color:#8191A8;letter-spacing:2px;text-transform:uppercase;margin-top:2px">'+escHtml(sub)+'</div></div>'
+    +_printSponsorsHtml()
     +'</div>';
 }
 
