@@ -938,6 +938,14 @@ body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-fami
     #sponsors-overlay #sp-ov-strip .sp-s{height:clamp(28px,6vh,60px)}
     #sponsors-overlay #sp-ov-strip .sp-sbox{height:100%;display:flex;align-items:center;justify-content:center;padding:2px 6px}
     #sponsors-overlay #sp-ov-strip .sp-sbox.has-logo{background:#fff;border-radius:9px;padding:5px 10px}
+    /* une seule zone en coupure : même page, à la taille du panneau de la zone */
+    #sponsors-overlay.une-zone{container-type:size;z-index:50}
+    #sponsors-overlay.une-zone .sp-wrap{min-height:0;height:100%;padding:3cqh 3cqw}
+    #sponsors-overlay.une-zone #sp-ov-kicker,#sponsors-overlay.une-zone #sp-ov-sub,#sponsors-overlay.une-zone .sp-spot-lbl{font-size:clamp(12px,3cqw,22px)}
+    #sponsors-overlay.une-zone #sp-ov-title{font-size:min(13cqw,12cqh)}
+    #sponsors-overlay.une-zone #sp-ov-clock{font-size:min(24cqw,20cqh)}
+    #sponsors-overlay.une-zone #sp-ov-spotlight{width:86cqw;height:26cqh}
+    #sponsors-overlay.une-zone .sp-name{font-size:min(12cqw,14cqh)}
     #sponsors-overlay .sp-mini{font-family:'Bebas Neue',sans-serif;font-size:clamp(16px,2.8vw,30px);letter-spacing:.04em}
   </style>
   <div class="sp-wrap">
@@ -3355,9 +3363,9 @@ function startTeamBandIH(zone,ihTarget,doneHid,doneH,doneW,catId,catLeader){
       //   longtemps (souvent 10 min) pour le montrer avant la page « Merci ».
       //   Heat non-dernier : pas de classement général (scores intermédiaires trompeurs).
       if(isLast){
-        heatEnd=now()+heatSec*1000;
-        wodEnd=heatEnd+wodSec*1000;
-        if(wodEnd>previewStart) wodEnd=previewStart; // borne : jamais après le handoff sponsors
+        // moitié résultat, moitié classement, avant l'arrivée des sponsors
+        heatEnd=now()+Math.min(heatSec*1000,_coupureAvantSponsors(totalSec)/2);
+        wodEnd=previewStart;
         if(heatEnd>wodEnd) heatEnd=wodEnd;
       } else {
         heatEnd=previewStart; wodEnd=null;
@@ -4179,38 +4187,60 @@ function _coupureFirstHalf(ih){
 //   Les sponsors NE recouvrent PLUS le résultat ni le classement : ils sortent au MILIEU
 //   de la coupure (après ~55% = résultat ~25% + classement ~30%), et s'arrêtent assez tôt
 //   pour réserver du temps à l'affichage du prochain heat (≥10s, ~22% de la coupure).
+//   Avant les sponsors : 12 % de la coupure, mais toujours assez pour lire résultat + classement.
+function _coupureAvantSponsors(secs){ return Math.round(Math.max(secs*0.12, Math.min(40, secs*0.4))*1000); }
 function _coupureSponsorWindow(ih){
   if(!ih||!ih.active||ih.ihType!=='coupure') return false;
   var tgt=ih.target||0, secs=parseInt(ih.seconds,10)||0, n=now();
   if(tgt<=n) return false;                       // coupure finie
   if(secs<=0) return tgt>n;                       // durée inconnue → sponsors tant que ça dure
   var start=tgt-secs*1000;
-  var afterClassement=start+Math.round(secs*1000*0.12);            // ★ #3 : sponsors ENCORE PLUS VITE (résultat très court, 12%)
+  var afterClassement=start+_coupureAvantSponsors(secs);
   var previewReserveMs=Math.max(8000,Math.round(secs*1000*0.15));  // ★ #7 : prochain heat à 15% du temps restant
   var sponEnd=tgt-previewReserveMs;
   if(sponEnd<=afterClassement) return false;      // coupure trop courte → on saute les sponsors
   return n>=afterClassement && n<sponEnd;
 }
-// Les 2 zones sont-elles en coupure ET dans la fenêtre sponsors ?
-function _bothZonesInCoupure(){
-  var c1=_coupureSponsorWindow(IH['1']);
-  var c2=_coupureSponsorWindow(IH['2']);
-  var hasZ2=Object.keys(HEATS||{}).some(function(k){var h=HEATS[k]||{};return String(h.catZone!=null?h.catZone:h.zone)==='2';});
-  if(!hasZ2) return c1 || c2;
-  return c1 && c2;
+// L'autre zone a-t-elle quelque chose à montrer au public ? (heat qui tourne, inter-heat, résultats)
+//   Une zone finie, vide, ou pas utilisée ce jour-là ne doit PAS priver le public des sponsors.
+function _zoneOccupee(z){
+  var ih=IH[z], n=now();
+  if(ih&&ih.active&&ih.target>n) return true;
+  return Object.keys(HEATS||{}).some(function(k){
+    var h=HEATS[k]||{}; if(String(parseInt(h.catZone!=null?h.catZone:h.zone,10)||1)!==z) return false;
+    return h.status==='live'||h.status==='timecap';
+  });
+}
+// Où afficher les sponsors : 'tout' (plein écran), '1' ou '2' (seulement cette zone), '' (nulle part)
+function _sponsorsOu(){
+  var c1=_coupureSponsorWindow(IH['1']), c2=_coupureSponsorWindow(IH['2']);
+  if(VIEW==='zone1') return c1?'tout':'';
+  if(VIEW==='zone2') return c2?'tout':'';
+  if(c1&&c2) return 'tout';
+  if(c1) return _zoneOccupee('2')?'1':'tout';
+  if(c2) return _zoneOccupee('1')?'2':'tout';
+  return '';
+}
+function _placeSponsors(ou){
+  var ov=document.getElementById('sponsors-overlay'); if(!ov) return;
+  var z=(ou==='1'||ou==='2')?document.getElementById('z'+ou):null, b=z&&z.getBoundingClientRect();
+  var st=b?{left:b.left+'px',top:b.top+'px',right:'auto',bottom:'auto',width:b.width+'px',height:b.height+'px'}:{left:'0px',top:'0px',right:'0px',bottom:'0px',width:'',height:''};
+  Object.keys(st).forEach(function(k){ if(ov.style[k]!==st[k]) ov.style[k]=st[k]; });
+  ov.classList.toggle('une-zone',!!b);
 }
 function updateSponsorsOverlay(){
   // Aperçu forcé depuis l'admin
   if(String(location.hash).indexOf('sponsors-preview')>=0){ showSponsorsOverlay(); _updateRepriseLabel(); return; }
-  if(_bothZonesInCoupure()){ showSponsorsOverlay(); _updateRepriseLabel(); } else { hideSponsorsOverlay(); }
+  var ou=_sponsorsOu();
+  if(ou){ showSponsorsOverlay(); _placeSponsors(ou); _updateRepriseLabel(ou); } else { hideSponsorsOverlay(); }
 }
 // ★ Décompte de reprise → gros chrono central + bascule PAUSE→REPRISE (façon maquette)
-function _updateRepriseLabel(){
+function _updateRepriseLabel(ou){
   var clock=document.getElementById('sp-ov-clock'); if(!clock) return;
   var ov=document.getElementById('sponsors-overlay');
   var title=document.getElementById('sp-ov-title'), kicker=document.getElementById('sp-ov-kicker'), sub=document.getElementById('sp-ov-sub');
   var tgt=0; // la coupure qui finit le plus tard (les 2 zones sont synchronisées)
-  ['1','2'].forEach(function(z){ var ih=IH[z]; if(ih&&ih.active&&ih.ihType==='coupure'&&ih.target>tgt) tgt=ih.target; });
+  ((ou==='1'||ou==='2')?[ou]:['1','2']).forEach(function(z){ var ih=IH[z]; if(ih&&ih.active&&ih.ihType==='coupure'&&ih.target>tgt) tgt=ih.target; });
   var rem = tgt>0 ? Math.max(0,Math.ceil((tgt-now())/1000)) : 0;
   var m=Math.floor(rem/60), s=rem%60;
   clock.textContent=(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
