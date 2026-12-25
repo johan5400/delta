@@ -1082,7 +1082,7 @@ function scoreStr(sc,w){
     if(sc.stephReps!=null && sc.stephCals!=null){
       return (parseInt(sc.stephReps,10)||0)+' rep + '+(parseInt(sc.stephCals,10)||0)+' cal = '+_tot;
     }
-    return _tot+' pts';
+    return _tot+' reps'; // cals pas encore saisies → ce sont les reps du heat, pas des points
   }
   if(jm==='maxload'||sf==='load') return (sc.load||0)+' kg';
   if(jm==='ergo'||sf==='dist'||sf==='cal') return (parseFloat(sc.dist||sc.ergoVal||sc.distance)||0)+(sf==='cal'?' cal':(' '+(sc.ergoUnit||'m')));
@@ -2936,7 +2936,8 @@ function renderRankCards(rows,w,st,showLiveChips,h,catId,catLeader){
       var meVal   = e.ok   ? scoreVal(e.sc,w)    : repMe;
       var isFortime=String((w.wodFormat)||'').toLowerCase()==='fortime'||String((w.scoreType||w.scoreFinale)||'').toLowerCase()==='time';
       var isLoad  =String((w.judgeMode)||'').toLowerCase()==='maxload'||String((w.scoreType||w.scoreFinale)||'').toLowerCase()==='load';
-      var isErgo  =String((w.judgeMode)||'').toLowerCase()==='ergo'||String((w.scoreType||w.scoreFinale)||'').toLowerCase()==='dist'||String((w.scoreType||w.scoreFinale)||'').toLowerCase()==='cal';
+      // ★ AMRAP STEPH + additionner : l'écart se fait sur le TOTAL (reps + cals), pas sur le bike seul.
+      var isErgo  =!_isStephAdd && (String((w.judgeMode)||'').toLowerCase()==='ergo'||String((w.scoreType||w.scoreFinale)||'').toLowerCase()==='dist'||String((w.scoreType||w.scoreFinale)||'').toLowerCase()==='cal');
       if(isFortime){
         // ForTime : valeur négative (plus petit = plus rapide) — delta = moi - leader (positif = plus lent)
         var tDiff = meVal - leadVal; // si meVal plus négatif = plus rapide = devant
@@ -3315,13 +3316,14 @@ function startTeamBandIH(zone,ihTarget,doneHid,doneH,doneW,catId,catLeader){
   //   - DERNIER heat de la catégorie : résultats (~25%) → classement général figé (~30%) → preview (~45%)
   //   Le classement général ne s'affiche QUE sur le dernier heat car entre 2 heats
   //   intermédiaires les scores changent (équipes qui zigzaguent → confusion public).
-  var reserveSec=Math.max(4,Math.min(6,Math.round(totalSec*0.08)));
+  // ★ Prochain heat annoncé pendant le dernier tiers de l'inter-heat (avant : 5 s seulement).
+  var reserveSec=Math.max(4,Math.min(60,Math.round(totalSec*0.35)));
   var workSec=Math.max(4,totalSec-reserveSec);
   // ★ CHEF (partie 1) : résultats laissés en PAUSE ~20 s pour être bien lus. Se réduit
   //   automatiquement si l'inter-heat est court (sinon plus de place pour annoncer le
   //   prochain heat). Puis preview du prochain heat jusqu'au départ (avec décompte).
-  var heatSec=isLast?Math.max(6,Math.min(20,Math.round(workSec*0.35))):Math.max(6,Math.min(20,Math.round(workSec*0.45)));
-  var wodSec =isLast?Math.max(5,Math.min(14,Math.round(workSec*0.26))):0;
+  var heatSec=isLast?Math.max(5,Math.min(20,Math.round(workSec*0.5))):Math.max(6,Math.min(20,Math.round(workSec*0.45)));
+  var wodSec =isLast?Math.max(4,Math.min(20,workSec-heatSec)):0;
 
   // ★ FIX #3 (classement général zappé) + #4 (résultat sauté avant coupure) :
   //   PLANNING PERSISTANT par heat terminé. scheduleRender rappelle cette fonction
@@ -3367,11 +3369,20 @@ function startTeamBandIH(zone,ihTarget,doneHid,doneH,doneW,catId,catLeader){
   //   ré-entrée déclenchée par Firebase), on (re)cale ici la fenêtre de lecture du résultat,
   //   bornée par previewStart. Sans ça, le heatEnd d'origine (déjà écoulé) ferait sauter le
   //   classement directement en preview. Le départ du prochain heat (previewStart) ne bouge pas.
+  // Au-delà de cette limite on n'attend plus la saisie des juges : un seul juge qui tarde (ou une
+  // ligne sans juge) privait le public du résultat ET du classement.
+  var _finAttente=previewStart-Math.min(heatSec,12)*1000-(isLast?Math.min(wodSec,10)*1000:0);
+  function _attendre(){ return now()<_finAttente && _heatResultsShouldWait(doneHid, HEATS[doneHid]||doneH); }
+  // Fenêtres de lecture recalées après une attente : le classement général garde toujours sa part.
+  function _recaler(t){
+    var wMs=(isLast && wodSec>=3)?Math.min(wodSec*1000,Math.max(0,(previewStart-t)*0.45)):0;
+    heatEnd=Math.min(t+heatSec*1000, previewStart-wMs);
+    wodEnd=wMs?Math.min(heatEnd+wodSec*1000, previewStart):null;
+  }
   var _scw=startTeamBandIH._sched[zone];
   if(_scw && _scw.hid===doneHid && _scw.waited && !_scw.windowSet
-     && !_heatResultsShouldWait(doneHid, HEATS[doneHid]||doneH)){
-    heatEnd=Math.min(now()+heatSec*1000, previewStart);
-    wodEnd=(isLast && wodSec>=3)?Math.min(heatEnd+wodSec*1000, previewStart):null;
+     && !_attendre()){
+    _recaler(now());
     _scw.windowSet=true; _scw.heatEnd=heatEnd; _scw.wodEnd=wodEnd;
   }
   // Phase initiale déduite du planning (jamais rejouée en arrière car le temps avance).
@@ -3380,7 +3391,7 @@ function startTeamBandIH(zone,ihTarget,doneHid,doneH,doneW,catId,catLeader){
   // ★ WOD amrapsteph non saisi : on force la phase « heat » (bandeau d'attente) même si le
   //   chrono de lecture est déjà écoulé — on n'affiche jamais de classement avant la saisie.
   //   Sauf si on a déjà atteint le moment d'annoncer le prochain heat (départ à l'heure).
-  if(_heatResultsShouldWait(doneHid, HEATS[doneHid]||doneH) && _t0<previewStart){ phase='heat'; }
+  if(_attendre() && _t0<previewStart){ phase='heat'; }
   function _setPhase(p){ phase=p; renderPhase(); }
 
   // ★ HARMONISATION HEADER : on synchronise le wod-hdr de la zone avec la phase
@@ -3466,7 +3477,7 @@ function startTeamBandIH(zone,ihTarget,doneHid,doneH,doneW,catId,catLeader){
       //   (il serait faux/incomplet). On reste sur la vue du heat avec un bandeau d'attente,
       //   et on laisse au juge le temps de saisir (il a les minutes d'inter-heat). Dès que
       //   la saisie est complète, la transition laisse place au classement (phase normale).
-      if(_heatResultsShouldWait(doneHid, HEATS[doneHid]||doneH)){
+      if(_attendre()){
         syncHeader('done');
         var _waitRows=rankHeatEntries(doneHid,HEATS[doneHid]||doneH,doneW);
         el2.innerHTML=''
@@ -3482,7 +3493,7 @@ function startTeamBandIH(zone,ihTarget,doneHid,doneH,doneW,catId,catLeader){
       //   mouvements/avancement ne change pas). Le compte à rebours inter-heat
       //   est déjà affiché en haut par le bandeau chrono de la zone.
       setBandHtml(el2, ''
-        +'<div class="p-title">🏁 RÉSULTATS'+(doneH.catName?(' · '+esc(doneH.catName)):'')+'</div>'
+        +'<div class="p-title">🏁 RÉSULTATS'+(_heatResultsShouldWait(doneHid, HEATS[doneHid]||doneH)?' PROVISOIRES':'')+(doneH.catName?(' · '+esc(doneH.catName)):'')+'</div>'
         +'<div class="p-sub">'+esc(doneW.nom||'WOD')
         +' · Heat '+(doneH.catHeatNum||'—')+' / '+(doneH.nbHeatsTotal||'—')+'</div>'
         +renderRankCards(heatRows,doneW,'done',false,HEATS[doneHid]||doneH,catId,catLeader),
@@ -3562,7 +3573,7 @@ function startTeamBandIH(zone,ihTarget,doneHid,doneH,doneW,catId,catLeader){
     //     s'affiche moins longtemps, mais le heat suivant part quand même à l'heure prévue.
     if(phase==='heat'){
       var _scL=startTeamBandIH._sched[zone]||{};
-      var _waiting=_heatResultsShouldWait(doneHid, HEATS[doneHid]||doneH);
+      var _waiting=_attendre();
       if(_waiting){
         _scL.waited=true;           // on mémorise qu'on a attendu (pour caler la lecture après)
         renderPhase();              // garde le bandeau + les cartes vivantes
@@ -3572,8 +3583,7 @@ function startTeamBandIH(zone,ihTarget,doneHid,doneH,doneW,catId,catLeader){
       // La saisie vient d'arriver APRÈS une attente : caler la fenêtre de lecture du résultat,
       //   bornée par previewStart (jamais après → départ du prochain heat inchangé). Une fois.
       if(_scL.hid===doneHid && _scL.waited && !_scL.windowSet){
-        heatEnd=Math.min(t+heatSec*1000, previewStart);
-        wodEnd=(isLast && wodSec>=3)?Math.min(heatEnd+wodSec*1000, previewStart):null;
+        _recaler(t);
         _scL.windowSet=true; _scL.heatEnd=heatEnd; _scL.wodEnd=wodEnd;
         renderPhase(); // affiche le classement tout de suite (la saisie vient d'arriver)
       }
@@ -4893,7 +4903,7 @@ setInterval(scheduleRender,5000);
 (function(){
   if(typeof db==='undefined'||!db) return;
   var ov=document.createElement('div'); ov.id='resume-cd-live';
-  ov.style.cssText='display:none;position:fixed;inset:0;z-index:9998;background:rgba(6,20,14,.95);flex-direction:column;align-items:center;justify-content:center;gap:14px';
+  ov.style.cssText='display:none;position:fixed;inset:0;z-index:10000;background:#06140e;flex-direction:column;align-items:center;justify-content:center;gap:14px';
   ov.innerHTML='<div style="font-size:26px;font-weight:800;letter-spacing:5px;color:#00E5A0;text-transform:uppercase">Reprise dans</div><div id="rcl-n" style="font-size:220px;font-weight:900;line-height:1;color:#fff">3</div>';
   document.body.appendChild(ov);
   var iv=null;

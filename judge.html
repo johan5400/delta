@@ -1560,20 +1560,34 @@ function _judgeWelcome(){
     var ov=document.getElementById('judge-welcome');
     if(!ov){
       ov=document.createElement('div'); ov.id='judge-welcome';
-      ov.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,12,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;transition:opacity .3s;pointer-events:none';
+      ov.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,12,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;transition:opacity .3s';
       document.body.appendChild(ov);
     }
-    ov.innerHTML='<div style="max-width:420px;width:100%;background:linear-gradient(160deg,#10231a,#0c1a14);border:1px solid rgba(190,255,120,.28);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.5);padding:28px 24px;text-align:center">'
-      +'<div style="font-size:40px;line-height:1;margin-bottom:10px">🏋️‍♂️</div>'
-      +'<div style="font-size:24px;font-weight:900;color:#fff;letter-spacing:.3px;margin-bottom:10px">'+_jwEsc(hi)+'</div>'
-      +'<div style="font-size:14px;font-weight:600;color:#cfe8c0;line-height:1.5">'+_jwEsc(joke)+'</div>'
+    // ★ Mot d'accueil + planning, le temps de lire : l'écran reste jusqu'au bouton. Il se ferme seul
+    //   30 s avant un départ, si le heat tourne déjà, ou au bout de 90 s (jamais dans les pattes du juge).
+    ov.innerHTML='<div style="max-width:440px;width:100%;max-height:100%;display:flex;flex-direction:column;background:linear-gradient(160deg,#10231a,#0c1a14);border:1px solid rgba(190,255,120,.28);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.5);padding:22px 18px 18px;text-align:center">'
+      +'<div style="font-size:26px;font-weight:900;color:#fff;margin-bottom:8px">'+_jwEsc(hi)+'</div>'
+      +'<div style="font-size:16px;font-weight:600;color:#cfe8c0;line-height:1.45;margin-bottom:14px">'+_jwEsc(joke)+'</div>'
+      +'<div style="font-size:14px;font-weight:800;color:#fff;text-align:left;margin-bottom:8px">Tes passages</div>'
+      +'<div id="jw-plan" style="--mid:#a9bdb0;flex:1;min-height:0;overflow-y:auto;text-align:left;-webkit-overflow-scrolling:touch"></div>'
+      +'<button type="button" onclick="_judgeWelcomeHide()" style="margin-top:14px;flex-shrink:0;min-height:58px;border:0;border-radius:14px;background:#00E5A0;color:#04130d;font:inherit;font-size:19px;font-weight:900;cursor:pointer">C’est lu, on y va</button>'
       +'</div>';
+    ov.style.padding='14px';
+    var _jwT0=Date.now(), _jwCle='';
+    function _jwTick(){
+      if(!document.getElementById('judge-welcome')){ clearInterval(_judgeWelcomeTt); return; }
+      var m=window._morningCd, cible=(m&&m.active&&m.target)||0, p=_prestartLockUntilTs||0;
+      function proche(t){ return t>0 && t-serverNow()<30000 && t-serverNow()>-5000; }
+      if(HEAT_STATUS==='live'||HEAT_STATUS==='timecap'||_currentScreen==='s-cd'||proche(cible)||proche(p)||Date.now()-_jwT0>90000){ _judgeWelcomeHide(); return; }
+      var cle=JSON.stringify((_judgeScheduleEntries||[]).map(function(e){ return [e.heatId,e.status,e.startMinute,e.teamName,e.lane]; }));
+      if(cle!==_jwCle){ _jwCle=cle; var pl=document.getElementById('jw-plan'); if(pl) pl.innerHTML=(_judgeScheduleEntries||[]).length?buildScheduleHTML():'<div style="color:#cfe8c0;font-size:15px;padding:8px 0">Chargement de ton planning…</div>'; }
+    }
+    clearInterval(_judgeWelcomeTt); _judgeWelcomeTt=setInterval(_jwTick,500); _jwTick();
     requestAnimationFrame(function(){ ov.style.opacity='1'; });
-    clearTimeout(_judgeWelcomeTt); _judgeWelcomeTt=setTimeout(_judgeWelcomeHide, 5000);
   }catch(e){}
 }
 var _judgeWelcomeTt=null;
-function _judgeWelcomeHide(){ var ov=document.getElementById('judge-welcome'); if(!ov)return; ov.style.opacity='0'; clearTimeout(_judgeWelcomeTt); setTimeout(function(){ if(ov&&ov.parentNode) ov.parentNode.removeChild(ov); },260); }
+function _judgeWelcomeHide(){ var ov=document.getElementById('judge-welcome'); if(!ov)return; ov.style.opacity='0'; ov.style.pointerEvents='none'; clearInterval(_judgeWelcomeTt); setTimeout(function(){ if(ov&&ov.parentNode) ov.parentNode.removeChild(ov); },260); }
 function _jwEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 // ★ ÉQUIPE ABSENTE : le juge signale que la ligne n'a pas d'équipe → il est libéré
 //   et remonte comme renfort dispo côté admin (réaffectation des lignes orphelines).
