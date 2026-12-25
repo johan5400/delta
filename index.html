@@ -2907,15 +2907,15 @@ function checkPassword(){
 <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;padding-bottom:14px;border-bottom:2px solid var(--brd2)">
   <div style="flex:1">
     <div style="font-size:20px;font-weight:900;color:var(--ink)">🏆 Classement</div>
-    <div style="font-size:11px;color:var(--ink3);margin-top:3px">Tout est automatique · Détail reps / chrono / tiebreak · ✏️ Modifier en bout de ligne</div>
+    <div style="font-size:11px;color:var(--ink3);margin-top:3px">Tout est automatique · Détail reps / chrono / tiebreak</div>
   </div>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
-    <button id="sec-toggle" onclick="toggleSecours()" aria-pressed="false" style="padding:8px 13px;border:1.5px solid #E9B4AE;border-radius:9px;background:#fff;color:#B42318;font-weight:800;font-size:12px;cursor:pointer;font-family:inherit">🆘 Secours</button>
+    <button id="sec-toggle" onclick="toggleSecours()" aria-pressed="false" style="padding:8px 13px;border:1.5px solid #E9B4AE;border-radius:9px;background:#fff;color:#B42318;font-weight:800;font-size:12px;cursor:pointer;font-family:inherit">✏️ Corriger / Secours</button>
     <span style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:#059669;background:rgba(16,185,129,.1);padding:6px 12px;border-radius:14px"><span style="width:7px;height:7px;border-radius:50%;background:#10D984;box-shadow:0 0 8px #10D984"></span>MAJ automatique</span>
   </div>
 </div>
 
-<div id="sec-bandeau" style="display:none;background:#B42318;color:#fff;border-radius:10px;padding:12px 16px;margin-bottom:14px;font-size:14px;font-weight:700">🆘 Mode secours : touche une case et tape le score. <b>7:42</b> si l’équipe a fini, <b>85</b> si elle n’a pas fini. Points et places se calculent tout seuls.</div>
+<div id="sec-bandeau" style="display:none;background:#B42318;color:#fff;border-radius:10px;padding:12px 16px;margin-bottom:14px;font-size:14px;font-weight:700">✏️ Touche une case pour changer un score. <b>7:42</b> si l’équipe a fini, <b>85</b> si elle n’a pas fini. Points et places se calculent tout seuls.</div>
 
 <!-- Onglets Jours -->
 <div id="classement-day-tabs" style="display:flex;gap:6px;margin-bottom:14px;background:var(--s3,#EBF0FA);padding:5px;border-radius:10px;width:fit-content"></div>
@@ -8677,6 +8677,7 @@ function toggleScoreAudit(){
 function _shFmtT(sec){ sec=parseInt(sec||0,10)||0; if(!sec) return '\u2014'; return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
 function _shVal(v){
   if(!v) return '\u2014';
+  if(typeof v!=='object') return String(v);
   if(v.finalTime>0) return _shFmtT(v.finalTime);
   if(v.load>0) return v.load+' kg';
   if(v.dist>0) return v.dist+' m';
@@ -28721,6 +28722,13 @@ function _cfDep(a,b){
   for(var i=0;i<Math.max(p.length,q.length);i++){ var d=(p[i]||9999)-(q[i]||9999); if(d) return d; }
   return 0;
 }
+// Phrase qui explique un départage : `a` et `b` = places obtenues, `devant` = a est classé avant b
+function _cfWhy(a,b,nom,devant){
+  var n=function(x,y){return x-y;}, p=(a||[]).slice().sort(n), q=(b||[]).slice().sort(n), o=function(r){return r?(r===1?'1er':r+'e'):'rien';}, i=0;
+  while(i<Math.max(p.length,q.length)&&p[i]===q[i]) i++;
+  if(i>=Math.max(p.length,q.length)) return 'Égalité parfaite avec '+nom+' : mêmes places partout, ordre alphabétique';
+  return (devant?'Devant ':'Derrière ')+nom+' à points égaux : '+(i===0?'sa meilleure place est '+o(p[0])+', contre '+o(q[0]):(i===1?'même meilleure place ('+o(p[0])+')':'mêmes '+i+' meilleures places')+', puis '+o(p[i])+' contre '+o(q[i]));
+}
 function _tbCmpAdmin(a,b){ // plus rapide devant ; en avoir un passe devant ne pas en avoir
   a=a||[]; b=b||[];
   for(var i=0;i<Math.max(a.length,b.length);i++){ var x=a[i]||0,y=b[i]||0; if(x!==y) return !x?1:!y?-1:x-y; }
@@ -28999,6 +29007,10 @@ function renderClassementAdmin(heatsData, scoresData){
       t.byWod[wid]={rank:rankPos,points:pts,score:fmtSc(e.sc,e.wInfo),tb:e.tb,isTie:isTie,
         noReps:nr,delta:delta,live:e.live,judgeOk:e.judgeOk||e.heatClosed};
     });
+    grp.forEach(function(e,i){ // même score sur ce WOD : ex æquo, ou départagé au tiebreak
+      var v=[grp[i-1],grp[i+1]].filter(function(x){return x&&x.val===e.val;}), t=teamObjs[e.team]; if(!v.length||!t||!t.byWod[wid]) return;
+      t.byWod[wid].why=v.some(function(x){return _tbCmpAdmin(x.tb,e.tb)===0;})?'ex æquo':'départagé au tiebreak';
+    });
   });
 
   // Trier équipes
@@ -29008,6 +29020,13 @@ function renderClassementAdmin(heatsData, scoresData){
     if(a.points!==b.points) return b.points-a.points; // ★ PLUS de points = meilleur
     var _dp=_cfDep(a.places,b.places); if(_dp) return _dp; // ★ règle CrossFit
     return String(a.name||"").localeCompare(String(b.name||""),'fr',{sensitivity:'base'});
+  });
+
+  // ★ Égalités au général : dire pourquoi l'une est devant l'autre
+  teams.forEach(function(t,i){
+    if(!t.validated) return; var h=teams[i-1], b=teams[i+1];
+    if(h&&h.points===t.points) t.why=_cfWhy(t.places,h.places,h.name,false);
+    else if(b&&b.validated&&b.points===t.points) t.why=_cfWhy(t.places,b.places,b.name,true);
   });
 
   var c=cat.color;
@@ -29031,6 +29050,7 @@ function renderClassementAdmin(heatsData, scoresData){
         }
       }
       if(info.noReps>0) out+='<span style="display:block;font-size:9px;color:#DC2626;font-weight:700">🚫 '+info.noReps+'</span>';
+      if(info.why) out+='<span style="display:block;font-size:11px;color:#8A5A00;font-weight:700;margin-top:1px">'+info.why+'</span>';
       if(info.live) out+='<span style="display:block;font-size:8px;color:#E85D04;font-weight:800">🔴 LIVE</span>';
       out+='</div>';
       return out;
@@ -29041,7 +29061,7 @@ function renderClassementAdmin(heatsData, scoresData){
   }
 
   // Largeur de grille : RG | Équipe | PTS | (un par WOD) | Action
-  var gridCols='44px minmax(150px,1fr) 72px repeat('+wodIds.length+',minmax(86px,1fr)) 122px';
+  var gridCols='44px minmax(150px,1fr) 72px repeat('+wodIds.length+',minmax(86px,1fr)) 62px';
 
   var html='';
   // En-tête catégorie
@@ -29053,7 +29073,7 @@ function renderClassementAdmin(heatsData, scoresData){
 
   // Tableau scrollable
   html+='<div class="cls-scroll" style="overflow-x:auto">';
-  html+='<div style="min-width:'+(44+150+72+wodIds.length*86+122+wodIds.length*8+40)+'px">';
+  html+='<div style="min-width:'+(44+150+72+wodIds.length*86+62+wodIds.length*8+40)+'px">';
 
   // Ligne d'en-tête
   html+='<div style="display:grid;grid-template-columns:'+gridCols+';gap:8px;padding:8px 12px;font-size:10px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--brd)">';
@@ -29062,7 +29082,7 @@ function renderClassementAdmin(heatsData, scoresData){
     var w=cat.wods[wid];
     html+='<div style="text-align:center">WOD '+(i+1)+'<span style="display:block;color:var(--ink2);font-size:9px;margin-top:2px;font-weight:700;text-transform:none;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+escHtml(w.nom)+'</span></div>';
   });
-  html+='<div style="text-align:center">Action</div>';
+  html+='<div style="text-align:center">Journal</div>';
   html+='</div>';
 
   // Lignes
@@ -29092,10 +29112,9 @@ function renderClassementAdmin(heatsData, scoresData){
       var _es=((cat.teams[t.name]||{}).entries||[]).filter(function(e){return e.wod===wid;});
       html+=_secCell(posCell(info, liveNow, preNow), _es.filter(function(e){return e.hasRawScore;})[0]||_es[0], t.name, window._classementCatFilter, wid);
     });
-    // Action (modifier)
-    html+='<div style="text-align:center;white-space:nowrap"><button onclick="openScoreEdit(\''+_encAttr(t.name)+'\',\''+_encAttr(window._classementCatFilter)+'\')" style="background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.25);color:#7C3AED;padding:6px 11px;border-radius:7px;cursor:pointer;font-size:11px;font-weight:800;font-family:inherit;white-space:nowrap">✏️ Modif</button>';
     // ★ Bouton historique des modifications (admin uniquement)
-    html+='<button onclick="openScoreHistory(\''+_encAttr(t.name)+'\')" title="Qui a modifié ce score ?" style="margin-left:6px;background:rgba(251,146,60,.10);border:1px solid rgba(251,146,60,.35);color:#FB923C;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:800;cursor:pointer">ⓘ</button></div>';
+    html+='<div style="text-align:center"><button onclick="openScoreHistory(\''+_encAttr(t.name)+'\')" title="Qui a modifié ce score ?" style="margin-left:6px;background:rgba(251,146,60,.10);border:1px solid rgba(251,146,60,.35);color:#FB923C;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:800;cursor:pointer">ⓘ</button></div>';
+    if(t.why) html+='<div class="cls-why" style="grid-column:1/-1;font-size:13px;font-weight:700;color:#8A5A00;background:#FFF6DF;border-radius:8px;padding:7px 12px;justify-self:start;position:sticky;left:12px;max-width:min(100%,calc(100vw - 60px));box-sizing:border-box">⚖️ '+escHtml(t.why)+'</div>';
     html+='</div>';
   });
 
@@ -30000,201 +30019,6 @@ function seLog(msg){
 }
 
 // ══════════════════════════════════════════════════════════
-// NOUVELLE MODAL DE MODIFICATION (depuis le classement)
-// ══════════════════════════════════════════════════════════
-var _scoreEditCtx = null;
-
-function openScoreEdit(teamNameEnc, catIdEnc){
-  var teamName = decodeURIComponent(teamNameEnc);
-  var catId = decodeURIComponent(catIdEnc);
-  var _db = window.db || (typeof LS_FB_DB!=='undefined' && LS_FB_DB) || (typeof db!=='undefined'&&db) || null;
-  if(!_db){ alert('Firebase non connecté'); return; }
-
-  // Charger heats + scores frais pour retrouver tous les WODs de cette équipe
-  Promise.all([_db.ref('heats').once('value'), _db.ref('scores').once('value')]).then(function(snaps){
-    var heats = snaps[0].val()||{};
-    var scores = snaps[1].val()||{};
-    // Retrouver toutes les entrées (heat/lane/wod) de cette équipe dans cette catégorie
-    var entries = [];
-    Object.keys(heats).forEach(function(hid){
-      var h=heats[hid]; if(!h||!h.lanes) return;
-      var hCatId=String(h.catId||h.catName||h.catNom||'');
-      Object.keys(h.lanes).forEach(function(ln){
-        var lane=h.lanes[ln]; if(!lane||lane.teamName!==teamName) return;
-        var effCat=(lane.isGuest&&lane.teamCatId)?String(lane.teamCatId):hCatId;
-        if(effCat!==catId) return;
-        var hidNum=parseInt(String(hid).replace(/\D/g,''),10)||0;
-        var sc=(h.scores&&(h.scores[ln]||h.scores[String(ln)]))||scores[hid+'_'+ln]||scores[hidNum+'_'+ln]||{};
-        var wodNom=(h.wodInfo&&h.wodInfo.nom)||h.wodNom||h.wod||'WOD';
-        var wInfo=h.wodInfo||{};
-        entries.push({hid:hid, ln:ln, wodNom:wodNom, wInfo:wInfo,
-          fmt:String(wInfo.wodFormat||wInfo.format||h.wodFormat||'amrap').toLowerCase(),
-          sf:String(wInfo.scoreFinale||wInfo.scoreType||'').toLowerCase(),
-          jm:String(wInfo.judgeMode||'').toLowerCase(),
-          ordre:h.wodOrdreZone||99, sc:sc, heatNum:hidNum, laneNum:parseInt(ln)||0,
-          judgePrenom:(sc.judgePrenom||sc.judgeName||'')});
-      });
-    });
-    entries.sort(function(a,b){return a.ordre-b.ordre;});
-    if(!entries.length){ alert('Aucun WOD trouvé pour cette équipe'); return; }
-    _scoreEditCtx = {teamName:teamName, catId:catId, entries:entries, idx:0};
-    renderScoreEditModal();
-  });
-}
-
-function renderScoreEditModal(){
-  var ctx=_scoreEditCtx; if(!ctx) return;
-  var e=ctx.entries[ctx.idx];
-  var fmt=e.fmt, sf=e.sf, jm=e.jm;
-  function fmtT(sec){ sec=parseInt(sec||0,10)||0; return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
-
-  // Type de champ principal
-  var isLoad=(jm==='maxload'||sf==='load');
-  var isDist=(sf==='dist');
-  var isTime=(fmt==='fortime'||sf==='time');
-  var hasTb=isTime||(e.sc.tiebreak>0);
-
-  // Valeur actuelle affichée
-  var curStr='—';
-  if(isLoad) curStr=(parseFloat(e.sc.load)||0)+' kg';
-  else if(isDist) curStr=(parseFloat(e.sc.dist||e.sc.distance)||0)+' '+(e.sc.ergoUnit||'m');
-  else if(isTime) curStr=parseInt(e.sc.finalTime||e.sc.chrono||0,10)>0?fmtT(e.sc.finalTime||e.sc.chrono):'—';
-  else curStr=(parseInt(e.sc.reps||0,10)||0)+' reps';
-
-  var catColor='#E8421A';
-  // Onglets WOD si plusieurs
-  var wodTabs=ctx.entries.map(function(en,i){
-    var act=i===ctx.idx;
-    return '<button onclick="_scoreEditCtx.idx='+i+';renderScoreEditModal()" style="padding:6px 11px;border-radius:7px;border:1.5px solid '+(act?'#7C3AED':'var(--brd2)')+';background:'+(act?'#7C3AED':'#fff')+';color:'+(act?'#fff':'var(--ink2)')+';font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap">'+escHtml(en.wodNom)+'</button>';
-  }).join('');
-
-  // Champ principal selon type
-  var fieldHtml='';
-  if(isLoad){
-    fieldHtml='<div class="field-label" style="font-size:10px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">🏋️ Charge maximum</div>'
-      +'<div style="display:flex;align-items:center;padding:9px 12px;background:#EBF0FA;border:1px dashed var(--brd2);border-radius:8px;margin-bottom:8px"><span style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase">Charge actuelle</span><span style="font-family:monospace;font-size:16px;font-weight:900;color:var(--ink2);margin-left:auto">'+curStr+'</span></div>'
-      +'<div style="position:relative"><input type="number" id="sem-load" step="2.5" value="'+(parseFloat(e.sc.load)||0)+'" style="width:100%;background:#F5F8FF;border:2px solid rgba(124,58,237,.2);border-radius:10px;padding:13px 50px 13px 16px;font-size:22px;font-weight:900;font-family:monospace;text-align:center;outline:none"><span style="position:absolute;right:18px;top:50%;transform:translateY(-50%);color:var(--ink3);font-size:14px;font-weight:700">kg</span></div>';
-  } else if(isDist){
-    var u=e.sc.ergoUnit||'m';
-    fieldHtml='<div class="field-label" style="font-size:10px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">📏 Distance / Calories</div>'
-      +'<div style="display:flex;align-items:center;padding:9px 12px;background:#EBF0FA;border:1px dashed var(--brd2);border-radius:8px;margin-bottom:8px"><span style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase">Actuel</span><span style="font-family:monospace;font-size:16px;font-weight:900;color:var(--ink2);margin-left:auto">'+curStr+'</span></div>'
-      +'<div style="position:relative"><input type="number" id="sem-dist" value="'+(parseFloat(e.sc.dist||e.sc.distance)||0)+'" style="width:100%;background:#F5F8FF;border:2px solid rgba(124,58,237,.2);border-radius:10px;padding:13px 50px 13px 16px;font-size:22px;font-weight:900;font-family:monospace;text-align:center;outline:none"><span style="position:absolute;right:18px;top:50%;transform:translateY(-50%);color:var(--ink3);font-size:14px;font-weight:700">'+escHtml(u)+'</span></div>';
-  } else if(isTime){
-    var tt=parseInt(e.sc.finalTime||e.sc.chrono||0,10)||0;
-    fieldHtml='<div class="field-label" style="font-size:10px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">⏱️ Temps final</div>'
-      +'<div style="display:flex;align-items:center;padding:9px 12px;background:#EBF0FA;border:1px dashed var(--brd2);border-radius:8px;margin-bottom:8px"><span style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase">Temps actuel</span><span style="font-family:monospace;font-size:16px;font-weight:900;color:var(--ink2);margin-left:auto">'+curStr+'</span></div>'
-      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div style="position:relative"><input type="number" id="sem-min" min="0" max="59" value="'+Math.floor(tt/60)+'" style="width:100%;background:#F5F8FF;border:2px solid rgba(124,58,237,.2);border-radius:10px;padding:13px 16px;font-size:22px;font-weight:900;font-family:monospace;text-align:center;outline:none"><span style="position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--ink3);font-size:13px;font-weight:700">min</span></div>'
-      +'<div style="position:relative"><input type="number" id="sem-sec" min="0" max="59" value="'+(tt%60)+'" style="width:100%;background:#F5F8FF;border:2px solid rgba(124,58,237,.2);border-radius:10px;padding:13px 16px;font-size:22px;font-weight:900;font-family:monospace;text-align:center;outline:none"><span style="position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--ink3);font-size:13px;font-weight:700">sec</span></div></div>';
-  } else {
-    fieldHtml='<div class="field-label" style="font-size:10px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">🔢 Nombre de répétitions</div>'
-      +'<div style="display:flex;align-items:center;padding:9px 12px;background:#EBF0FA;border:1px dashed var(--brd2);border-radius:8px;margin-bottom:8px"><span style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase">Score actuel</span><span style="font-family:monospace;font-size:16px;font-weight:900;color:var(--ink2);margin-left:auto">'+curStr+'</span></div>'
-      +'<div style="position:relative"><input type="number" id="sem-reps" value="'+(parseInt(e.sc.reps||0,10)||0)+'" style="width:100%;background:#F5F8FF;border:2px solid rgba(124,58,237,.2);border-radius:10px;padding:13px 60px 13px 16px;font-size:22px;font-weight:900;font-family:monospace;text-align:center;outline:none"><span style="position:absolute;right:18px;top:50%;transform:translateY(-50%);color:var(--ink3);font-size:14px;font-weight:700">reps</span></div>';
-  }
-
-  // Section tiebreak
-  var tbHtml='';
-  if(hasTb){
-    var tbv=parseInt(e.sc.tiebreak||0,10)||0;
-    tbHtml='<div style="padding:12px 14px;background:rgba(255,138,0,.05);border:1px solid rgba(255,138,0,.2);border-radius:8px;margin-bottom:14px">'
-      +'<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);margin-bottom:8px"><span style="font-size:14px">🎯</span><span style="color:#FF8A00;font-weight:800">Tiebreak</span><span style="margin-left:auto;font-family:monospace;font-weight:900;color:var(--ink);background:#fff;padding:3px 9px;border-radius:5px">'+(tbv>0?fmtT(tbv):'—')+'</span></div>'
-      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div style="position:relative"><input type="number" id="sem-tbmin" min="0" max="59" value="'+Math.floor(tbv/60)+'" style="width:100%;background:#F5F8FF;border:2px solid rgba(124,58,237,.2);border-radius:10px;padding:9px 16px;font-size:18px;font-weight:900;font-family:monospace;text-align:center;outline:none"><span style="position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--ink3);font-size:11px;font-weight:700">min</span></div>'
-      +'<div style="position:relative"><input type="number" id="sem-tbsec" min="0" max="59" value="'+(tbv%60)+'" style="width:100%;background:#F5F8FF;border:2px solid rgba(124,58,237,.2);border-radius:10px;padding:9px 16px;font-size:18px;font-weight:900;font-family:monospace;text-align:center;outline:none"><span style="position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--ink3);font-size:11px;font-weight:700">sec</span></div></div></div>';
-  }
-
-  var motifs=['Réclamation validée','Erreur de comptage juge','Erreur de chrono','Correction NR','NR ajouté(s)','Essai validé (vidéo)','Essai invalidé','Tiebreak oublié / corrigé','Mvt non standard validé','Erreur de saisie','Pénalité appliquée','Charge corrigée','Distance/Cal corrigée'];
-  var motifHtml=motifs.map(function(m){return '<span onclick="_semAddReason(this)" style="background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.15);color:#7C3AED;padding:4px 10px;border-radius:5px;font-size:11px;cursor:pointer;font-weight:600">'+escHtml(m)+'</span>';}).join('');
-
-  var fmtLabel=(fmt==='fortime'?'FOR TIME':fmt==='amrap'?'AMRAP':isLoad?'MAX LOAD':isDist?'ERGO':fmt.toUpperCase());
-
-  var modal=document.getElementById('score-edit-modal');
-  if(!modal){
-    modal=document.createElement('div');
-    modal.id='score-edit-modal';
-    modal.style.cssText='position:fixed;inset:0;background:rgba(15,28,46,.55);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:3000;padding:20px';
-    document.body.appendChild(modal);
-  }
-  modal.style.display='flex';
-  modal.innerHTML='<div style="background:#fff;border-radius:14px;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)">'
-    +'<div style="background:linear-gradient(135deg,rgba(124,58,237,.08),rgba(124,58,237,.02));border-bottom:1px solid var(--brd);padding:16px 20px;display:flex;align-items:center;gap:12px">'
-    +'<div style="background:linear-gradient(135deg,#7C3AED,#6D28D9);color:#fff;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">✏️</div>'
-    +'<div style="flex:1"><div style="font-size:14px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;color:var(--ink)">Modifier le score</div><div style="font-size:11px;color:var(--ink2);margin-top:2px;font-weight:600">'+escHtml(e.wodNom)+' · '+fmtLabel+'</div></div>'
-    +'<button onclick="closeScoreEdit()" style="background:transparent;border:none;color:var(--ink3);font-size:22px;cursor:pointer;width:30px;height:30px;border-radius:7px;font-family:inherit">✕</button>'
-    +'</div>'
-    +'<div style="padding:18px 20px">'
-    +'<div style="background:#F5F8FF;border:1px solid var(--brd);border-radius:10px;padding:12px 14px;margin-bottom:14px"><div style="font-size:15px;font-weight:900;color:var(--ink);margin-bottom:3px">'+escHtml(ctx.teamName)+'</div><div style="font-size:11px;color:var(--ink3)">Heat '+e.heatNum+' · Lane '+e.laneNum+(e.judgePrenom?' · Juge : '+escHtml(e.judgePrenom):'')+'</div></div>'
-    +(ctx.entries.length>1?'<div style="margin-bottom:14px"><div style="font-size:10px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">WOD à modifier</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+wodTabs+'</div></div>':'')
-    +'<div style="margin-bottom:14px">'+fieldHtml+'</div>'
-    +tbHtml
-    +'<div style="margin-bottom:4px"><div style="font-size:10px;font-weight:800;color:var(--ink2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px">💬 Raison de la modification</div>'
-    +'<textarea id="sem-reason" placeholder="Décris le motif..." style="width:100%;background:#F5F8FF;border:1.5px solid var(--brd2);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--ink);outline:none;font-family:inherit;resize:vertical;min-height:54px"></textarea>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px">'+motifHtml+'</div></div>'
-    +'</div>'
-    +'<div style="padding:10px 20px;background:rgba(220,38,38,.05);border-top:1px solid rgba(220,38,38,.15);font-size:11px;color:var(--ink2);display:flex;align-items:center;gap:8px"><span style="color:#DC2626">⚠️</span><span>Modification tracée — chef + horodatage + raison</span></div>'
-    +'<div style="padding:14px 20px;border-top:1px solid var(--brd);background:#F5F8FF;display:flex;justify-content:flex-end;gap:8px">'
-    +'<button onclick="closeScoreEdit()" style="padding:10px 18px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid var(--brd2);background:transparent;color:var(--ink2);font-family:inherit">Annuler</button>'
-    +'<button onclick="submitScoreEdit()" style="padding:10px 18px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;border:none;background:linear-gradient(135deg,#7C3AED,#6D28D9);color:#fff;font-family:inherit;box-shadow:0 4px 14px rgba(124,58,237,.25)">✓ Enregistrer</button>'
-    +'</div></div>';
-}
-
-function _semAddReason(el){
-  var ta=document.getElementById('sem-reason'); if(!ta) return;
-  ta.value=(ta.value?ta.value+' · ':'')+el.textContent;
-  ta.focus();
-}
-function closeScoreEdit(){
-  var m=document.getElementById('score-edit-modal');
-  if(m) m.style.display='none';
-}
-function submitScoreEdit(){
-  var ctx=_scoreEditCtx; if(!ctx) return;
-  var e=ctx.entries[ctx.idx];
-  var reason=(document.getElementById('sem-reason')||{}).value||'';
-  reason=reason.trim();
-  if(!reason){ alert('La raison de la modification est obligatoire'); return; }
-  var _db = window.db || (typeof LS_FB_DB!=='undefined' && LS_FB_DB) || (typeof db!=='undefined'&&db) || null;
-  if(!_db){ alert('Firebase non connecté'); return; }
-
-  var _p3prev=(e.sc&&(e.sc.finalTime||e.sc.reps||e.sc.load))||0;  // ★ avant
-  var _p3team=(e.sc&&(e.sc.teamName||e.sc.team))||e.teamName||'';  // ★ nom équipe
-  var sc=Object.assign({}, e.sc, {
-    judgeOk:true, ts:Date.now(), modifiedAt:Date.now(),
-    justification:reason, modifiedBy:'admin', _src:'admin', _priority:200,
-    _editBy:'admin', _editReason:reason, _editTs:Date.now()
-  });
-
-  var repsEl=document.getElementById('sem-reps');
-  var loadEl=document.getElementById('sem-load');
-  var distEl=document.getElementById('sem-dist');
-  var minEl=document.getElementById('sem-min');
-  var secEl=document.getElementById('sem-sec');
-  if(repsEl) sc.reps=parseInt(repsEl.value,10)||0;
-  if(loadEl) sc.load=parseFloat(loadEl.value)||0;
-  if(distEl){ sc.dist=parseFloat(distEl.value)||0; sc.ergoVal=sc.dist; }
-  if(minEl&&secEl){
-    var ft=(parseInt(minEl.value,10)||0)*60+(parseInt(secEl.value,10)||0);
-    sc.finalTime=ft; sc.chrono=ft;
-  }
-  var tbminEl=document.getElementById('sem-tbmin');
-  var tbsecEl=document.getElementById('sem-tbsec');
-  if(tbminEl&&tbsecEl){
-    sc.tiebreak=(parseInt(tbminEl.value,10)||0)*60+(parseInt(tbsecEl.value,10)||0);
-  }
-
-  var key=e.hid+'_'+e.ln;
-  var updates={};
-  updates['scores/'+key]=sc;
-  updates['heats/'+e.hid+'/scores/'+e.ln]=sc;
-  _db.ref().update(updates).then(function(){
-    return _db.ref('system/scoreEdits').push({hid:e.hid,ln:e.ln,cat:ctx.catId,wod:e.wodNom,teamName:_p3team,prev:_p3prev,next:(sc.finalTime||sc.reps||sc.load||0),reason:reason,ts:Date.now(),by:'admin'});
-  }).then(function(){
-    if(typeof toast==='function') toast('✅ Score modifié');
-    closeScoreEdit();
-    // La MAJ auto via listener rafraîchira le tableau ; on force quand même
-    if(typeof loadClassement==='function') loadClassement();
-  }).catch(function(err){ alert('Erreur : '+err.message); });
-}
-
-// ══════════════════════════════════════════════════════════
 // SAISIE EN DUR — secours ultime, directement dans les cases du classement admin.
 //   On touche une case, on tape « 85 » ou « 7:42 » ; l'écriture suit le même chemin qu'une
 //   correction admin (scores/ + heats/…/scores, priorité 200) et tous les écrans suivent.
@@ -30266,7 +30090,7 @@ var _SEC_ON=false; // ★ éteint par défaut : le classement est automatique, l
 function toggleSecours(on){
   _SEC_ON=(on===undefined)?!_SEC_ON:!!on; _SEC_NEXT=null; _secClose(true);
   var b=document.getElementById('sec-toggle'), h=document.getElementById('sec-bandeau');
-  if(b){ b.textContent=_SEC_ON?'✅ Terminer le secours':'🆘 Secours'; b.setAttribute('aria-pressed',_SEC_ON?'true':'false'); b.style.background=_SEC_ON?'#12805C':'#fff'; b.style.color=_SEC_ON?'#fff':'#B42318'; b.style.borderColor=_SEC_ON?'#12805C':'#E9B4AE'; }
+  if(b){ b.textContent=_SEC_ON?'✅ Terminer':'✏️ Corriger / Secours'; b.setAttribute('aria-pressed',_SEC_ON?'true':'false'); b.style.background=_SEC_ON?'#12805C':'#fff'; b.style.color=_SEC_ON?'#fff':'#B42318'; b.style.borderColor=_SEC_ON?'#12805C':'#E9B4AE'; }
   if(h) h.style.display=_SEC_ON?'block':'none';
   loadClassement();
 }
@@ -30284,12 +30108,13 @@ function _secBind(){
   var el=document.getElementById('classement-admin-content'); if(!el||el._sec) return; el._sec=1;
   var st=document.createElement('style');
   st.textContent='.sec-cell{cursor:pointer;border-radius:9px;padding:4px 2px;border:1.5px solid transparent}.sec-cell:hover,.sec-cell:focus{border-color:#1565C0;background:#F0F6FF;outline:none}.sec-cell.vide{border:1.5px dashed #B8C6D8;min-height:34px;display:flex;flex-direction:column;justify-content:center}'
-    +'.sec-att{font-size:11px;font-weight:800;color:#9A5B00;text-align:center}.sec-ed{display:flex;flex-direction:column;gap:5px;padding:5px;border:2px solid #1565C0;border-radius:10px;background:#fff;box-shadow:0 6px 18px rgba(15,28,46,.18)}'
-    +'.sec-ed input{width:100%;box-sizing:border-box;border:1.5px solid #CBD5E1;border-radius:7px;text-align:center;font-family:inherit;color:#0F1C2E;background:#fff;font-size:18px;font-weight:900;padding:8px 2px}.sec-ed input.tb{font-size:13px;font-weight:700;padding:6px 2px}.sec-ed input:focus{outline:none;border-color:#1565C0}.sec-ed input::placeholder{color:#94A3B8;font-weight:500;font-size:13px}'
-    +'.sec-ed .rl{font-size:12px;line-height:1.25;font-weight:800;text-align:center;min-height:15px}.sec-ed .bt{display:flex;gap:5px}.sec-ed .bt button{flex:1;border:none;border-radius:7px;padding:9px 0;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit}';
+    +'.sec-cell.sel{border:2px solid #1565C0;background:#E8F1FE}.sec-att{font-size:11px;font-weight:800;color:#9A5B00;text-align:center}'
+    +'.sec-ed{grid-column:1/-1;position:sticky;left:12px;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px;border:2px solid #1565C0;border-radius:11px;background:#fff}.sec-ed .ti{flex:1 0 100%;font-size:14px;color:#33475B}.sec-ed label{font-size:12px;font-weight:700;color:#55687C;display:flex;flex-direction:column;gap:4px;width:120px}.sec-ed label.mo{flex:1 1 180px;width:auto}'
+    +'.sec-ed input{width:100%;box-sizing:border-box;border:1.5px solid #CBD5E1;border-radius:8px;font-family:inherit;color:#0F1C2E;background:#fff;font-size:16px;font-weight:700;padding:10px;height:44px}.sec-ed input.v{font-size:19px;font-weight:900}.sec-ed input:focus{outline:none;border-color:#1565C0}.sec-ed input::placeholder{color:#94A3B8;font-weight:500;font-size:14px}'
+    +'.sec-ed .rl{flex:1 0 100%;font-size:14px;font-weight:800;min-height:18px}.sec-ed .bt{display:flex;flex-wrap:wrap;gap:8px}.sec-ed .bt button{border:none;border-radius:8px;padding:0 15px;height:44px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap}';
   document.head.appendChild(st);
   el.addEventListener('click',function(ev){
-    var b=ev.target.closest('[data-sb]'); if(b){ b.dataset.sb==='ok'?_secSave(false):_secClose(); return; }
+    var b=ev.target.closest('[data-sb]'); if(b){ b.dataset.sb==='ok'?_secSave(false):b.dataset.sb==='del'?_secDel():_secClose(); return; }
     if(ev.target.closest('.sec-ed')) return;
     var c=ev.target.closest('.sec-cell'); if(c) _secOpen(c);
   });
@@ -30300,45 +30125,60 @@ function _secBind(){
   });
   el.addEventListener('input',function(ev){ if(ev.target.closest('.sec-ed')) _secRead(); });
 }
+var _SEC_MOTIFS=['Réclamation validée','Erreur de comptage juge','Erreur de chrono','Tiebreak corrigé','Essai validé (vidéo)','Essai invalidé','Pénalité appliquée','Panne ou bug'];
 function _secOpen(cell){
   if(!_SEC_ON) return;
   var r=_SEC_CELLS[cell.dataset.sk]; if(!r) return;
-  if(_secEditing()){ _SEC_ED.cell.innerHTML=_SEC_ED.html; _SEC_ED.cell.classList.add('sec-cell'); }
-  var k=_secKind(r.info), d=_secDrafts()[r.key]||{}, box=document.createElement('div'); box.className='sec-ed';
-  box.innerHTML='<input class="v" autocomplete="off" enterkeyhint="next" aria-label="Score de '+_secEsc(r.team)+'" placeholder="'+{time:'7:42 ou 85',reps:'reps',load:'kg',ladder:'kg',dist:_secUnit(r.info)}[k]+'" value="'+_secEsc(d.v||'')+'">'
-    +'<input class="tb" autocomplete="off" enterkeyhint="next" aria-label="Tiebreak de '+_secEsc(r.team)+'" placeholder="tiebreak" value="'+_secEsc(d.tb||'')+'"><div class="rl" aria-live="polite"></div>'
-    +'<div class="bt"><button data-sb="ok" aria-label="Enregistrer" style="background:#12805C;color:#fff">✓</button><button data-sb="no" aria-label="Annuler" style="background:#E8EEF6;color:#33475B">✕</button></div>';
-  _SEC_ED={r:r,cell:cell,html:cell.innerHTML,box:box}; cell.classList.remove('sec-cell'); cell.innerHTML=''; cell.appendChild(box);
-  _secRead(); box.querySelector('.v').focus();
+  if(_SEC_ED){ if(_SEC_ED.cell===cell){ _SEC_ED.box.querySelector('.v').focus(); return; } _secClose(true); }
+  var k=_secKind(r.info), d=_secDrafts()[r.key]||{}, had=_anHasRaw(r.sc), row=cell.parentNode, sc=cell.closest('.cls-scroll'), box=document.createElement('div'); box.className='sec-ed';
+  box.innerHTML='<div class="ti"><b>'+_secEsc(r.team)+'</b> · '+_secEsc(r.wod)+' · '+(had?'score actuel : <b>'+_secEsc(_anFmtSc(r.sc,r.info))+'</b>':'pas de score')+'</div>'
+    +'<label>Score<input class="v" autocomplete="off" enterkeyhint="done" placeholder="'+{time:'7:42 ou 85',reps:'reps',load:'kg',ladder:'kg',dist:_secUnit(r.info)}[k]+'" value="'+_secEsc(d.v||'')+'"></label>'
+    +'<label>Tiebreak<input class="tb" autocomplete="off" enterkeyhint="done" placeholder="facultatif" value="'+_secEsc(d.tb||'')+'"></label>'
+    +'<label class="mo">Motif<input class="m" list="sec-motifs" autocomplete="off" enterkeyhint="done" placeholder="facultatif" value="'+_secEsc(d.m||'')+'"></label><datalist id="sec-motifs">'+_SEC_MOTIFS.map(function(x){return '<option value="'+_secEsc(x)+'">';}).join('')+'</datalist>'
+    +'<div class="bt"><button data-sb="ok" style="background:#12805C;color:#fff">✓ Enregistrer</button><button data-sb="no" style="background:#E8EEF6;color:#33475B">Annuler</button>'+(had?'<button data-sb="del" style="background:#fff;color:#B42318;border:1.5px solid #E9B4AE">Effacer le score</button>':'')+'</div><div class="rl" aria-live="polite"></div>';
+  if(sc) box.style.width=Math.max(260,sc.clientWidth-34)+'px';
+  _SEC_ED={r:r,cell:cell,box:box}; cell.classList.add('sel'); row.appendChild(box);
+  _secRead(); box.querySelector('.v').focus({preventScroll:true});
   try{ box.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(e){}
 }
-function _secVal(){ var b=_SEC_ED.box; return {v:b.querySelector('.v').value.trim(),tb:b.querySelector('.tb').value.trim()}; }
+function _secVal(){ var b=_SEC_ED.box; return {v:b.querySelector('.v').value.trim(),tb:b.querySelector('.tb').value.trim(),m:b.querySelector('.m').value.trim()}; }
 function _secRead(){
   var n=_secNew(_SEC_ED.r,_secVal()), l=_SEC_ED.box.querySelector('.rl'), v=_SEC_ED.box.querySelector('.v');
   l.style.color=!n?'#55687C':n.err?'#B42318':n.warn?'#9A5B00':'#12805C'; v.style.borderColor=n&&n.err?'#B42318':'';
-  l.textContent=!n?(_secKind(_SEC_ED.r.info)==='time'?'temps, ou reps si pas fini':''):(n.err||n.txt+(n.warn?', '+n.warn:'')); return n;
+  l.textContent=!n?(_secKind(_SEC_ED.r.info)==='time'?'Fini : 7:42. Pas fini : 85 reps.':''):(n.err||n.txt+(n.warn?', '+n.warn:'')); return n;
 }
 // Ferme sans enregistrer et rattrape les mises à jour arrivées pendant la frappe
 function _secClose(sansMaj){
   if(!_SEC_ED) return; var e=_SEC_ED; _SEC_ED=null;
-  if(document.contains(e.box)){ e.cell.innerHTML=e.html; e.cell.classList.add('sec-cell'); }
+  e.box.remove(); e.cell.classList.remove('sel');
   if(e.stale&&!sansMaj) loadClassement();
 }
+function _secLog(x){ return {reps:parseInt(x.reps||0,10)||0,finalTime:parseInt(x.finalTime||0,10)||0,load:parseFloat(x.load||0)||0,dist:parseFloat(x.dist||0)||0,tiebreak:parseInt(x.tiebreak||0,10)||0}; }
 function _secSave(suite){
-  var ed=_SEC_ED, db=_secDb(), n=_secRead(), o=_secVal(), r=ed.r;
+  var ed=_SEC_ED, db=_secDb(), n=_secRead(), o=_secVal(), r=ed.r, mo=o.m||'Saisie secours (admin)';
   if(!n){ _secClose(); return; }
   if(n.err) return;
   if(!db){ toast('⚠️ Base non connectée, réessaie dans quelques secondes','#FFB020'); return; }
   var now=Date.now(), d=_secDrafts(); d[r.key]=o; _secSetDrafts(d);          // gardé jusqu'à l'accusé de réception
-  var sc=Object.assign({},n.sc,{ts:now,modifiedAt:now,modifiedBy:'admin',justification:'Saisie en dur (admin)',_src:'admin',_priority:200,_editBy:'admin',_editReason:'Saisie en dur (admin)',_editTs:now}), up={};
+  var sc=Object.assign({},n.sc,{ts:now,modifiedAt:now,modifiedBy:'admin',justification:mo,_src:'admin',_priority:200,_editBy:'admin',_editReason:mo,_editTs:now}), up={};
   up['scores/'+r.key]=sc; up['heats/'+r.hid+'/scores/'+r.ln]=sc;
-  up['system/scoreEdits/sec'+now+'_'+r.key]={hid:r.hid,ln:r.ln,cat:r.cat,wod:r.wod,teamName:r.team,prev:(r.sc.finalTime||r.sc.reps||r.sc.load||r.sc.dist||0),next:(sc.finalTime||sc.reps||sc.load||sc.dist||0),reason:'Saisie en dur (admin)',ts:now,by:'admin'};
+  up['system/scoreEdits/sec'+now+'_'+r.key]={hid:r.hid,ln:r.ln,cat:r.cat,wod:r.wod,teamName:r.team,prev:_secLog(r.sc),next:_secLog(sc),reason:mo,ts:now,by:'admin'};
   var late=setTimeout(function(){ toast('📴 Pas de réponse du réseau. '+r.team+' est gardé et partira au retour : laisse cette page ouverte.','#FFB020',6000); },5000);
   db.ref().update(up).then(function(){
     clearTimeout(late); var c=_secDrafts(); if(c[r.key]&&c[r.key].v===o.v&&c[r.key].tb===o.tb){ delete c[r.key]; _secSetDrafts(c); }
     toast('✅ '+r.team+' : '+n.txt); try{ publishClassementLite(); }catch(e){} loadClassement();
   }).catch(function(e){ clearTimeout(late); toast('❌ Refusé : '+(e&&e.message||e)+'. Ta saisie est gardée, retouche la case.','#FF3B5C',6000); });
-  _SEC_NEXT=suite?r.wid:null; _SEC_ED=null; loadClassement();
+  _SEC_NEXT=(suite&&!_anHasRaw(r.sc))?r.wid:null; _secClose(true); loadClassement();
+}
+function _secDel(){
+  var r=_SEC_ED.r, db=_secDb(), mo=_secVal().m||'Score effacé (admin)', now=Date.now(), up={};
+  if(!db){ toast('⚠️ Base non connectée, réessaie dans quelques secondes','#FFB020'); return; }
+  if(!confirm('Effacer le score de '+r.team+' sur '+r.wod+' ('+_anFmtSc(r.sc,r.info)+') ?')) return;
+  up['scores/'+r.key]=null; up['heats/'+r.hid+'/scores/'+r.ln]=null;
+  up['system/scoreEdits/sec'+now+'_'+r.key]={hid:r.hid,ln:r.ln,cat:r.cat,wod:r.wod,teamName:r.team,prev:_secLog(r.sc),next:_secLog({}),reason:mo,ts:now,by:'admin'};
+  var d=_secDrafts(); delete d[r.key]; _secSetDrafts(d);
+  db.ref().update(up).then(function(){ toast('🗑 Score de '+r.team+' effacé'); try{ publishClassementLite(); }catch(e){} loadClassement(); }).catch(function(e){ toast('❌ Refusé : '+(e&&e.message||e),'#FF3B5C',6000); });
+  _secClose(true); loadClassement();
 }
 // Après Entrée : ouvre la prochaine équipe sans score sur le même WOD
 function _secAfter(){
