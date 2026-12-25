@@ -31919,6 +31919,94 @@ function lsSyncScorecards() {
 //   mouvements et reps adaptés à chaque catégorie, mais SANS équipe ni score
 //   pré-remplis (cases à remplir à la main). N'ouvre qu'une fenêtre d'impression :
 //   ne touche ni à Firebase, ni aux heats, ni aux scores.
+// ═══════════════ SCORECARD PAPIER — une feuille A4 par équipe ═══════════════
+// Tout vient de la config du WOD ET de la catégorie : reps, mouvement, charge (H / F), distance, tours perso, échelle Death By, EMOM.
+function _scMov(m,keys){
+  function cv(o){ if(!o||typeof o!=='object') return null; for(var i=0;i<keys.length;i++){ var v=o[keys[i]]; if(v!=null&&v!=='') return v; } return null; }
+  function kg(v){ v=String(v==null?'':v).trim(); return /^\d+([.,]\d+)?$/.test(v)?v+' kg':v; }
+  var h=cv(m.poids)||(m.poids&&m.poids.global)||(typeof m.poids==='string'?m.poids:''), f=cv(m.poidsF)||(typeof m.poidsF==='string'?m.poidsF:'');
+  var ch=h&&f&&String(h)!==String(f)?('H '+kg(h)+' / F '+kg(f)):kg(h||f), t=cv(m.timeParCat)||'';
+  var o={nom:String(cv(m.nomParCat)||m.nom||'?').trim(),ch:ch+(t?(ch?' · ':'')+t:''),com:String(m.comment||'').trim(),q:0,u:'',rep:false,max:false};
+  if(m.type==='ergo'){
+    o.u=m.ergoUnit||'m'; var d=cv(m.distParCat); if(d==null) d=cv(m.qtyParCat); if(d==null) d=m.ergoTarget||0;
+    if(m.ergoFree||!d) o.max=true; else o.q=d;
+  } else if(m.type==='load'){ o.max=true; o.u='kg'; }
+  else { var q=cv(m.qtyParCat); o.q=parseInt(q!=null?q:(m.qty||0),10)||0; if(!o.q) o.max=true; else o.rep=true; if(m.type==='run'){ o.rep=false; o.u='m'; } }
+  if(/^max\b/i.test(o.nom)&&o.max) o.nom=o.nom.replace(/^max\s+/i,'');
+  return o;
+}
+// → {b:[{n:'TOUR 1',l:[mouvements]}], col:'TEMPS', cum:true si les reps se cumulent, w:[mouvements à lister dans l'encadré]}
+function _scBlocs(wod,keys){
+  var fmt=String(wod.wodFormat||wod.type||'amrap').toLowerCase(), M=(wod.mouvements||[]).filter(Boolean).map(function(m){ return _scMov(m,keys); });
+  var rounds=parseInt(wod.rounds||1,10)||1, P=(wod.toursMode==='custom'&&Array.isArray(wod.toursPerso)&&wod.toursPerso.length)?wod.toursPerso:null;
+  var R={b:[],col:'',cum:true,est:false}, i, st=wod.scoreType;
+  function rep(n,lbl,L){ for(var k=1;k<=n;k++) R.b.push({n:lbl+' '+k,l:L}); }
+  if(fmt==='amrapsteph'){
+    M=M.map(function(m,k){ if(k<M.length-1) return m; var c={}; for(var z in m) c[z]=m[z]; c.max=true; c.rep=false; c.u=(st==='dist')?'m':'cal'; return c; });
+    rep(8,'TOUR',M); R.col=(st==='dist')?'MÈTRES':'CAL'; R.est=true;
+  } else if(fmt==='deathby'){
+    var m0=wod.mouvements&&wod.mouvements[0], s=parseInt(wod.dbStartReps!=null?wod.dbStartReps:((m0&&m0.qty)||1),10)||1, inc=parseInt(wod.dbIncPerRound!=null?wod.dbIncPerRound:1,10); if(isNaN(inc)) inc=1;
+    var sec=parseInt(wod.dbRoundSec||60,10)||60, cap=parseInt(wod.duree||(parseInt(wod.capMinutes||0,10)*60)||0,10)||0, n=Math.min(40,cap>0?Math.max(1,Math.floor(cap/sec)):12), base=M[0]||{nom:'Mouvement',ch:'',com:'',u:''};
+    for(i=0;i<n;i++) R.b.push({n:'MIN '+(i+1),l:[{nom:base.nom,ch:base.ch,com:base.com,u:'',q:s+i*inc,rep:true,max:false}]});
+    R.col='OK'; R.regle='Minute 1 : '+s+' reps, puis +'+inc+' à chaque '+(sec===60?'minute':'tour de '+secToMmss(sec)); R.w=[base];
+  } else if(fmt==='maxload'){ rep(5,'ESSAI',M.length?M:[{nom:'Charge',ch:'',com:'',u:'kg',q:0,rep:false,max:true}]); R.col='KG'; R.cum=false; }
+  else if(P){
+    P.forEach(function(t,k){ R.b.push({n:(fmt==='cleanladder'?'STATION ':'TOUR ')+(k+1),l:(t&&Array.isArray(t.mouvements)?t.mouvements:[]).filter(Boolean).map(function(m){ return _scMov(m,keys); })}); });
+    if(fmt==='cleanladder'){ R.col='KG'; R.cum=false; } else if(fmt==='emom'){ R.col='SCORE'; R.cum=false; } else R.col='TEMPS';
+  } else if(fmt==='emom'||fmt==='tabata'||fmt==='interval'){ rep(rounds,'TOUR',M); R.cum=false; R.col=st==='cal'?'CAL':st==='dist'?'MÈTRES':st==='load'?'KG':'REPS'; }
+  else if(fmt==='amrap'&&rounds<2){ rep(Math.max(1,Math.min(10,Math.floor(24/Math.max(1,M.length)))),'TOUR',M); R.col='TEMPS'; R.est=true; }
+  else { rep(rounds,'TOUR',M); R.col='TEMPS'; }
+  if(!R.w){ R.w=M; R.tours=P?R.b:null; }
+  R.b=R.b.filter(function(x){ return x.l.length; });
+  return R;
+}
+function _scFeuille(o){
+  var wod=o.wod, B=_scBlocs(wod,o.keys), fmt=String(wod.wodFormat||wod.type||'amrap').toLowerCase(), st=wod.scoreType||'reps', E=escHtml;
+  var n=B.b.reduce(function(a,x){ return a+x.l.length; },0), h=Math.max(15,Math.min(185,Math.floor(790/Math.max(1,n)))), fs=Math.max(12,Math.min(25,Math.round(h*.5))), cum=0, rows='', un=B.b.every(function(x){ return x.l.length===1; });
+  B.b.forEach(function(x,bi){ x.l.forEach(function(m,i){
+    var d=''; if(m.rep&&B.cum){ cum+=m.q; d=cum; } else if(m.max||m.u) d=m.u||'';
+    rows+='<tr style="height:'+h+'px" class="'+((un?bi:i)%2?'':'g')+(i?'':' deb')+'">'
+      +(i?'':'<th rowspan="'+x.l.length+'" class="bl'+(bi%2?' f':'')+(x.l.length<2?' ho':'')+'"><span>'+x.n+'</span></th>')
+      +'<td class="mv"><b>'+(m.max?'MAX':E(String(m.q))+(m.u&&!m.rep?' '+E(m.u):''))+'</b> '+E(m.nom)+(m.ch?' <i>'+E(m.ch)+'</i>':'')+'</td><td class="ca"><span>'+E(String(d))+'</span></td>'
+      +(i?'':'<td class="tp" rowspan="'+x.l.length+'">'+(x.l.length>1||!bi?B.col:'')+'</td>')+'</tr>';
+  }); });
+  function li(m){ return (m.max?'Max '+(m.u==='cal'?'calories ':m.u==='m'?'mètres ':''):m.q+(m.u&&!m.rep?' '+E(m.u):'')+' ')+E(m.nom)+(m.ch?' <b>'+E(m.ch)+'</b>':'')+(m.com?' <em>('+E(m.com)+')</em>':''); }
+  var box=B.tours?B.tours.map(function(x){ return '<p>'+(x.l.length>1?'<b>'+x.n+'</b><br>':'<b>'+x.n+'</b> : ')+x.l.map(li).join('<br>')+'</p>'; }).join(''):'<p>'+B.w.map(li).join('<br>')+'</p>';
+  if(B.regle) box+='<p>'+E(B.regle)+'</p>'; else if(!B.tours&&!B.est&&B.b.length>1) box='<p><b>'+B.b.length+(fmt==='maxload'?' essais':' tours')+' :</b></p>'+box;
+  var dur=secToMmss(wod.duree||0), noms={amrap:'AMRAP',amrapsteph:'AMRAP',fortime:'FOR TIME',rounds:'ROUNDS',emom:'EMOM',tabata:'TABATA',maxload:'MAX LOAD',deathby:'DEATH BY',cleanladder:'CLEAN LADDER'};
+  var champs=[[st==='time'?'Temps ou reps à '+dur:st==='load'?'Charge (kg)':st==='cal'?'Total calories':st==='dist'?'Distance (m)':'Total reps',o.val||'']];
+  if(fmt==='amrapsteph'){ champs.push(['Total reps (égalité)',o.reps||'']); box+='<p><b>Score</b> : '+(st==='dist'?'distance totale':'total des calories')+'<br><b>Égalité</b> : total des reps</p>'; }
+  else { var tb=_tbLinesForScorecard(wod,o.keys[0]||''); (tb.length?tb:[{detail:wod.tiebreakDesc||''}]).forEach(function(L,i){ champs.push([(tb.length>1?'TB'+(i+1):'Tiebreak')+(L.detail?' <small>'+E(L.detail)+'</small>':''),(o.tb&&o.tb[i])||'']); }); }
+  var cn=String(o.catNom||''), sca=/scal|\bsc\b/i.test(cn), rx=/rx/i.test(cn), comp=_printCompLogoData();
+  function ck(t,on){ return '<span class="ck"><i>'+(on?'✕':'')+'</i>'+t+'</span>'; }
+  return '<section class="sc" style="--c:'+o.coul+';--f:'+fs+'px"><header><img src="'+_printLogoUrl()+'" class="lg">'+(comp?'<img src="'+comp+'" class="lg">':'')
+    +'<div class="ti"><h1>'+E(String(wod.nom||'WOD').trim())+'</h1><div class="su">'+E(_printEventName())+'</div></div>'+_printSponsorsHtml()+'</header>'
+    +'<div class="eq"><div class="nm"><small>Équipe</small>'+(E(o.team||'')||'&nbsp;')+'</div><div><small>Catégorie</small><em>'+E(cn)+'</em></div>'
+    +'<div><small>Heat</small>'+(o.heat||'&nbsp;')+'</div><div><small>Lane</small>'+(o.lane||'&nbsp;')+'</div><div><small>Départ</small>'+(o.heure||'&nbsp;')+'</div></div>'
+    +'<main><aside><fieldset><legend>'+(noms[fmt]||fmt.toUpperCase())+'</legend>'+box+'<p class="cap">Time cap : '+dur+'</p></fieldset><div class="nr"><b>NO-REPS</b><div></div></div><div class="nr gd"><b>REMARQUES</b><div>'+E(o.note||'')+'</div></div></aside><table>'+(rows||'<tr><td class="mv">Aucun mouvement configuré</td></tr>')+'</table></main>'
+    +'<div class="fin"><div class="sg"><div><label>Équipe</label><u></u><small>Signature capitaine</small></div><div><label>Juge</label><u>'+E(o.juge||'')+'</u><small>Nom et signature</small></div></div>'
+    +'<div class="so">'+champs.map(function(c){ return '<div class="ch"><label>'+c[0]+'</label><u>'+E(c[1])+'</u></div>'; }).join('')+((sca||rx)?'<div class="cks">'+ck('Rx',!sca)+ck('Scaled',sca)+'</div>':'')+'</div></div></section>';
+}
+function _scCss(){
+  var f=location.href.split('#')[0].replace(/[^\/]*$/,'')+'assets/bebas-neue.woff2';
+  return '@font-face{font-family:Bebas;src:url("'+f+'")}@page{size:A4 portrait;margin:8mm 9mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+  +'body{margin:0;background:#e8edf2;font:12px/1.35 Arial,sans-serif;color:#1b1b1b;--b:Bebas,"Arial Narrow",Impact,sans-serif}'
+  +'.topbar{background:#0F172A;color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:10}.topbar button{background:#1E88E5;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-weight:900;font-size:13px;cursor:pointer}'
+  +'.sc{background:#fff;width:192mm;min-height:279mm;margin:16px auto;display:flex;flex-direction:column}@media screen{.sc{box-sizing:content-box;padding:8mm 9mm}}@media print{body{background:#fff}.topbar{display:none}.sc{margin:0;break-after:page}.sc:last-child{break-after:auto}}'
+  +'header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #111;padding-bottom:8px}.lg{height:54px;max-width:110px;object-fit:contain}.ti{flex:1;min-width:0}h1{font:400 34px/1 var(--b);margin:0;letter-spacing:.5px}.su{font:400 16px/1 var(--b);color:#666;letter-spacing:1px;margin-top:4px}'
+  +'.eq{display:flex;border:2px solid #111;border-top:0;margin-bottom:12px}.eq>div{padding:5px 11px;border-left:1.5px solid #111;font:400 22px/1.1 var(--b);letter-spacing:.4px;white-space:nowrap;min-width:52px}.eq>.nm{border:0;flex:1;font-size:26px;white-space:normal;line-height:1}.eq small{display:block;font:700 9px/1.3 Arial;color:#666;text-transform:uppercase}.eq em{font-style:normal;color:var(--c)}'
+  +'main{display:flex;gap:16px;flex:1}aside{width:218px;flex:none;display:flex;flex-direction:column;gap:11px}fieldset{border:2px solid #111;margin:0;padding:2px 11px 10px;min-width:0}legend{font:400 25px/1 var(--b);padding:0 6px}p{margin:6px 0 0;font-size:12.5px}p em{color:#555}.cap{font-weight:700;margin-top:11px}'
+  +'.nr{display:flex;flex-direction:column}.nr>b{font:400 17px var(--b);letter-spacing:.5px}.nr>div{border:1.5px solid #999;height:56px;padding:5px}.gd{flex:1;min-height:60px}.gd>div{flex:1;height:auto}'
+  +'table{flex:1;border-collapse:collapse;align-self:flex-start;border:2px solid #111}tr{break-inside:avoid}td,th{border:1.2px solid #111;padding:0 9px}.g .mv,.g .ca{background:#E6E7E9}.mv{font:400 var(--f)/1.02 var(--b);letter-spacing:.3px;width:56%}.mv b{font-size:1.25em;font-weight:400}.mv i{font-style:normal;color:#555;font-size:.88em;white-space:nowrap}'
+  +'.ca{min-width:80px;text-align:right;vertical-align:bottom;padding:0 7px 2px;font-size:12px;color:#444}.bl{width:30px;padding:0;background:#fff}.bl.f{background:#D3D5D8}.bl span{writing-mode:vertical-rl;transform:rotate(180deg);font:400 17px var(--b);letter-spacing:1px}.bl.ho{width:84px}.bl.ho span{writing-mode:horizontal-tb;transform:none}.deb td,.deb th{border-top:2.2px solid #111}.tp{width:78px;vertical-align:top;text-align:center;padding:3px 2px;font:400 14px var(--b);color:#444}'
+  +'.fin{display:flex;gap:26px;margin-top:12px;break-inside:avoid}.sg{flex:1.1;display:grid;gap:9px;align-content:start}.sg>div{display:grid;grid-template-columns:52px 1fr;column-gap:8px}.sg small{grid-column:2;color:#777;font-size:10px}label{font-weight:700;font-size:13px;align-self:end}label small{font-weight:400;color:#555;font-size:10px}u{display:block;border-bottom:1.6px solid #111;text-decoration:none;min-height:29px;padding-top:9px;font-size:14px;font-weight:700}.so{flex:1}.ch{display:flex;gap:9px;margin-bottom:5px}.ch u{flex:1;min-width:90px}'
+  +'.cks{text-align:right;margin-top:8px}.ck{font-weight:700;margin-left:18px;font-size:14px}.ck i{display:inline-block;width:17px;height:17px;border:1.8px solid #111;margin-right:6px;vertical-align:-3px;text-align:center;font:700 13px/14px Arial}';
+}
+function _scDoc(titre,info,pages){
+  return '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>'+escHtml(titre)+'</title><style>'+_scCss()+'</style></head><body>'
+    +'<div class="topbar"><div><b>'+escHtml(titre)+'</b> · '+escHtml(info)+'</div><button onclick="window.print()">🖨️ Imprimer</button></div>'+pages+'</body></html>';
+}
+
 function printBlankScorecards(wodId, catId){
   var wod = (WODS||[]).find(function(w){ return String(w.id)===String(wodId); });
   if(!wod){ toast('Choisis un WOD','#E65100'); return; }
@@ -31927,6 +32015,10 @@ function printBlankScorecards(wodId, catId){
   //   qu'UNE seule scorecard vierge (demande chef). Sinon, toutes les catégories.
   if(catId && catId!=='__ALL__'){
     cats = cats.filter(function(c){ return String(c.id)===String(catId); });
+  }
+  else { // « Toutes » = celles qui font vraiment ce WOD, si les heats sont générés
+    var _dans={}; (HEATS_RESULT||[]).forEach(function(h){ if(String(h.wodId)===String(wod.id)) _dans[String(h.catId)]=1; });
+    var _f=cats.filter(function(c){ return _dans[String(c.id)]; }); if(_f.length) cats=_f;
   }
   if(!cats.length){ toast('Aucune catégorie','#E65100'); return; }
 
@@ -31937,78 +32029,6 @@ function printBlankScorecards(wodId, catId){
   var capLabel = fmtInfo.label + ' · ' + (typeof secToMmss==='function'?secToMmss(wod.duree||0):((wod.duree||0)+'s'));
   var scoreType = wod.scoreType || 'reps';
   var mainLabel = scoreType==='time' ? 'TEMPS FINAL' : scoreType==='load' ? 'CHARGE MAX (kg)' : scoreType==='dist' ? 'DISTANCE (m)' : 'REPS / SCORE';
-
-  // Mouvements adaptés à UNE catégorie (mêmes règles que la scorecard normale)
-  function movRowsForCat(cat){
-    var keys = [String(cat.id||''), cat.nom||''].filter(function(k,i,a){return k && a.indexOf(k)===i;});
-    function cv(obj){ if(!obj) return null; for(var i=0;i<keys.length;i++){ var v=obj[keys[i]]; if(v!=null&&v!=='') return v; } return null; }
-    function mapMov(m){
-      var nom = cv(m.nomParCat) || m.nom || '?';
-      if(m.type==='load') return 'Max Load - '+nom;
-      if(m.type==='ergo'){
-        var dist = cv(m.distParCat)!=null ? cv(m.distParCat) : (m.ergoTarget||'');
-        var lbl = dist+' '+(m.ergoUnit||'m')+' - '+nom;
-        var p = cv(m.poids)||(typeof m.poids==='string'?m.poids:''); var t = cv(m.timeParCat)||'';
-        if(p)lbl+=' · '+p; if(t)lbl+=' · '+t; return lbl;
-      }
-      var qty = cv(m.qtyParCat)!=null ? cv(m.qtyParCat) : (m.qty||0);
-      var lbl = qty+' - '+nom;
-      var p = cv(m.poids)||(m.poids&&m.poids.global)||(typeof m.poids==='string'?m.poids:''); var t = cv(m.timeParCat)||'';
-      if(p)lbl+=' · '+p; if(t)lbl+=' · '+t; return lbl;
-    }
-    var rows=[];
-    var custom = (wod.toursMode==='custom') && Array.isArray(wod.toursPerso) && wod.toursPerso.length>0;
-    var rounds = parseInt(wod.rounds||1,10)||1;
-    var _bfmt = String(wod.wodFormat||wod.type||'').toLowerCase();
-    if(_bfmt==='deathby'){
-      var _s=parseInt(wod.dbStartReps!=null?wod.dbStartReps:((wod.mouvements&&wod.mouvements[0]&&wod.mouvements[0].qty)||1),10)||1;
-      var _i=parseInt(wod.dbIncPerRound!=null?wod.dbIncPerRound:1,10); if(isNaN(_i))_i=1;
-      var _rs=parseInt(wod.dbRoundSec||60,10)||60;
-      var _cap=parseInt(wod.duree||(parseInt(wod.capMinutes||0,10)*60)||0,10)||0;
-      var _n=_cap>0?Math.max(1,Math.floor(_cap/_rs)):12; if(_n>40)_n=40;
-      var _mn=(wod.mouvements&&wod.mouvements[0])?(cv(wod.mouvements[0].nomParCat)||wod.mouvements[0].nom||'Mouvement'):'Mouvement';
-      for(var _k=1;_k<=_n;_k++){ rows.push('§HDR§MIN '+_k+'  ·  '+(_s+(_k-1)*_i)+' '+_mn); }
-    } else if(_bfmt==='emom'){
-      var _w=parseInt(wod.workMin||0,10)||0, _r=parseInt(wod.restMin||0,10)||0;
-      var _tim=_w>0?(' ('+secToMmss(_w)+(_r>0?' / '+secToMmss(_r)+' repos':'')+')'):'';
-      var _bs=(wod.mouvements||[]).map(mapMov);
-      for(var _e=1;_e<=(rounds>0?rounds:1);_e++){ rows.push('§HDR§INTERVALLE '+_e+_tim); _bs.forEach(function(x){rows.push(x);}); }
-    } else if(custom){
-      wod.toursPerso.forEach(function(tp,ti){ rows.push('§TOUR§'+(ti+1)); (tp&&Array.isArray(tp.mouvements)?tp.mouvements:[]).forEach(function(m){ rows.push(mapMov(m)); }); });
-    } else if(wod.mouvements && wod.mouvements.length){
-      var base = wod.mouvements.map(mapMov);
-      if(rounds>1){ for(var r=1;r<=rounds;r++){ rows.push('§TOUR§'+r); rows=rows.concat(base); } }
-      else rows=base;
-    }
-    return rows;
-  }
-
-  function movTable(rows, color){
-    if(!rows.length) return '<div style="padding:12px;text-align:center;font-size:11px;color:#94A3B8">Aucun mouvement configuré</div>';
-    var body = rows.map(function(row){
-      if(String(row).indexOf('§SCORE§')===0){
-        return '<tr><td style="padding:6px 10px;font-size:12px;font-weight:900;background:#FEF3C7;border-bottom:2px solid #F59E0B;color:#92400E">⭐ '+escHtml(String(row).slice(7))+'</td><td style="width:70px;border-bottom:2px solid #F59E0B;border-left:1px solid #E2E8F0;background:#FFFBEB;text-align:center;font-size:8px;color:#B45309;font-weight:800">score</td></tr>';
-      }
-      if(String(row).indexOf('§TB§')===0){
-        return '<tr><td style="padding:6px 10px;font-size:12px;font-weight:900;background:#EEF2FF;border-bottom:2px solid #6366F1;color:#3730A3">🏁 '+escHtml(String(row).slice(4))+'</td><td style="width:70px;border-bottom:2px solid #6366F1;border-left:1px solid #E2E8F0;background:#F5F3FF;text-align:center;font-size:8px;color:#4F46E5;font-weight:800">départage</td></tr>';
-      }
-      if(String(row).indexOf('§HDR§')===0){
-        return '<tr><td colspan="2" style="padding:5px 10px;font-size:9px;font-weight:900;background:#fff;color:#B91C1C;border-bottom:2px solid #B91C1C;text-transform:uppercase;letter-spacing:1px">'+escHtml(String(row).slice(5))+'</td></tr>';
-      }
-      if(String(row).indexOf('§TOUR§')===0){
-        return '<tr><td colspan="2" style="padding:5px 10px;font-size:9px;font-weight:900;background:'+color+';color:#fff;text-transform:uppercase;letter-spacing:1.5px">🔄 TOUR '+String(row).slice(6)+'</td></tr>';
-      }
-      return '<tr>'
-        + '<td style="padding:7px 10px;font-size:12px;font-weight:600;border-bottom:1px solid #E2E8F0">'+escHtml(row)+'</td>'
-        + '<td style="width:70px;border-bottom:1px solid #E2E8F0;border-left:1px solid #E2E8F0;background:#F8FAFC"></td>'
-        + '</tr>';
-    }).join('');
-    return '<table style="width:100%;border-collapse:collapse">'
-      + '<thead><tr>'
-      + '<th style="padding:5px 10px;font-size:8px;font-weight:900;text-align:left;background:'+color+';color:#fff;text-transform:uppercase;letter-spacing:1px">Mouvement</th>'
-      + '<th style="padding:5px 6px;font-size:8px;font-weight:900;background:'+color+';color:#fff;text-transform:uppercase;width:70px">Reps OK</th>'
-      + '</tr></thead><tbody>'+body+'</tbody></table>';
-  }
 
   function catColor(cat){
     if(cat.couleur && cat.couleur!=='#1E88E5') return cat.couleur;
@@ -32021,51 +32041,11 @@ function printBlankScorecards(wodId, catId){
   }
 
   var cards = cats.map(function(cat){
-    var col = catColor(cat);
-    var rows = movRowsForCat(cat);
-    return '<div class="bsc">'
-      + '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:3px solid '+col+'">'
-      +   '<div style="flex:1">'
-      +     '<div style="font-size:8px;color:#64748B">'+escHtml(nomEv)+' · Scorecard vierge</div>'
-      +     '<div style="font-size:16px;font-weight:900;line-height:1.1;margin-top:2px">'+escHtml(wod.nom||'WOD')+'</div>'
-      +     '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px">'
-      +       '<span style="background:'+col+';color:#fff;border-radius:5px;padding:2px 10px;font-size:11px;font-weight:900">'+escHtml(cat.nom)+'</span>'
-      +       '<span style="background:'+fmtInfo.bg+';color:#fff;border-radius:5px;padding:2px 9px;font-size:10px;font-weight:900">'+fmtInfo.label+'</span>'
-      +     '</div>'
-      +   '</div>'
-      + '</div>'
-      + movTable(rows, col)
-      + '<div style="display:grid;grid-template-columns:1fr 1fr;border-top:2px solid '+col+'">'
-      +   '<div style="padding:9px 12px;border-right:1px solid #E2E8F0"><div style="font-size:8px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Équipe / Athlète</div><div style="height:22px;border-bottom:1px solid #CBD5E1"></div></div>'
-      +   '<div style="padding:9px 12px"><div style="font-size:8px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">Heat / Lane</div><div style="height:22px;border-bottom:1px solid #CBD5E1"></div></div>'
-      + '</div>'
-      + '<div style="padding:10px 14px;border-top:1px solid #E2E8F0;background:#F8FAFC">'
-      +   '<div style="font-size:9px;font-weight:900;color:#0F172A;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">'+mainLabel+'</div>'
-      +   '<div style="height:34px;border-bottom:2px solid '+col+'"></div>'
-      +   (wod.hasTiebreak ? '<div style="font-size:9px;font-weight:900;color:#92400E;text-transform:uppercase;letter-spacing:1px;margin:8px 0 4px">⚖ Tiebreak</div><div style="height:22px;border-bottom:1.5px solid #CBD5E1"></div>' : '')
-      + '</div>'
-      + '<div style="display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #E2E8F0">'
-      +   '<div style="padding:9px 12px;border-right:1px solid #E2E8F0"><div style="font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:1px;margin-bottom:7px">Signature athlète</div><div style="height:24px;border-bottom:1.5px solid '+col+'"></div></div>'
-      +   '<div style="padding:9px 12px"><div style="font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:1px;margin-bottom:7px">Signature juge</div><div style="height:24px;border-bottom:1.5px solid '+col+'"></div></div>'
-      + '</div>'
-      + '</div>';
+    return _scFeuille({wod:wod,keys:[String(cat.id||''),cat.nom||''].filter(Boolean),catNom:cat.nom,coul:catColor(cat)});
   }).join('');
-
   var w = window.open('', '_blank', 'width=960,height=860');
   if(!w){ toast('⚠️ Popup bloqué — autorise les popups','#E65100'); return; }
-  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Scorecards vierges · '+escHtml(wod.nom||'')+'</title>'
-    + '<style>'
-    + 'body{margin:0;font-family:Arial,sans-serif;background:#e8edf2;color:#0F1C2E}'
-    + '.topbar{background:#0F172A;color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}'
-    + '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px;padding:20px}'
-    + '.bsc{background:#fff;border:2px solid #0F172A;break-inside:avoid}'
-    + '@media print{body{background:#fff}.topbar{display:none}.grid{grid-template-columns:1fr 1fr;gap:12px;padding:8px}}'
-    + '</style></head><body>'
-    + _printHeaderHtml({sub:'Scorecards vierges',rep:1})
-    + '<div class="topbar"><div><b>Scorecards VIERGES · '+escHtml(wod.nom||'')+'</b> <span style="opacity:.7;font-size:11px">— '+cats.length+' catégorie(s) · '+capLabel+'</span></div>'
-    + '<button onclick="window.print()" style="background:#1E88E5;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-weight:900;cursor:pointer;font-size:13px">🖨️ Imprimer</button></div>'
-    + '<div class="grid">'+cards+'</div>'
-    + '</body></html>');
+  w.document.write(_scDoc('Scorecards vierges · '+(wod.nom||''),cats.length+' catégorie(s) · '+capLabel,cards));
   w.document.close();
   toast('📄 '+cats.length+' scorecard(s) vierge(s) générée(s)','#16A34A');
 }
@@ -32436,52 +32416,11 @@ function printScorecardWod(wodId) {
           + '<label style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700"><div style="width:13px;height:13px;border:2px solid #e0e7f6;border-radius:2px;background:'+(isScaled?catColor:'#fff')+'"></div> Scaled</label>';
       }
 
-      return '<div style="background:#fff;border:2px solid '+borderCol+';font-family:Arial,sans-serif;color:#0F1C2E">'
-        + '<div style="display:flex;align-items:center;padding:11px 15px;gap:12px;border-bottom:3px solid '+catColor+'">'
-        +   '<div style="width:44px;height:44px;border-radius:8px;background:'+catBg+';border:2px solid '+catColor+';display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;gap:1px">'
-        +     '<span style="font-size:7px;font-weight:900;color:'+catColor+';text-transform:uppercase;letter-spacing:.5px;text-align:center;line-height:1.1">'+(isTeam?'TEAMS':isMasters?'MASTERS':isScaled?'SCALED':'RX')+'</span>'
-        +     '<span style="font-size:7px;font-weight:700;color:'+catColor+';opacity:.7;text-align:center;line-height:1">FOC 2026</span>'
-        +   '</div>'
-        +   '<div style="flex:1;min-width:0">'
-        +     '<div style="font-size:9px;color:#3A5270">'+nomEv+' \u00b7 Heat #'+getHeatDisplayNum(heat)+' \u00b7 Lane '+slot.ligne+'</div>'
-        +     '<div style="font-size:17px;font-weight:900;line-height:1.1;margin-top:2px">'+escHtml(wod.nom)+'</div>'
-        +     '<div style="display:flex;align-items:center;gap:6px;margin-top:5px;flex-wrap:wrap">'
-        +       '<span style="background:'+catBg+';color:'+catColor+';border:1.5px solid '+catColor+';border-radius:5px;padding:2px 10px;font-size:11px;font-weight:900;letter-spacing:.5px">'+escHtml(catLabel)+'</span>'
-        +       '<span style="background:'+fmtInfo.bg+';color:#fff;border-radius:5px;padding:2px 9px;font-size:10px;font-weight:900;letter-spacing:.5px">'+fmtInfo.label+'</span>'
-        +       (heureDisplay!=='--:--' ? '<span style="background:#F0F9FF;color:#0369A1;border:1px solid #BAE6FD;border-radius:5px;padding:2px 8px;font-size:10px;font-weight:800">\uD83D\uDD50 '+heureDisplay+'</span>' : '')
-        +     '</div>'
-        +     '<div style="margin-top:4px;font-size:13px;font-weight:800;color:#1E3A5F">'+escHtml(teamName)+'</div>'
-        +     (wod.desc ? '<div style="font-size:9px;color:#475569;margin-top:2px;line-height:1.5">'+escHtml(wod.desc)+'</div>' : '')
-        +   '</div>'
-        +   '<div style="text-align:right;flex-shrink:0">'
-        +     '<div style="font-size:9px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:1px">'+adaptLabel+'</div>'
-        +     (isOk ? '<div style="font-size:11px;font-weight:900;color:#16A34A;margin-top:4px">\u2705 VALID\u00c9</div>'
-                   : '<div style="font-size:10px;color:#94A3B8;margin-top:4px;font-style:italic">En attente</div>')
-        +   '</div>'
-        + '</div>'
-        + buildMovTable(adaptRows)
-        + buildScoreSection(sc, String(heat.catId||''))
-        + '<div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #E2E8F0">'
-        +   '<div style="padding:9px 14px;border-right:1px solid #E2E8F0">'
-        +     '<div style="font-size:8px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">'+(isTeam?'TEAM NAME':'ATHLETE / TEAM')+'</div>'
-        +     '<div style="font-size:13px;font-weight:900;color:var(--ink);border-bottom:1px solid #CBD5E1;padding-bottom:8px">'+escHtml(teamName)+'</div>'
-        +   '</div>'
-        +   '<div style="padding:9px 14px">'
-        +     '<div style="font-size:8px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px">JUDGE NAME</div>'
-        +     '<div style="font-size:13px;font-weight:'+(judgeNom?'800':'400')+';color:'+(judgeNom?catColor:'#CBD5E1')+';border-bottom:1px solid #CBD5E1;padding-bottom:8px">'+(escHtml(judgeNom)||'___________________')+'</div>'
-        +   '</div>'
-        + '</div>'
-        + '<div style="display:flex;gap:20px;align-items:center;padding:7px 14px;border-bottom:1px solid #E2E8F0">'
-        +   adaptCheckboxes
-        +   '<div style="flex:1;text-align:right;font-size:9px;color:'+catColor+';font-weight:800;letter-spacing:.3px">'+escHtml(catNom)+'</div>'
-        + '</div>'
-        + '<div style="padding:6px 14px;font-size:8px;color:#475569;font-style:italic;border-bottom:1px solid #E2E8F0">I confirm the information above accurately represents the athlete\'s performance for this test.</div>'
-        + '<div style="display:grid;grid-template-columns:1fr 1fr">'
-        +   '<div style="padding:9px 14px;border-right:1px solid #E2E8F0"><div style="font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:1px;margin-bottom:7px">'+(isTeam?'TEAM CAPTAIN SIGNATURE:':'ATHLETE SIGNATURE:')+'</div><div style="height:26px;border-bottom:1.5px solid '+catColor+'"></div><div style="font-size:7px;color:var(--ink2);margin-top:2px;font-style:italic">sign</div></div>'
-        +   '<div style="padding:9px 14px"><div style="font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:1px;margin-bottom:7px">JUDGE SIGNATURE:</div><div style="height:26px;border-bottom:1.5px solid '+catColor+'"></div><div style="font-size:7px;color:var(--ink2);margin-top:2px;font-style:italic">sign</div></div>'
-        + '</div>'
-        + '</div>';
+      var _tbs=(sc&&Array.isArray(sc.tiebreaks))?sc.tiebreaks.map(function(t){ return t&&t.ts>0?fmtT(t.ts):''; }):[]; if(!_tbs[0]) _tbs[0]=getTBVal(sc);
+      return _scFeuille({wod:wod,keys:_cKeys2,catNom:catNom,coul:catColor,team:teamName,heat:getHeatDisplayNum(heat),lane:slot.ligne,heure:(horaire&&horaire.debut!=null)?minToTimeStr(horaire.debut):'',juge:judgeNom||_jugePrevu(heat,slot),val:getScVal(sc),reps:sc&&sc.reps>0?String(sc.reps):'',tb:_tbs,note:sc&&sc.note});
     }
+    var _jm=null; try{ _jm=(typeof buildJugeAssignment==='function')?buildJugeAssignment():null; }catch(e){}
+    function _jugePrevu(heat,slot){ var j=_jm&&_jm[heat.globalNum]&&(_jm[heat.globalNum][slot.ligne]||_jm[heat.globalNum][String(slot.ligne)]); return j?((j.prenom||'')+' '+(j.nom||'')).trim():''; }
     var cardsL = [];
     var count = 0;
     var scoredCount = 0;
@@ -32499,30 +32438,9 @@ function printScorecardWod(wodId) {
 
     if (!count) { _scDone = true; toast('Aucune équipe dans les heats', '#E65100'); try{ _printWin.close(); }catch(e){} return; }
 
-    var pg = _scPages(cardsL);
-    var w = _printWin; // ★ FIX : réutiliser la fenêtre déjà ouverte
+    var w = _printWin; // fenêtre déjà ouverte
     w.document.open();
-    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Scorecards — '+escHtml(wod.nom)+'</title>'
-      + '<style>'
-      + 'body{margin:0;font-family:Arial,sans-serif;background:#e8edf2}'
-      + '.topbar{background:#e0e7f6;color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:100}'
-      + '.badge{display:inline-block;background:rgba(255,255,255,.15);border-radius:20px;padding:3px 10px;font-size:11px;font-weight:700;margin-left:8px}'
-      + '.badge-ok{background:#16A34A}'
-      + '.sc-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:20px;max-width:1000px;margin:auto}'
-      + '@page{size:A4 portrait;margin:8mm}'
-      + '@media print{body{background:#fff}.topbar{display:none}.sc-grid{max-width:none;gap:12px;padding:0;zoom:'+pg.k+';break-after:page}.sc-grid:last-child{break-after:auto}}'
-      + '</style></head><body>'
-      + _printHeaderHtml({sub:'Scorecards',rep:1})
-      + '<div class="topbar">'
-      +   '<div><b>Scorecards · '+escHtml(wod.nom)+'</b>'
-      +   '<span class="badge">'+count+' équipes</span>'
-      +   '<span class="badge badge-ok">'+scoredCount+' scores saisis</span></div>'
-      +   '<div style="display:flex;align-items:center;gap:10px">'
-      +     '<span style="font-size:11px;opacity:.6">'+capLabel+'</span>'
-      +     '<button onclick="window.print()" style="background:#1E88E5;color:#fff;border:none;border-radius:6px;padding:8px 16px;font-weight:900;cursor:pointer;font-size:13px">🖨️ Imprimer</button>'
-      +   '</div>'
-      + '</div>'
-      + pg.html);
+    w.document.write(_scDoc('Scorecards · '+(wod.nom||''),count+' équipes · '+capLabel,cardsL.join('')));
     w.document.close();
     _scDone = true;
     toast('✅ ' + count + ' scorecards · ' + scoredCount + ' scores pré-remplis');
@@ -32590,20 +32508,6 @@ function printScorecardWod(wodId) {
   }
 }
 
-// Répartit les scorecards en pages A4 entières (2 de large) : mesure la vraie hauteur, réduit si besoin → aucune n'est coupée.
-function _scPages(L){
-  var parPage=2, k=1;
-  try{
-    var f=document.createElement('iframe'); f.style.cssText='position:fixed;left:-9999px;top:0;width:734px;height:1000px;border:0;visibility:hidden'; document.body.appendChild(f);
-    var d=f.contentWindow.document; d.open(); d.write('<!DOCTYPE html><body style="margin:0;font-family:Arial,sans-serif"><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start">'+L.join('')+'</div></body>'); d.close();
-    var h=0; Array.prototype.forEach.call(d.body.firstChild.children,function(c){ h=Math.max(h,c.offsetHeight); });
-    document.body.removeChild(f);
-    var dispo=965; // A4 moins marges et en-tête
-    if(h){ if(h*2+12<=dispo/.8){ parPage=4; k=Math.min(1,dispo/(h*2+12)); } else k=Math.min(1,dispo/h); }
-  }catch(e){}
-  var html=''; for(var i=0;i<L.length;i+=parPage) html+='<div class="sc-grid">'+L.slice(i,i+parPage).join('')+'</div>';
-  return {k:k.toFixed(3),html:html};
-}
 function lsPrintAllScorecards() {
   var cards = document.querySelectorAll('.ls-sc-card');
   if (!cards.length) { toast('Aucune scorecard à imprimer'); return; }
