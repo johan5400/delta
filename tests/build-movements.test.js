@@ -10,7 +10,7 @@ const path = require('path');
     if(/gstatic|\.woff|\.ttf|\.png|\.jpg|\.svg|\.ico/.test(u)) return r.abort();
     return r.fulfill({status:200,contentType:'application/javascript',body:'/*s*/'});
   });
-  await p.goto('file://'+path.join('/home/claude/delta','index.html'),{waitUntil:'domcontentloaded'});
+  await p.goto('file://'+path.join(__dirname,'..','index.html'),{waitUntil:'domcontentloaded'});
   await p.waitForTimeout(300);
   const res = await p.evaluate(() => {
     const CID='c1';

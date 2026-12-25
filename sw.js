@@ -20,6 +20,8 @@ const CORE_FILES_TO_CACHE = [
   './planning.html',
   './superviseur.html',
   './bg-live.jpg',
+  './boxcrew-log.js',
+  './boxcrew-complogo.js',
   './firebase-app-compat.js',
   './firebase-database-compat.js',
   './manifest.json',
@@ -53,7 +55,7 @@ self.addEventListener('activate', function(event) {
     // Supprimer tous les anciens caches
     var keys = await caches.keys();
     await Promise.all(
-      keys.filter(function(k) { return k !== CACHE_NAME; })
+      keys.filter(function(k) { return k !== CACHE_NAME && k.indexOf('foc2026-') === 0; })
           .map(function(k) { return caches.delete(k); })
     );
     await self.clients.claim();

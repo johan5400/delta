@@ -143,13 +143,13 @@ function render(){
     var isRecent=(Date.now()-e.ts)<10000;
     return '<div class="entry'+(isRecent?' recent':'')+'" onclick="this.classList.toggle(\'expanded\')">'
       +'<div class="head">'
-        +'<div><span class="ctx">'+(e.context||'?')+'</span>'
-        +(e.heatId?'<span class="heat">'+e.heatId+(e.lane?' L'+e.lane:'')+'</span>':'')
+        +'<div><span class="ctx">'+escapeHtml(e.context||'?')+'</span>'
+        +(e.heatId?'<span class="heat">'+escapeHtml(e.heatId+(e.lane?' L'+e.lane:''))+'</span>':'')
         +'</div>'
         +'<div class="when">'+fmtTime(e.ts)+' · il y a '+fmtAgo(e.ts)+'</div>'
       +'</div>'
-      +'<div class="who">'+(e.prenom||'')+' <span style="opacity:.6;font-weight:400">('+(e.juge||'?')+')</span>'
-      +(e.page&&e.page!=='judge'?' · '+e.page:'')+'</div>'
+      +'<div class="who">'+escapeHtml(e.prenom||'')+' <span style="opacity:.6;font-weight:400">('+escapeHtml(e.juge||'?')+')</span>'
+      +(e.page&&e.page!=='judge'?' · '+escapeHtml(e.page):'')+'</div>'
       +'<div class="msg">'+escapeHtml(e.message||'')+'</div>'
       +(e.stack?'<div class="stack">'+escapeHtml(e.stack)+'</div>':'')
       +'<div class="meta">'+escapeHtml((e.ua||'').slice(0,80))+'</div>'

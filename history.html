@@ -70,7 +70,7 @@ body{display:flex;flex-direction:column;min-height:100vh}
 .spinner{width:30px;height:30px;border:3px solid rgba(255,255,255,.1);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* ★ petit téléphone : le bouton LIVE sortait de l'écran */
-@media(max-width:430px){.nav-links{gap:6px!important;flex-wrap:wrap;justify-content:flex-end}.nav-btn{padding:7px 9px!important;font-size:11px!important}#hist-stamp,.maj{font-size:10px}}
+@media(max-width:430px){.nav-links{gap:6px!important;flex-wrap:wrap;justify-content:flex-end}.nav-btn{padding:7px 9px!important;font-size:11px!important}#history-stamp,.maj{font-size:10px}}
 </style>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(reg){ setInterval(function(){ reg.update().catch(function(){}); }, 60000); }).catch(function(){});}</script>
 </head>
@@ -210,7 +210,7 @@ function render() {
   filteredHeats.sort((a, b) => {
     var wA = (a.wodInfo||{}).nom || '';
     var wB = (b.wodInfo||{}).nom || '';
-    if(wA !== wB) return wA.localeCompare(wB);
+    if(wA !== wB) return wA.localeCompare(wB,'fr',{numeric:true}); // WOD 2 avant WOD 10
     return (parseInt(a.catHeatNum)||0) - (parseInt(b.catHeatNum)||0);
   });
 
@@ -309,7 +309,13 @@ function _hOnHeatAdd(s){ if(!HEATS[s.key]){ HEATS[s.key]=s.val(); scheduleRender
 function _hOnHeatDel(s){ delete HEATS[s.key]; scheduleRender(); }
 function _hOnScore(s){ indexScore(s.key, s.val()); scheduleRender(); _histStamp(); }
 function _hOnScoreAdd(s){ if(!SCORES[s.key]){ indexScore(s.key, s.val()); scheduleRender(); } }
-function _hOnScoreDel(s){ delete SCORES[s.key]; scheduleRender(); }
+function _hOnScoreDel(s){
+  // le score est aussi rangé sous « heat_ligne » : retirer les deux, sinon il restait affiché
+  var v=s.val()||{}, hn=v.heatNum!=null?v.heatNum:v.heat, ln=v.laneNum!=null?v.laneNum:v.lane;
+  delete SCORES[s.key]; delete SCORES[String(s.key).replace(/^h/,'')];
+  if(hn!=null&&ln!=null) delete SCORES[hn+'_'+ln];
+  scheduleRender();
+}
 function _histStamp(){
   var stamp = document.getElementById('history-stamp');
   if(stamp){ try{ stamp.textContent = 'Màj ' + new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); }catch(e){} }

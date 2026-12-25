@@ -1790,6 +1790,7 @@ if(db){
     dbRef('scores').on('child_removed',function(snap){ delete SC[snap.key]; refreshAll(); });
   });
 
+  setTimeout(_liteDemarrer,1500); // après la fin du chargement du script
   dbRef('system/urgence').on('value',function(s){var u=s.val()||{}; urgence.active=!!u.active; urgence.ts=u.ts||null; urgence.delay=parseInt(u.delay||10,10)||10; urgence.mode=u.resumeMode||'resume_exact'; g('urgenceBanner').classList.toggle('show',urgence.active); var _bf=g('btn-urg-freeze'), _br=g('btn-urg-resume'); if(_bf)_bf.style.display=urgence.active?'none':''; if(_br)_br.style.display=urgence.active?'':'none'; if(urgence.active)startUrgenceTicker(); else {clearInterval(urgence.iv); urgence.iv=null;}});
 
   // Listener Appel Head Juge
@@ -1993,10 +1994,64 @@ function publishZoneSync(zone){
     dbRef('system/zoneSync/z'+zone).set(payload);
   }catch(e){}
 }
+// ★★ CLASSEMENT DES ATHLÈTES : la page publique (QR) et l'Historique lisent la copie légère
+//   « classementLite ». Seul l'admin la mettait à jour, et seulement avec l'onglet Classement ouvert :
+//   pendant une compét au TK, les athlètes restaient sur un vieux classement. Le TK, toujours ouvert et
+//   qui a déjà tout en mémoire, n'envoie que ce qui a changé : statuts des heats et scores validés.
+var _LITE_CH=['teamName','heat','lane','heatNum','laneNum','status','reps','load','dist','distance','ergoVal','ergoUnit','finalTime','timecap',
+  'tiebreak','tiebreaks','barresCL','clLoad','clOut','dbOut','ecValues','emomTotalReps','stephCals','stephReps','noReps','judgeOk','judgeName','judgePrenom','_editBy',
+  'finishTs','ts','attempts','_priority','_src','tkValidated']; // = _CLASSLITE_SCORE_FIELDS de index.html
+var _lite={v:null,maV:null,env:{},raz:{},depuis:0,sig:'',sigTs:0,occupe:false,iv:null};
+function _liteMince(sc){ var o={}; _LITE_CH.forEach(function(k){ if(sc[k]!=null) o[k]=sc[k]; }); return o; }
+function _liteChangements(){
+  var up={}, n=0;
+  Object.keys(HD||{}).forEach(function(hid){
+    var h=HD[hid]; if(!h||!h.lanes) return;
+    var st=heatStatus(h), fini=st==='done';
+    function voir(chemin,val){ var j=JSON.stringify(val); if(_lite.env[chemin]!==j){ up[chemin]=val; n++; } }
+    if(fini || _lite.raz[hid] || _lite.env['heats/'+hid+'/status']) voir('heats/'+hid+'/status', fini||st==='live'||st==='timecap'?st:'pending');
+    Object.keys(h.lanes).forEach(function(ln){
+      var k=hid+'_'+ln, sc=(SC||{})[k], ch='scores/'+k;
+      if(!sc){ if(_lite.env[ch] && _lite.env[ch]!=='null') voir(ch,null); return; }
+      if(fini||sc.judgeOk||sc.tkValidated||_lite.raz[hid]||_lite.env[ch]) voir(ch,_liteMince(sc));
+    });
+  });
+  return n?up:null;
+}
+function _liteTick(){
+  // v absent = aucun planning publié par l'admin : ne jamais créer une copie incomplète.
+  if(_lite.v==null || _lite.occupe) return;
+  var up=_liteChangements(), n=Date.now();
+  if(!up){ _lite.depuis=0; _lite.sig=''; return; }
+  var sig=JSON.stringify(up);
+  if(!_lite.depuis) _lite.depuis=n;
+  if(sig!==_lite.sig){ _lite.sig=sig; _lite.sigTs=n; }
+  // On attend 6 s de calme (tous les juges d'un heat valident ensemble), 25 s au plus : un envoi par heat.
+  if(n-_lite.sigTs<6000 && n-_lite.depuis<25000) return;
+  var envoi={}, v=n;
+  Object.keys(up).forEach(function(k){ envoi[k]=up[k]; });
+  envoi.v=v; envoi.at=v;
+  _lite.occupe=true; _lite.maV=v; _lite.depuis=0; _lite.sig='';
+  var garde=setTimeout(function(){ _lite.occupe=false; },20000); // réseau coupé : ne pas rester bloqué
+  dbRef('classementLite').update(envoi).then(function(){
+    clearTimeout(garde); _lite.occupe=false; _lite.raz={};
+    Object.keys(up).forEach(function(k){ _lite.env[k]=JSON.stringify(up[k]); });
+  }).catch(function(e){ clearTimeout(garde); _lite.occupe=false; console.warn('classementLite:',e&&e.message); });
+}
+function _liteDemarrer(){
+  if(_lite.iv) return;
+  dbRef('classementLite/v').on('value',function(s){
+    var v=s.val();
+    if(v!==_lite.maV) _lite.env={};   // l'admin a tout republié : on compare de nouveau à zéro
+    _lite.v=v;
+  });
+  _lite.iv=setInterval(function(){ try{ _liteTick(); }catch(e){} },2000);
+}
 function resetZoneDayHeats(zone){
   var ids=heatsForZone(zone);
   ids.forEach(function(hid){
     var h=HD[hid]||{};
+    _lite.raz[hid]=1;
     setStatus(hid,'pending',{startTimestamp:null,countdownTarget:null,curRound:null,roundPhase:null,autoClosed:null,autoClosedTs:null});
     _wkTimer.clear(zoneState[zone].jtIv);
     zoneState[zone].jtIv=null;
