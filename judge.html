@@ -1494,18 +1494,26 @@ function showJudgeMessage(text){
     ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(8,11,19,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center';
     var lbl=document.createElement('div');
     lbl.style.cssText='font-size:13px;font-weight:900;letter-spacing:3px;color:#FF8A00;text-transform:uppercase;margin-bottom:18px';
-    lbl.textContent='📢 Message du Timekeeper';
+    lbl.id='judge-msg-lbl'; lbl.textContent='📢 Message du Timekeeper';
     var body=document.createElement('div');
     body.id='judge-msg-text';
     body.style.cssText='font-size:clamp(22px,7vw,40px);font-weight:800;color:#fff;line-height:1.25;max-width:640px';
     var btn=document.createElement('button');
     btn.style.cssText='margin-top:34px;background:#FF8A00;color:#1a0e00;border:none;border-radius:12px;padding:14px 42px;font-size:16px;font-weight:900;cursor:pointer;font-family:inherit';
-    btn.textContent='OK, compris';
+    btn.id='judge-msg-btn'; btn.textContent='OK, compris';
     btn.onclick=function(){ ov.style.display='none'; clearTimeout(window._jmsgTimer); };
     ov.appendChild(lbl); ov.appendChild(body); ov.appendChild(btn);
     document.body.appendChild(ov);
   }
   document.getElementById('judge-msg-text').textContent=text;
+  // ★ En plein heat : bandeau en haut, pour ne plus cacher le bouton REP pendant 30 s
+  var bd=(_currentScreen==='s-judge' && (HEAT_STATUS==='live'||HEAT_STATUS==='timecap') && !_gel);
+  var L=document.getElementById('judge-msg-lbl'), B=document.getElementById('judge-msg-text'), O=document.getElementById('judge-msg-btn');
+  ov.style.bottom=bd?'auto':'0'; ov.style.flexDirection=bd?'row':'column'; ov.style.gap=bd?'12px':'0'; ov.style.padding=bd?'10px 12px':'28px';
+  ov.style.borderBottom=bd?'3px solid #FF8A00':'none';
+  if(L) L.style.display=bd?'none':'';
+  if(B) B.style.fontSize=bd?'17px':'clamp(22px,7vw,40px)';
+  if(O){ O.style.marginTop=bd?'0':'34px'; O.style.padding=bd?'10px 16px':'14px 42px'; O.style.flexShrink='0'; }
   ov.style.display='flex';
   clearTimeout(window._jmsgTimer);
   window._jmsgTimer=setTimeout(function(){ if(ov) ov.style.display='none'; }, 30000);
@@ -1595,6 +1603,7 @@ function _loadTeamAbsentState(){
     _teamAbsent=(s.val()===true); _renderTeamAbsentState(_teamAbsent);
   }).catch(function(){});
 }
+var _gel=false;          // compétition gelée par l'arrêt d'urgence du TK
 var _ihIv=null;
 var _ihPreloadKey='';
 /* ★ BANDE PASSANTE : ces endroits relisaient TOUS les heats de la compét (~250 Ko) sur chaque
@@ -1675,7 +1684,10 @@ function showInterheatBanner(data){
   clearInterval(_ihIv);
   var _ihTotal=Math.max(0,Math.ceil(((data.target||serverNow())-serverNow())/1000));
   var _ihMidTriggered=false;
+  // inter-heat décalé (reprise après arrêt) : le départ verrouillé suit la nouvelle heure
+  if(data.target && _currentScreen==='s-judge' && (HEAT_STATUS==='pre'||HEAT_STATUS==='pending') && data.target>serverNow()){ _prestartLockUntilTs=data.target; HEAT_START_TS=data.target; startTs=data.target; }
   _ihIv=setInterval(function(){
+    if(_gel) return; // arrêt d'urgence : l'inter-heat est suspendu
     // ★ FIX #2 (juge coupé en deux) : filet actif pendant TOUT l'inter-heat.
     //   Si un écran résiduel (s-judge/s-done du heat précédent) se ré-affiche par-dessus
     //   le brief, on le retire → jamais deux .scr empilés. On garde l'écran courant.
@@ -3721,6 +3733,11 @@ function startJudge(){
   clearInterval(timerIv);
   timerIv=setInterval(function(){
     if(done) return;
+    // ★ ARRÊT D'URGENCE : le chrono du juge est vraiment gelé. Avant, il continuait sous l'écran
+    //   rouge → le heat se terminait et le score partait tout seul pendant l'arrêt.
+    if(_gel) return;
+    // ★ Départ annulé/retardé par le TK : on ne lance pas le chrono sans vrai GO (réseau OK).
+    if((HEAT_STATUS==='pre'||HEAT_STATUS==='pending') && _fbConnected===true && startTs && serverNow()>startTs+5000){ return; }
     // ★ FIX FLASH AMRAP STEPH (saisie cals impossible) : dès que la modale de saisie des
     //   calories/distance de fin est ouverte, le heat est terminé côté juge. Le tick 100ms
     //   ne sert plus qu'à rafraîchir l'UI et vole le focus de l'input à chaque passage
@@ -8050,6 +8067,24 @@ function stopWatchNextHeat(){
   if(_nextHeatWatchRef){ _nextHeatWatchRef.off(); _nextHeatWatchRef=null; }
   clearInterval(_nextHeatWatchIv); _nextHeatWatchIv=null;
 }
+/* Le TK recommence le heat en cours : on repart de zéro sur le même heat, la même ligne. */
+function _heatRecommence(){
+  var hid=FB_HEAT_ID, ln=String(FB_LANE);
+  clearInterval(timerIv); timerIv=null; clearInterval(_judgePostHeatIv);
+  _scoreValidated=false; done=false; _postHeatImmediateFired=false;
+  _currentScreen='s-wait'; _lastApplyKey=''; HEAT_STATUS='pending'; HEAT_START_TS=null;
+  var ov=document.getElementById('j-end-overlay'); if(ov) ov.style.display='none';
+  toast('↺ Le heat recommence : compteur remis à zéro','#FFB020',4000);
+  db.ref('heats/'+hid).once('value').then(function(snap){
+    var h=snap.val()||{}, li=((h.lanes||h.slots)||{})[ln]||{};
+    if(String(FB_HEAT_ID)!==String(hid)) return;
+    applyRealData({ heatId:hid, lane:ln, teamName:li.teamName||(SC&&SC.team)||'—',
+      catName:judgeLaneCatName(li,h), catId:judgeLaneCatId(li,h), zone:parseInt(h.catZone||h.zone||1,10)||1,
+      jour:parseInt(h.catJour||h.jour||1,10)||1, wodInfo:h.wodInfo||null, wodNom:judgeHeatWodName(h,li),
+      globalNum:judgeHeatGlobalNum(hid,h), startMinute:judgeStartMinuteFromHeat(h),
+      prenom:FB_JUGE_PRENOM, nom:FB_JUGE_NOM, status:h.status||'pending', startTimestamp:h.startTimestamp||null });
+  }).catch(function(){});
+}
 function listenHeatStatus(){
   if(!db||!FB_HEAT_ID) return;
   if(_heatStatusRef) _heatStatusRef.off();
@@ -8095,8 +8130,13 @@ function listenHeatStatus(){
 
   // Écouter UNIQUEMENT le statut — pas tout le noeud (évite les triggers sur chaque score pushé)
   _heatStatusRef=db.ref('heats/'+FB_HEAT_ID+'/status');
+  var _statutVu=null; // dernier statut reçu pour CE heat
   _heatStatusRef.on('value',function(snap){
     var st=snap.val()||'pending';
+    // ★ « RECOMMENCER LE HEAT » (TK) : le même heat repasse de live/terminé à « en attente ».
+    //   Avant, le juge gardait ses anciennes reps (et un score déjà validé restait bloqué).
+    var _avant=_statutVu; _statutVu=st;
+    if(st==='pending' && (_avant==='live'||_avant==='timecap'||_avant==='done')){ _heatRecommence(); return; }
     HEAT_STATUS=st;
     // ★ FIX SAISIE BLOQUÉE : dès que le heat passe en live/timecap côté Firebase,
     // on lève systématiquement le verrou prestart et on arrête l'interval associé.
@@ -8362,6 +8402,9 @@ function listenHeatStatus(){
     var u=snap.val()||{};
     var el=$('fb-urgence');
     if(el) el.style.display=u.active?'flex':'none';
+    // reprise : le message « Compétition suspendue » restait 30 s par-dessus le bouton REP
+    if(_gel && !u.active){ var _jm=document.getElementById('judge-msg-overlay'); if(_jm) _jm.style.display='none'; clearTimeout(window._jmsgTimer); }
+    _gel=!!u.active;   // le TK a déjà décalé l'heure de départ quand il lève l'arrêt → reprise au temps exact
   });
 
   // Reconnexion Firebase → relancer startWatchNextHeat si en attente

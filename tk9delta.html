@@ -3059,7 +3059,8 @@ function launchHeat(zone,hid){
   dbRef('system/countdown').set(cdPayload);
   tkLog('LAUNCH','Heat '+hid+' Z'+zone+' — countdown '+CD+'s','ok');
   // Afficher countdown local TK
-  showTKCountdown(zone, hid, CD, target, function(){
+  showTKCountdown(zone, hid, CD, target, function(_cible){
+    if(_cible) target=_cible; // décalé si un arrêt d'urgence a eu lieu pendant le décompte
     // ★ FIX décalage chrono Z1/Z2 :
     // On utilise `target` (planifié à l'avance et exact) comme startTimestamp,
     // ARRONDI à la seconde pile, pour que les chronos partent sur des bornes
@@ -3100,7 +3101,14 @@ function showTKCountdown(zone, hid, seconds, target, onDone){
   if(mainBtn){ mainBtn.textContent=seconds+'…'; mainBtn.className='mainbtn pre'; }
   _wkTimer.clear(zoneState[zone].timerIv);
   zoneState[zone].counting=true;
+  var _gelDepuis=0;
   zoneState[zone].timerIv=_wkTimer.set(function(){
+    // ★ URGENCE pendant le décompte de départ : suspendu, puis il repart (5 s minimum)
+    if(urgence && urgence.active){ if(!_gelDepuis) _gelDepuis=serverNow(); if(el) el.textContent='⏸'; if(mainBtn) mainBtn.textContent='PAUSE'; return; }
+    if(_gelDepuis){
+      target=serverNow()+Math.max(5000,target-_gelDepuis); _gelDepuis=0;
+      dbRef('system/countdown/z'+zone).update({target:target,active:true}); dbRef('system/countdown').update({target:target,active:true});
+    }
     var rem=Math.ceil((target-serverNow())/1000);
     if(rem>0){
       if(el){ el.textContent=rem; el.className='timer'+(rem<=3?' hot':rem<=6?' warn':''); }
@@ -3108,10 +3116,9 @@ function showTKCountdown(zone, hid, seconds, target, onDone){
     } else {
       _wkTimer.clear(zoneState[zone].timerIv);
       zoneState[zone].counting=false;
-      if(urgence && urgence.active){ if(el){ el.textContent='⏸'; } if(mainBtn){ mainBtn.textContent='PAUSE'; } return; }  // ★ URGENCE : départ annulé
       if(el){ el.textContent='GO !'; el.className='timer'; }
       if(mainBtn){ mainBtn.textContent='EN COURS'; mainBtn.className='mainbtn live'; }
-      onDone();
+      onDone(target);
     }
   },250);
 }
@@ -3760,11 +3767,18 @@ function startInterheat(zone, seconds, type, label){
   // ★ FIX : tick 100ms pour détecter rem<=0 le plus tôt possible (transition IH→heat instantanée)
   // ★ ANTI-VEILLE : l'enchaînement auto (fin d'inter-heat → GO suivant) doit
   //   survivre à un onglet TK en arrière-plan, comme le chrono des heats.
+  var _gelDepuis=0;
   zoneState[zone].ihIv=_wkTimer.set(function(){
+    // ★ URGENCE : gel de l'inter-heat, pas de lancement auto. À la reprise, le décompte repart où il
+    //   s'était arrêté (avant : temps écoulé pendant l'arrêt → heat suivant lancé d'un coup, sans décompte).
+    if(urgence && urgence.active){ if(!_gelDepuis) _gelDepuis=serverNow(); return; }
+    if(_gelDepuis){
+      target+=Math.max(0,serverNow()-_gelDepuis); _gelDepuis=0;
+      dbRef('system/interheat/'+zone).update({target:target});
+    }
     var rem=Math.max(0,Math.ceil((target-serverNow())/1000));
     renderInterheat(rem);
 
-    if(urgence && urgence.active){ return; }  // ★ URGENCE : gel de l'inter-heat, pas de lancement auto
     if(rem<=0){
       _wkTimer.clear(zoneState[zone].ihIv);
       zoneState[zone].ihIv=null;
