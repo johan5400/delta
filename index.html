@@ -1742,6 +1742,12 @@ function checkPassword(){
   <div class="pc-sec-h" id="pc-staff" style="color:#7C3AED"><span class="pc-ic" style="background:rgba(124,58,237,.12)">👥</span> Listes &amp; staff</div>
   <div class="pc-grid">
     <div class="card" style="display:flex;flex-direction:column">
+      <div class="sh-card-title">❓ Guide de l’appli</div>
+      <div style="font-size:11px;color:var(--ink2);margin-bottom:10px;flex:1">Le mode d’emploi clic par clic : complet, ou une fiche par rôle à donner au TK et aux juges.</div>
+      <select id="pc-guide-quoi" aria-label="Partie du guide" style="width:100%;margin-bottom:8px;padding:8px;border:1px solid var(--brd2);border-radius:7px;font-family:inherit;font-size:12px;font-weight:700"><option value="tout">Guide complet</option><option value="tk">Fiche Timekeeper</option><option value="juge">Fiche juge</option><option value="pepin">En cas de pépin</option></select>
+      <button class="btn btn-blue" onclick="printGuide(document.getElementById('pc-guide-quoi').value)" style="width:100%;justify-content:center;font-size:12px">🖨️ Imprimer</button>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column">
       <div class="sh-card-title">🚨 Fiche réflexe</div>
       <div style="font-size:11px;color:var(--ink2);margin-bottom:12px;flex:1">Procédures et contacts d'urgence à afficher au PC course.</div>
       <button class="btn btn-red" onclick="printFicheReflex()" style="width:100%;justify-content:center;font-size:12px">🖨️ Imprimer</button>
@@ -3052,6 +3058,7 @@ function checkPassword(){
 .g-top{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;justify-content:space-between;margin:6px 0 14px}
 .g-top h2{font-size:26px;font-weight:900;margin:0}.g-top p{margin:4px 0 0;color:#475569}
 .g-av{min-width:220px;font-size:13px;font-weight:700;color:#334155}.g-rail{height:8px;background:#CBD5E1;border-radius:6px;margin-top:6px;overflow:hidden}.g-rail i{display:block;height:100%;width:0;background:#047857;transition:width .3s}
+.g-imp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:14px;font-size:14px;color:#334155}.g-imp label{font-weight:800}.g-imp select,.g-imp button{font:inherit;font-size:14px;font-weight:700;border-radius:8px;padding:8px 12px;border:1.5px solid #94A3B8;background:#fff;color:#0F1C2E}.g-imp button{background:#12395F;border-color:#12395F;color:#fff;cursor:pointer}
 .g-leg{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:13px;color:#334155;margin-bottom:14px}
 .g-bt{display:inline-block;background:#12395F;color:#fff;border-radius:6px;padding:1px 8px;font-weight:700;font-size:.92em}
 .g-in{display:inline-block;background:#fff;border:1px solid #94A3B8;border-radius:5px;padding:0 7px;font-size:.92em;font-weight:600}
@@ -3133,7 +3140,7 @@ var GUIDE=[
   ['Lis la liste. ❌ = erreur : clique ⟦🛠 Corriger⟧. ⚠️ = simple alerte : si c’est voulu, clique ⟦🚀 Générer quand même⟧.','⟦Générer malgré tout⟧ publie même avec des erreurs. À éviter.'],
   ['Laisse la page ouverte quelques secondes.','Les heats, les horaires et les juges partent en ligne. Le TK, les juges et le live les reçoivent.']],
   ok:'Ouvre le live depuis ⟪🏠 Accueil|accueil⟫ : tes équipes s’affichent.',
-  w:'Tu changes un WOD, une équipe ou un juge ensuite ? Reclique ⟦🚀 Générer & Publier⟧, sinon le changement reste sur ton ordinateur.'}]},
+  w:'Tu changes un WOD, une équipe ou un juge ensuite ? Reclique ⟦🚀 Générer & Publier⟧, sinon le changement reste sur ton ordinateur. Mais seulement AVANT la compétition : publier efface tous les scores.'}]},
 {id:'imp',n:'4',t:'Imprimer',c:'#6D28D9',s:'La veille.',e:[
  {t:'QR codes et feuilles',go:'printcenter',l:[
   ['Clique sur ⟪🖨️ Impression|printcenter⟫, section 📱 QR Codes : clique ⟦🖨️ Imprimer⟧ sous « QR Juges ».','Une planche avec un QR par juge. Chacun garde le sien toute la compét.'],
@@ -3146,14 +3153,14 @@ var GUIDE=[
  {t:'Organisateur : pointer et sauvegarder',go:'jourj',l:[
   ['Clique sur ⟪🎯 Jour J|jourj⟫. Devant chaque nom, clique ⟦✓⟧ présent, ⟦⏰⟧ en retard ou ⟦✗⟧ absent.','Le compteur « Présents » avance, tu vois tout de suite qui manque.'],
   ['De temps en temps, clique ⟦💾 Sauvegarder la base⟧.','Un fichier avec tous les scores se télécharge. Garde-le.']]},
- {t:'Timekeeper (TK) : lancer la journée',url:'tk9delta.html',l:[
+ {t:'Timekeeper (TK) : lancer la journée',r:'tk',url:'tk9delta.html',l:[
   ['Dans ⟪🏠 Accueil|accueil⟫, clique sur la tuile « ⏱ Time Keeper ».','Le tableau de bord du TK s’ouvre dans un nouvel onglet.'],
   ['Clique ⟦▶ LANCER LA JOURNÉE 1⟧.','S’il manque un juge ou un WOD, une fenêtre te le dit : ⟦Corriger d’abord⟧ ou ⟦▶ Lancer quand même⟧. Sinon le compte à rebours démarre sur tous les écrans.'],
   ['Ne touche plus à rien.','À zéro, le premier heat part dans chaque zone. Ensuite tout s’enchaîne seul : heat, time cap, inter-heat, heat suivant.'],
   ['Pour parler aux juges : écris dans la case de la zone, puis clique ⟦JUGES⟧, ⟦LIVE⟧ ou ⟦TOUS⟧.','Le message s’affiche en bandeau chez les juges, sans cacher leur bouton.'],
   ['Si un juge ne valide pas, clique ⟦✓ TK OK⟧ sur sa ligne.','Tu valides le score affiché à sa place.']],
   w:'Garde cet onglet ouvert toute la journée. Ne lance qu’un seul TK.'},
- {t:'Juge : du QR au score',url:'entry.html',l:[
+ {t:'Juge : du QR au score',r:'juge',url:'entry.html',l:[
   ['Scanne ton QR personnel, puis appuie sur ⟦ACCÉDER AU JUDGING⟧.','La page affiche « Salut » et ton prénom, avec ton planning.'],
   ['Une fois par jour, appuie sur ⟦🗑 PURGER & OUVRIR⟧.','Le téléphone repart propre. Tu arrives sur l’attente ou sur le briefing.'],
   ['Pendant le briefing, touche le « ? » à côté d’un mouvement.','Tu vois ce qui valide la rep et ce qui fait un no-rep.'],
@@ -3162,7 +3169,14 @@ var GUIDE=[
   ['À la fin, tu as 20 secondes pour les dernières reps, puis appuie sur ⟦✅ VALIDER LE SCORE⟧.','Si tu oublies, le score part tout seul.'],
   ['Montre l’écran à l’équipe et appuie sur ⟦👁 VU PAR L’ÉQUIPE⟧.','Tu vois où aller pour le heat suivant. Le téléphone y passe tout seul : pas besoin de rescanner.']],
   w:'Plus de réseau ? Continue à compter. Les scores restent dans le téléphone et partent au retour du réseau. Ne ferme pas la page.'},
- {t:'La finale',go:'programme',opt:1,l:[
+ {t:'Timekeeper (TK) : du Jour 1 au Jour 2',r:'tk',url:'tk9delta.html',l:[
+  ['Le soir du Jour 1 : rien à faire.','Après le dernier heat, le TK affiche « J1 TERMINÉ ». Laisse-le ouvert ou ferme-le.'],
+  ['Le matin du Jour 2, sur le TK, clique ⟦▶ LANCER LA JOURNÉE 2⟧.','Le compte à rebours démarre, puis tout s’enchaîne comme la veille. Les scores du Jour 1 restent.']],
+  w:'Entre les deux jours, ne clique ni sur ⟦🚀 Publier⟧ ni sur ⟦▶ LANCER LA JOURNÉE 1⟧ : ils effacent les scores. Si l’appli demande de taper EFFACER, clique Annuler.'},
+ {t:'Juge : d’un jour à l’autre',r:'juge',url:'entry.html',l:[
+  ['Après ton dernier heat du Jour 1, l’écran affiche « TOUS À L’APÉRO ! ».','Ta journée est finie. Avant de fermer la page, vérifie que tu as du réseau, pour que ton dernier score parte.'],
+  ['Le matin du Jour 2, rescanne ton QR personnel, puis appuie sur ⟦ACCÉDER AU JUDGING⟧ et ⟦🗑 PURGER & OUVRIR⟧.','Ton premier heat du Jour 2 s’affiche. C’est le même QR que la veille.']]},
+ {t:'La finale',r:'tk',go:'programme',opt:1,l:[
   ['Dans ⟪⏱ WODs|programme⟫, clique ⟦🏆 WOD Final⟧.','Le panneau de la finale s’ouvre.'],
   ['Remplis «Nom du final», «Format», «Durée (min)», «Score final», «Heure de départ» et «Jour du final».','C’est ce que verront le TK et les juges.'],
   ['Clique ⟦+ Mouvement⟧ et règle les reps et le poids de chaque catégorie.','Chaque juge verra les chiffres de sa catégorie.'],
@@ -3175,7 +3189,7 @@ var GUIDE=[
   ['Choisis ⟦Z1+Z2⟧, ⟦← Z2⟧ ou ⟦Z1 →⟧.','Les deux zones ensemble, ou une seule.'],
   ['En extérieur, clique ⟦☀️ Plein soleil⟧.','Les contrastes augmentent.']]}]},
 {id:'pepin',n:'🚨',t:'En cas de pépin',c:'#B91C1C',s:'À lire avant le jour J.',e:[
- {t:'Il faut tout arrêter',url:'tk9delta.html',l:[
+ {t:'Il faut tout arrêter',r:'tk',verso:1,url:'tk9delta.html',l:[
   ['Sur le TK, clique ⟦🚨 ARRÊT URGENCE⟧.','Tout se fige aussitôt, sans confirmation : chronos, juges, live. Une sauvegarde se télécharge.'],
   ['Quand c’est réglé, clique ⟦REPRENDRE ▸⟧.','Quatre choix s’affichent.'],
   ['Clique « Reprendre au temps exact », « Reprendre avec décompte 3-2-1 » ou « Cooldown 1 min avant reprise ».','Le chrono repart où il s’était arrêté. Les scores sont gardés.'],
@@ -3185,12 +3199,12 @@ var GUIDE=[
   ['Clique sur la case de l’équipe et du WOD.','Une bande s’ouvre sous l’équipe.'],
   ['Tape le score : 7:42 si l’équipe a fini, 85 si elle n’a pas fini (ses reps). Ajoute le tiebreak et le motif si besoin.','L’appli te montre ce qu’elle a compris.'],
   ['Clique ⟦✓ Enregistrer⟧, puis ⟦✅ Terminer⟧.','Points et places se recalculent sur tous les écrans. Le bouton ⟦ⓘ⟧ garde la trace de qui a changé quoi.']]},
- {t:'Un juge est absent ou son téléphone lâche',url:'entry.html?backup=1',l:[
+ {t:'Un juge est absent ou son téléphone lâche',r:'juge',verso:1,url:'entry.html?backup=1',l:[
   ['Le remplaçant scanne le « QR Juge secours ».','Il voit les lignes du heat en cours et du suivant.'],
   ['Il choisit sa ligne, appuie sur ⟦Choisir cette lane⟧, puis écrit son prénom.','Si la ligne a déjà un juge, l’appli demande confirmation.'],
   ['Il juge le heat et valide.','« Remplacement terminé » s’affiche. Pour en faire un autre : ⟦➡️ Choisir un autre heat⟧.']],
   w:'Le remplacement ne vaut que pour un heat. Le juge habituel garde son QR et son planning.'},
- {t:'Une équipe ne se présente pas',url:'entry.html',l:[
+ {t:'Une équipe ne se présente pas',r:'juge',url:'entry.html',l:[
   ['Le juge de la ligne appuie sur ⟦🚫 Absente⟧ et confirme.','La ligne est notée absente et le juge est libre pour aider ailleurs.'],
   ['Pour appeler le TK, le juge appuie sur ⟦📞 TK⟧.','Une alerte s’affiche sur l’écran du TK.']]},
  {t:'Les scores ont disparu',go:'jourj',l:[
@@ -3222,10 +3236,39 @@ function _gLu(){ try{ return JSON.parse(localStorage.getItem('boxcrew-guide-fait
 function guideCoche(k,v){ var d=_gLu(); if(v) d[k]=1; else delete d[k]; try{ localStorage.setItem('boxcrew-guide-fait',JSON.stringify(d)); }catch(e){} var c=document.getElementById('g-'+k); if(c) c.classList.toggle('fait',!!v); _gAvance(); }
 function _gAvance(){ var d=_gLu(), tot=0, ok=0; GUIDE.forEach(function(p){ if(p.id==='pepin') return; p.e.forEach(function(e,i){ if(e.opt) return; tot++; if(d[p.id+i]) ok++; }); }); var b=document.getElementById('g-barre'), t=document.getElementById('g-compte'); if(b) b.style.width=(tot?Math.round(ok/tot*100):0)+'%'; if(t) t.textContent=ok+' / '+tot+' étapes faites'; }
 function guideVa(id){ var e=document.getElementById('g-sec-'+id); if(e) window.scrollTo({top:e.getBoundingClientRect().top+window.scrollY-120,behavior:'smooth'}); }
+/* Version papier / PDF. quoi : 'tout' | 'tk' | 'juge' | 'pepin' */
+var GUIDE_PAPIER={tout:'Guide complet',tk:'Fiche Timekeeper',juge:'Fiche juge',pepin:'En cas de pépin'};
+function guidePapierHtml(quoi){
+  var titre=GUIDE_PAPIER[quoi]||GUIDE_PAPIER.tout, corps='';
+  var fiche=(quoi==='tk'||quoi==='juge');   // fiche à distribuer : sans titres de partie, l'urgence avant la finale
+  function carte(e){
+    return '<article'+(fiche&&e.verso?' style="break-before:page"':'')+'><h3><i></i>'+escHtml(e.t)+(e.opt?' <em>facultatif</em>':'')+'</h3><ol>'+e.l.map(function(x){ return '<li><div>'+_gTxt(x[0])+'</div><div class="r">'+_gTxt(x[1])+'</div></li>'; }).join('')+'</ol>'
+      +(e.ok?'<p class="ok"><b>C’est bon quand :</b> '+_gTxt(e.ok)+'</p>':'')+(e.w?'<p class="w"><b>À savoir :</b> '+_gTxt(e.w)+'</p>':'')+'</article>'; }
+  if(fiche){
+    var L=[]; GUIDE.forEach(function(p){ p.e.forEach(function(e){ if(e.r===quoi) L.push(e); }); });
+    L.sort(function(a,b){ return (a.opt?1:0)-(b.opt?1:0); }); corps=L.map(carte).join('');
+  } else GUIDE.forEach(function(p){
+    if(quoi==='pepin' && p.id!=='pepin') return;
+    corps+='<section><h2 style="--c:'+p.c+'"><b>'+p.n+'</b>'+p.t+'</h2>'+p.e.map(carte).join('')+'</section>';
+  });
+  return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>BOX CREW - '+titre+'</title><style>'
+    +'@page{size:A4 portrait;margin:13mm 13mm 14mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    +'body{margin:0;font:11pt/1.42 "Segoe UI",Inter,Arial,sans-serif;color:#0F1C2E}'
+    +'h1{font-size:20pt;margin:10px 0 2px}.s{color:#475569;margin:0 0 10px}'
+    +'h2{display:flex;align-items:center;gap:9px;font-size:15pt;margin:18px 0 8px;padding-bottom:5px;border-bottom:2.5px solid var(--c);break-after:avoid}h2 b{background:var(--c);color:#fff;min-width:27px;height:27px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13pt}'
+    +'article{margin:0 0 13px}h3{font-size:12.5pt;margin:0 0 3px;break-after:avoid;display:flex;align-items:center;gap:8px}h3 i{width:14px;height:14px;border:1.5px solid #334155;border-radius:3px;flex:none}h3 em{font-style:normal;font-weight:400;font-size:10pt;color:#64748B}'
+    +'ol{list-style:none;counter-reset:g;margin:0;padding:0}li{counter-increment:g;display:grid;grid-template-columns:20px 1.25fr 1fr;gap:12px;padding:5px 0;border-top:1px solid #D5DDE8;break-inside:avoid}li::before{content:counter(g);font-weight:800;text-align:right}'
+    +'.r{color:#42526A}.g-bt{display:inline-block;border:1.2px solid #12395F;background:#EAF1F8;color:#0B2A48;border-radius:5px;padding:0 6px;font-weight:700}.g-in{display:inline-block;border:1px dashed #64748B;border-radius:4px;padding:0 5px;font-weight:600}.g-tab{font:inherit;font-weight:700;color:#1E40AF;background:none;border:0;border-bottom:1.5px solid #1E40AF;padding:0 2px}'
+    +'p{margin:5px 0 0}.ok,.w{padding:5px 9px;border-left:3px solid #047857;background:#F0FAF5;break-inside:avoid}.w{border-color:#B45309;background:#FFF8EB}.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:10pt;margin:0 0 4px}.leg[hidden]{display:none}h1+.leg+article{margin-top:10px}'
+    +'</style></head><body>'+_printHeaderHtml({sub:titre})+'<h1>'+titre+'</h1>'+(fiche?'':'<p class="s">À gauche, ce que tu fais. À droite, ce que ça déclenche.</p>')
+    +'<div class="leg"'+(fiche?' hidden':'')+'><span><span class="g-bt">Bouton</span> à toucher</span><span><span class="g-in">Case</span> à remplir</span>'+(fiche?'':'<span><span class="g-tab">Onglet</span> en haut de l’admin</span>')+'</div>'+corps+'</body></html>';
+}
+function printGuide(quoi){ printHtmlInHiddenFrame(guidePapierHtml(quoi||'tout')); }
 function renderGuide(){
   var el=document.getElementById('guide-items'); if(!el) return; var d=_gLu();
   var h='<div class="g-top"><div><h2>Guide de la compétition, clic par clic</h2><p>À gauche, ce que tu fais. À droite, ce que ça déclenche.</p></div>'
     +'<div class="g-av"><span id="g-compte"></span><div class="g-rail"><i id="g-barre"></i></div></div></div>'
+    +'<div class="g-imp"><label for="g-quoi">Version papier</label><select id="g-quoi">'+Object.keys(GUIDE_PAPIER).map(function(k){ return '<option value="'+k+'">'+GUIDE_PAPIER[k]+'</option>'; }).join('')+'</select><button type="button" onclick="printGuide(document.getElementById(\'g-quoi\').value)">🖨️ Imprimer / PDF</button><span>Pour un PDF, choisis « Enregistrer au format PDF » dans la fenêtre d’impression.</span></div>'
     +'<div class="g-leg"><span><span class="g-bt">Bouton</span> à cliquer</span><span><span class="g-in">Case</span> à remplir</span><span><span class="g-tab">Onglet</span> clique dessus ici pour l’ouvrir</span></div>'
     +'<div class="g-nav">'+GUIDE.map(function(p){ return '<button type="button" onclick="guideVa(\''+p.id+'\')" style="--c:'+p.c+'">'+p.n+' '+p.t+'</button>'; }).join('')+'</div>';
   GUIDE.forEach(function(p){
@@ -25050,79 +25093,6 @@ function printJugeQR(){
   w.document.close();
 }
 
-function printGuide(){
-  var guide = document.getElementById('guide-items');
-  if(!guide){ toast('Guide introuvable','#E65100'); return; }
-  // Open all details
-  var items = guide.querySelectorAll('details');
-  var w = window.open('','_blank');
-  var html = '<html><head><title>Guide FOC 2026 · Zone K</title><style>';
-  html += 'body{margin:20px 28px;font-family:"Segoe UI",Arial,sans-serif;color:var(--ink);font-size:12px;}';
-  html += 'h1{font-size:22px;font-weight:900;color:var(--ink);letter-spacing:2px;margin-bottom:4px;}';
-  html += '.sub{font-size:10px;color:#888;letter-spacing:1px;margin-bottom:20px;}';
-  html += '.section{margin-bottom:14px;border-radius:8px;overflow:hidden;border:1.5px solid #BBDEFB;}';
-  html += '.section-hdr{background:linear-gradient(90deg,#1565C0,#1E88E5);padding:9px 14px;display:flex;align-items:center;gap:8px;}';
-  html += '.num{background:rgba(255,255,255,.25);color:#fff;border-radius:3px;padding:1px 7px;font-size:10px;font-weight:800;}';
-  html += '.ttl{color:#fff;font-weight:800;font-size:12px;}';
-  html += '.body{padding:10px 14px;background:#fff;font-size:11px;color:#475569;line-height:2;}';
-  html += '.firebase{background:rgba(77,166,255,.08);border:1.5px solid #BBDEFB;border-radius:8px;padding:12px 14px;margin-bottom:16px;}';
-  html += '.firebase h2{font-size:12px;font-weight:800;color:#1565C0;margin-bottom:8px;}';
-  html += '.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;}';
-  html += '.cell{background:#fff;border-radius:6px;padding:7px 10px;font-size:10px;}';
-  html += '.cell b{display:block;font-size:9px;color:#888;}';
-  html += '.cell span{font-size:18px;font-weight:900;}';
-  html += '.note{background:#F0FDF4;border:1.5px solid #BBF7D0;border-radius:7px;padding:9px 12px;font-size:11px;color:#166534;margin-top:12px;line-height:1.8;}';
-  html += '.urls{background:#1A3A6B;border-radius:8px;padding:10px 14px;margin-bottom:14px;}';
-  html += '.urls h2{color:#FFD54F;font-size:11px;font-weight:800;margin-bottom:7px;}';
-  html += '.url-row{display:flex;gap:10px;margin-bottom:4px;font-size:10px;}';
-  html += '.url-lbl{color:#90CAF9;font-weight:700;min-width:100px;}';
-  html += '.url-val{color:#fff;font-family:monospace;}';
-  html += 'footer{margin-top:20px;text-align:center;font-size:9px;color:#aaa;border-top:1px solid #E2E8F0;padding-top:10px;}';
-  html += '@media print{body{margin:10px 16px;}@page{margin:12mm;}}';
-  html += '</style></head><body>'+_printHeaderHtml({sub:'Guide juge'});
-  html += '<h1>ZONE K · FOC 2026</h1><div class="sub">GUIDE OPÉRATEUR · HYBRIDE CENTER · TOUL</div>';
-
-  html += '<div class="firebase"><h2>🔥 Firebase — Capacité week-end</h2>';
-  html += '<div class="grid">';
-  html += '<div class="cell"><b>Connexions max</b><span style="color:#2E7D32">100</span></div>';
-  html += '<div class="cell"><b>Utilisées estimées</b><span style="color:#1E88E5">~27</span></div>';
-  html += '<div class="cell"><b>Données / jour</b><span style="color:#2E7D32">1 Go</span></div>';
-  html += '<div class="cell"><b>Consommé estimé</b><span style="color:#2E7D32">&lt;50 Mo</span></div>';
-  html += '</div>';
-  html += '<div style="font-size:10px;color:#1565C0;line-height:1.7;">✅ Plan gratuit suffisant — 20 juges + admin + TK + écrans = ~27 connexions max sur 100 autorisées.<br>✅ ~10 Mo de données max · Très en dessous du 1 Go gratuit.</div></div>';
-
-  var baseUrl = window.location.href.split('/').slice(0,-1).join('/');
-  html += '<div class="urls"><h2>🔗 URLs du système</h2>';
-  html += '<div class="url-row"><span class="url-lbl">Admin</span><span class="url-val">'+baseUrl+'/index.html</span></div>';
-  html += '<div class="url-row"><span class="url-lbl">Juge</span><span class="url-val">'+baseUrl+'/judge.html#juge/ID</span></div>';
-  html += '<div class="url-row"><span class="url-lbl">Écran public</span><span class="url-val">'+baseUrl+'/live.html</span></div>';
-  html += '<div class="url-row"><span class="url-lbl">Time Keeper</span><span class="url-val">'+baseUrl+'/tk9delta.html</span></div>';
-  html += '</div>';
-
-  var sections = [
-    ['1','⚡ Démarrage rapide','① Config → ② WODs → ③ Catégories → ④ Bénévoles → ⑤ GÉNÉRER → ⑥ QR Codes → ⑦ Jour J'],
-    ['2','⚙️ Config','Renseigne nom, dates J1/J2, lieu. Clé Firebase déjà configurée — ne pas modifier.'],
-    ['3','🏋️ WODs — Mode juge','Crée chaque WOD avec son mode juge :<br>🔢 Reps · 📋 Mouvements structurés · 🚣 Ergo · 🏋️ Max Load<br>Format mouvements : <b>10 - Pull-ups</b> (une ligne par mouvement)'],
-    ['4','🏆 Catégories & Équipes','Créer catégories → ajouter équipes (coller liste, une par ligne).<br>J1+J2 = participe les deux jours avec même ordre. Lignes fixes pour toute la compétition.'],
-    ['5','👥 Bénévoles & Juges','Ne pas cocher "Athlète" pour les juges. Mails de planning disponibles.<br><b>QR Juges</b> : 1 scan le matin → identifié toute la journée → lane automatique.'],
-    ['6','📱 QR Codes','Imprimer les QR speaker et QR juges depuis l&rsquo;onglet QR Codes après avoir cliqué GÉNÉRER.<br>Flux juge : scan → sélection nom → mémorisé → lane auto à chaque heat.'],
-    ['7','🎯 Jour J — Live Scoring','PRÉ → START (3-2-1) → juges saisissent → TC si timecap → DONE.<br>Écran public : /live.html · Time Keeper : /tk9delta.html'],
-    ['8','📄 Scores & Scorecard','JUGE OK = score validé sur Firebase.<br><b>La scorecard papier signée fait foi</b> en cas de litige.'],
-  ];
-
-  sections.forEach(function(s){
-    html += '<div class="section"><div class="section-hdr"><span class="num">'+s[0]+'</span><span class="ttl">'+s[1]+'</span></div>';
-    html += '<div class="body">'+s[2]+'</div></div>';
-  });
-
-  html += '<div class="note">💾 Sauvegarde auto dans le navigateur. Bouton 💾 = export JSON · Bouton 📂 = restaurer<br>';
-  html += '🔑 Mot de passe admin communiqué séparément · Code démo : <b>essai</b> (usage unique par poste)</div>';
-  html += '<footer>ZONE K · FIGHTS ON CONTEST 2026 · Guide g\u00e9n\u00e9r\u00e9 depuis l\'admin</footer>';
-  html += '<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print();},400)}</scr'+'ipt>';
-  html += '';
-  w.document.write(html);
-  w.document.close();
-}
 
 // ★ MODE INTERNE — planche de QR par ÉQUIPE : chaque équipe scanne SON QR pour ouvrir
 //   l'appli juge avec ses affectations (judge.html#juge/team:<nom>).
@@ -26841,7 +26811,22 @@ function resetLiveScoringMemory(){
     try{ if(document.getElementById('hs-list')) hsRenderList(); }catch(e){}
   }catch(e){}
 }
+// ★ Publier remet TOUS les scores à zéro (nouveau planning). S'il y en a déjà, on demande, et on garde une copie.
+async function _okEffacerScores(){
+  var d=(typeof LS_FB_DB!=='undefined' && LS_FB_DB) || window.db;
+  if(!d || typeof d.ref!=='function') return true; // pas encore connecté : le contrôle de connexion plus bas s'en charge
+  var sc=null;
+  try{ sc=await Promise.race([ d.ref('scores').once('value').then(function(s){ return s.val()||{}; }), new Promise(function(r){ setTimeout(function(){ r(null); },6000); }) ]); }catch(e){}
+  if(!sc) return confirm('Impossible de vérifier s’il y a déjà des scores en ligne.\n\nPublier efface tous les scores. Continuer ?');
+  var n=Object.keys(sc).filter(function(k){ var x=sc[k]||{}; return x.judgeOk||x.reps>0||x.finalTime>0||x.load>0||x.dist>0||x.ergoVal>0; }).length;
+  if(!n) return true;
+  var rep=prompt('⛔ IL Y A DÉJÀ '+n+' SCORE'+(n>1?'S':'')+' EN LIGNE.\n\nPublier refait le planning et EFFACE TOUS LES SCORES, Jour 1 compris.\n\nPendant la compétition, clique Annuler.\n\nPour tout effacer et publier, tape EFFACER :');
+  if(String(rep||'').trim().toUpperCase()!=='EFFACER') return false;
+  try{ _writeScoreSnapshot(d, Date.now(), sc, Object.keys(sc).length, -1, null); }catch(e){}
+  return true;
+}
 async function generateAndPublishAll(){
+  if(!(await _okEffacerScores())){ toast('✅ Rien n’a été publié ni effacé','#06D6A0',4000); return; }
   // journée en cours — publication silencieuse
   // ★ Remise à zéro du journal des erreurs : chaque "Générer & Publier" repart propre,
   //   le journal ne contient que les erreurs de la compétition en cours.

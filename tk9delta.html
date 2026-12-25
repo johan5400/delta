@@ -2019,14 +2019,35 @@ function setDay(day){
 }
 var _dayLocked=false;
 var _dayLaunchedDay=null;
+// Zones du jour déjà terminées et qui ont des scores : les relancer les efface.
+function _jourFini(day){
+  var z={}, n=0;
+  Object.keys(HD||{}).forEach(function(hid){
+    var h=HD[hid]; if(!h || heatDay(h)!==day) return;
+    var k=heatZone(h)||1, st=heatStatus(h); z[k]=z[k]||{tot:0,fini:0};
+    z[k].tot++; if(st==='done'||st==='timecap') z[k].fini++;
+    Object.keys(h.lanes||{}).forEach(function(ln){ var sc=scoreObj(hid,ln)||{}; if(sc.judgeOk||sc.reps>0||sc.finalTime>0||sc.load>0||sc.dist>0||sc.ergoVal>0) n++; });
+  });
+  var zs=Object.keys(z);
+  return {scores:n, tout:zs.length>0 && zs.every(function(k){ return z[k].fini===z[k].tot; })};
+}
+var _effacerJour=null; // jour dont l'effacement a été confirmé au clavier
 function tryStartDay(day){
+  // ★ Un clic sur « LANCER LA JOURNÉE 1 » le lendemain effaçait tous les scores du Jour 1, sans rien demander.
+  _effacerJour=null;
+  var _f=_jourFini(day);
+  if(_f.tout){
+    var _rep=prompt('⛔ LE JOUR '+day+' EST DÉJÀ TERMINÉ ('+_f.scores+' scores).\n\nLe relancer EFFACE tous ses scores.\n\n'+(day===1?'Pour lancer le Jour 2 : clique Annuler, puis « LANCER LA JOURNÉE 2 ».\n\n':'')+'Pour tout effacer et recommencer, tape EFFACER :');
+    if(String(_rep||'').trim().toUpperCase()!=='EFFACER'){ toast('✅ Rien n’a été effacé','#06D6A0',4000); return; }
+    _effacerJour=day; try{ _tkAutoBackup('avant_effacement_J'+day); }catch(e){}
+  }
   // ★ Autoriser le passage à une AUTRE journée (J1 → J2) sans débloquer
   // On ne bloque que si on essaie de relancer la MÊME journée déjà en cours
   if(_dayLocked && _dayLaunchedDay===day){
     toast('⛔ Journée '+_dayLaunchedDay+' déjà en cours !','#FF3B5C',3000);
     return;
   }
-  if(_dayLocked && _dayLaunchedDay!==day){
+  if(_dayLocked && _dayLaunchedDay!==day && !_jourFini(_dayLaunchedDay).tout){ // jour fini → rien à interrompre, pas de question
     if(!confirm('Passer du Jour '+_dayLaunchedDay+' au Jour '+day+' ?\n\nLes heats en cours seront interrompus.')) return;
   }
   preLaunchGate(day);
@@ -2161,6 +2182,13 @@ function startDay(day){
     var banner=g('z'+z+'IhBanner');
     if(banner) banner.classList.remove('show');
   });
+  // ★ Un heat de l'autre jour resté « prêt » ou en cours partait à la place du 1er heat du jour lancé.
+  Object.keys(HD).forEach(function(hid){
+    var h=HD[hid], hd=heatDay(h); if(!h || hd===day || hd===12) return;
+    var st=heatStatus(h);
+    if(st==='pre') setStatus(hid,'pending',{startTimestamp:null,countdownTarget:null});
+    else if(st==='live'||st==='timecap') setStatus(hid,'done'); // ses scores sont gardés
+  });
   setDay(day);
   [1,2].forEach(function(z){
     var ids=heatsForZone(z);
@@ -2169,7 +2197,8 @@ function startDay(day){
       var st=heatStatus(HD[hid]||{});
       return st==='pending' || st==='pre';
     });
-    if(!hasPendingOrPre) resetZoneDayHeats(z);
+    // une zone finie n'est remise à zéro QUE si l'effacement du jour a été confirmé
+    if(!hasPendingOrPre && _effacerJour===day) resetZoneDayHeats(z);
   });
   var found=[]; 
   [1,2].forEach(function(z){
@@ -2178,7 +2207,9 @@ function startDay(day){
       var fallback=firstHeatForDay(z);
       var fh=fallback?HD[fallback]:null;
       var fst=heatStatus(fh);
-      if(fallback && (fst==='done' || fst==='timecap' || fst==='live')){
+      if(fallback && (fst==='done'||fst==='timecap') && _effacerJour!==day){
+        nxt=null; // zone déjà finie : on n'y touche pas
+      } else if(fallback && (fst==='done' || fst==='timecap' || fst==='live')){
         setStatus(fallback,'pending',{startTimestamp:null,countdownTarget:null,curRound:null,roundPhase:null});
         nxt=fallback;
       } else if(fallback){
@@ -2670,11 +2701,13 @@ function _mcdCountdownActive(){ return !!_mcdLaunchDay && !_mcdLaunched; }
 function _mcdLaunchGo(day){
   // Guard : si heats déjà live pour ce jour, ne pas relancer
   if(_mcdLaunched && _mcdLaunchDay===day) return;
-  var anyAlreadyLive=Object.keys(HD).some(function(hid){
-    var h=HD[hid];
-    return h && (parseInt(h.catJour||h.jour||1,10)===day) && heatStatus(h)==='live';
+  // Zone par zone : une zone déjà partie ne doit pas empêcher l'autre de démarrer.
+  var _zLive={};
+  Object.keys(HD).forEach(function(hid){
+    var h=HD[hid], st=h&&heatStatus(h);
+    if(h && heatDay(h)===day && (st==='live'||st==='timecap')) _zLive[heatZone(h)]=1;
   });
-  if(anyAlreadyLive) return;
+  if(_zLive[1] && _zLive[2]) return;
 
   _mcdLaunched=true;
   _mcdLaunchDay=day;
@@ -2699,6 +2732,7 @@ function _mcdLaunchGo(day){
     var launched=[];
     var tsGo=serverNow();
     [1,2].forEach(function(z){
+      if(_zLive[z]) return;
       // Chercher le heat pre/pending de cette zone
       var ids=heatsForZone(z);
       var hid=null;
@@ -3676,6 +3710,8 @@ function zoneForceDone(zone){
 }
 function zoneReset(zone){var hid=currentHeat(zone)||zoneSelectedHeat(zone); if(!hid)return; var h=HD[hid]||{}; setStatus(hid,'pending',{startTimestamp:null,countdownTarget:null,curRound:null,roundPhase:null}); Object.keys(h.lanes||{}).forEach(function(ln){var lane=h.lanes[ln]; if(!lane||!lane.teamName)return; var empty={reps:0,noReps:0,judgeOk:false,heat:parseInt(hid)||hid,lane:parseInt(ln)||ln,teamName:lane.teamName,ts:Date.now(),resetBy:'TKX'}; dbRef('scores/'+hid+'_'+ln).set(empty); dbRef('heats/'+hid+'/scores/'+ln).set(empty);});}
 function startInterheat(zone, seconds, type, label){
+  // ★ Pendant le décompte du matin, aucun inter-heat (un reste de la veille lançait une zone en avance et bloquait l'autre).
+  if(_mcdCountdownActive()) return;
   _wkTimer.clear(zoneState[zone].ihIv);
   // ★ FIX BUG INTER-HEAT : couper toute tickFn résiduelle du heat précédent
   // pour qu'elle n'écrive plus dans z{N}Timer en parallèle du countdown IH.
