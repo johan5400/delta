@@ -11784,7 +11784,7 @@ if(typeof fbBuildWodInfo !== 'function'){
           nomParCat: m.nomParCat||{}, materiel: m.materiel||'',
           qui: m.qui||'',
           comment: m.comment||'',
-          note: m.note||''
+          note: m.note||'', std: m.std||null
         };
       }),
       hasTiebreak: !!wod.hasTiebreak,
@@ -13255,7 +13255,7 @@ function syncWodsToFirebase(){
             ergoFree:!!m.ergoFree, teamSum:!!m.teamSum, teamCount:parseInt(m.teamCount||2)||2,
             poids: m.poids||{}, poidsF: m.poidsF||{}, qtyParCat: m.qtyParCat||{},
             timeParCat: m.timeParCat||{}, distParCat: m.distParCat||{}, nomParCat: m.nomParCat||{}, materiel: m.materiel||'',
-            qui: m.qui||'', comment: m.comment||'', note: m.note||''
+            qui: m.qui||'', comment: m.comment||'', note: m.note||'', std: m.std||null
           };
         }) };
       }),
@@ -13270,7 +13270,7 @@ function syncWodsToFirebase(){
           timeParCat: m.timeParCat||{},
           distParCat: m.distParCat||{},
           nomParCat: m.nomParCat||{}, materiel: m.materiel||'',
-          qui: m.qui||'', comment: m.comment||'', note: m.note||''
+          qui: m.qui||'', comment: m.comment||'', note: m.note||'', std: m.std||null
         };
       })
     };
@@ -20607,7 +20607,7 @@ function saveStd(wid, idx){
   if((!crit.length && !norep.length) || sameAsAuto){ delete m.std; }
   else { m.std={ criteres:crit, norep:norep }; }
   closeStdEditor();
-  if(typeof saveWods==='function'){ try{ saveWods(); }catch(e){} }
+  try{ autoSave(); }catch(e){} // ★ saveWods() n'a jamais existé : le standard n'était ni gardé ni envoyé aux juges
   if(typeof renderWodsList==='function'){ try{ renderWodsList(); }catch(e){} }
   if(typeof toast==='function') toast('⚖️ Standard enregistré','#1565C0');
 }
@@ -20615,7 +20615,7 @@ function resetStd(wid, idx){
   var w=WODS.find(function(x){return x.id===wid;}); if(!w||!w.mouvements||!w.mouvements[idx]) return;
   delete w.mouvements[idx].std;
   closeStdEditor();
-  if(typeof saveWods==='function'){ try{ saveWods(); }catch(e){} }
+  try{ autoSave(); }catch(e){} // ★ saveWods() n'a jamais existé : le standard n'était ni gardé ni envoyé aux juges
   if(typeof renderWodsList==='function'){ try{ renderWodsList(); }catch(e){} }
   if(typeof toast==='function') toast('↩ Standard auto rétabli','#64748B');
 }
@@ -26855,7 +26855,7 @@ async function generateAndPublishAll(){
             ergoFree:!!m.ergoFree, teamSum:!!m.teamSum, teamCount:parseInt(m.teamCount||2)||2,
             poids:m.poids||{}, poidsF:m.poidsF||{}, qtyParCat:m.qtyParCat||{},
             timeParCat:m.timeParCat||{}, distParCat:m.distParCat||{}, nomParCat:m.nomParCat||{}, materiel:m.materiel||'',
-            qui:m.qui||'', comment:m.comment||'', note:m.note||''
+            qui:m.qui||'', comment:m.comment||'', note: m.note||'', std: m.std||null
           };
         }) };
       }),
@@ -26876,8 +26876,9 @@ async function generateAndPublishAll(){
           type:m.type||'reps', ergoTarget:m.ergoTarget||0, ergoFree:!!m.ergoFree, teamSum:!!m.teamSum, teamCount:parseInt(m.teamCount||2)||2,
           ergoUnit:m.ergoUnit||m.unit||'m',
           poids:m.poids||{}, poidsF:m.poidsF||{}, qtyParCat:m.qtyParCat||{},
-          timeParCat:m.timeParCat||{}, distParCat:m.distParCat||{},
-          qui:m.qui||'', comment:m.comment||'', note:m.note||''
+          timeParCat:m.timeParCat||{}, distParCat:m.distParCat||{}, nomParCat:m.nomParCat||{}, materiel:m.materiel||'',
+          pas:parseFloat(m.pas)||0, pasParCat:m.pasParCat||{}, pasUnit:m.pasUnit||m.ergoUnit||'m',
+          qui:m.qui||'', comment:m.comment||'', note: m.note||'', std: m.std||null
         };
       })
     };

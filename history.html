@@ -69,6 +69,8 @@ body{display:flex;flex-direction:column;min-height:100vh}
 .loader{display:flex;justify-content:center;padding:40px}
 .spinner{width:30px;height:30px;border:3px solid rgba(255,255,255,.1);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* ★ petit téléphone : le bouton LIVE sortait de l'écran */
+@media(max-width:430px){.nav-links{gap:6px!important;flex-wrap:wrap;justify-content:flex-end}.nav-btn{padding:7px 9px!important;font-size:11px!important}#hist-stamp,.maj{font-size:10px}}
 </style>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(reg){ setInterval(function(){ reg.update().catch(function(){}); }, 60000); }).catch(function(){});}</script>
 </head>
@@ -128,25 +130,54 @@ var CURRENT_FILTER = 'all';
 function escH(s){ if(!s)return ''; return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function fmt(s){ if(!s||s<0)return '--:--'; var m=Math.floor(s/60),se=s%60; return m+':'+(se<10?'0':'')+se; }
 
-function getScoreDisplay(sc, wod) {
-  if(!sc || !sc.judgeOk) return '—';
-  var t = String(wod.wodFormat || wod.type || '').toLowerCase();
-  var sf = String(wod.scoreFinale || wod.scoreType || '').toLowerCase();
-  var jm = String(wod.judgeMode || '').toLowerCase();
-  
-  if(jm==='maxload'||sf==='load'||t==='maxload') return (sc.load||0)+' kg';
-  if(sf==='dist') return (sc.dist||sc.distance||0)+' m';
-  if(t==='fortime'||sf==='time') return sc.finalTime > 0 ? fmt(sc.finalTime) : '—';
-  return (sc.reps||0)+' reps';
+// ★ MÊMES RÈGLES QUE classement.html : temps, charge, distance/cal, time cap, équipe sans score.
+function _hKind(wod){
+  var t=String(wod.wodFormat||wod.type||'amrap').toLowerCase(), sf=String(wod.scoreType||wod.scoreFinale||'').toLowerCase(), jm=String(wod.judgeMode||'').toLowerCase();
+  if(t==='cleanladder') return 'ladder';
+  if(t==='amrapsteph'&&wod.stephAddReps) return 'reps';
+  if(jm==='maxload'||sf==='load'||t==='maxload') return 'load';
+  if(jm==='ergo'||sf==='dist'||sf==='cal') return sf==='cal'?'cal':'dist';
+  if(t==='fortime'||sf==='time'||String(wod.scoreFinale||'').toLowerCase()==='time') return 'time';
+  return 'reps';
 }
-
+function _hNum(sc,k){
+  if(k==='ladder') return parseFloat(sc.clLoad!=null?sc.clLoad:sc.load)||0;
+  if(k==='load') return parseFloat(sc.load)||0;
+  if(k==='cal'||k==='dist') return parseFloat(sc.ergoVal||sc.dist||sc.distance)||0;
+  return parseInt(sc.reps,10)||0;
+}
+function _hTime(sc){ return sc.timecap||sc.status==='timecap' ? 0 : (parseInt(sc.finalTime,10)||0); }
+function getScoreDisplay(sc, wod) {
+  if(getScoreValue(sc,wod)===null) return '—';
+  var k=_hKind(wod), n=_hNum(sc,k);
+  if(k==='time') return _hTime(sc)>0 ? fmt(_hTime(sc)) : n+' reps (TC)';
+  if(k==='load'||k==='ladder') return n+' kg';
+  if(k==='cal') return n+' cal';
+  if(k==='dist') return n+' '+escH(String(wod.scoreFinaleUnit||'m'));
+  return n+' reps';
+}
+// null = pas de score (toujours en bas, sans place) ; sinon plus grand = meilleur
 function getScoreValue(sc, wod) {
-  if(!sc || !sc.judgeOk) return -1;
-  var t = String(wod.wodFormat || wod.type || '').toLowerCase();
-  var sf = String(wod.scoreFinale || wod.scoreType || '').toLowerCase();
-  
-  if(t==='fortime'||sf==='time') return sc.finalTime > 0 ? -sc.finalTime : -999999;
-  return parseInt(sc.reps) || parseFloat(sc.load) || parseFloat(sc.dist) || 0;
+  if(!sc || !sc.judgeOk) return null;
+  var k=_hKind(wod), n=_hNum(sc,k);
+  if(k==='time'){ if(_hTime(sc)>0) return -_hTime(sc); return n>0 ? -1000000+n : null; }
+  // validé mais totalement vide = pas de score ; validé à 0 dans CE critère avec une autre valeur = 0 (comme classement.html)
+  return (n>0||['reps','emomTotalReps','ergoVal','dist','distance','finalTime','load','clLoad'].some(function(f){return parseFloat(sc[f])>0;})) ? n : null;
+}
+function _hTb(sc){
+  if(Array.isArray(sc.tiebreaks)&&sc.tiebreaks.length) return sc.tiebreaks.map(function(t){return (t&&(parseInt(t.ts||t.val||0,10)||0))||0;}).filter(function(t){return t>0;});
+  return sc.tiebreak>0 ? [parseInt(sc.tiebreak,10)] : [];
+}
+function _hLadder(sc){ var g=0,b=sc.barresCL||{}; for(var k in b){ var r=b[k]&&b[k].barres; if(r) for(var i=0;i<r.length;i++) if(r[i]===1) g++; } return g; }
+function _hCmp(a,b){
+  if((a.val===null)!==(b.val===null)) return a.val===null?1:-1;
+  if(a.val===null) return 0;
+  if(a.val!==b.val) return b.val-a.val;
+  if(a.fmt==='amrapsteph'){ var d=(parseInt(b.sc.reps,10)||0)-(parseInt(a.sc.reps,10)||0); if(d) return d; }
+  if(a.fmt==='cleanladder'){ if(!!a.sc.clOut!==!!b.sc.clOut) return a.sc.clOut?1:-1; if(!a.sc.clOut){ var g=_hLadder(b.sc)-_hLadder(a.sc); if(g) return g; } }
+  var x=_hTb(a.sc), y=_hTb(b.sc);
+  for(var i=0;i<Math.max(x.length,y.length);i++){ var p=x[i]||0,q=y[i]||0; if(p!==q) return !p?1:!q?-1:p-q; }
+  return 0;
 }
 
 function setFilter(f) {
@@ -167,7 +198,7 @@ function render() {
   var cats = [...new Set(filteredHeats.map(h => h.catName))].filter(Boolean).sort();
   var filtersHtml = '<div class="filter-chip '+(CURRENT_FILTER==='all'?'active':'')+'" onclick="setFilter(\'all\')">TOUS</div>';
   cats.forEach(c => {
-    filtersHtml += '<div class="filter-chip '+(CURRENT_FILTER===c?'active':'')+'" onclick="setFilter(\''+c+'\')">'+c+'</div>';
+    filtersHtml += '<div class="filter-chip '+(CURRENT_FILTER===c?'active':'')+'" onclick="setFilter(this.textContent)">'+escH(c)+'</div>';
   });
   document.getElementById('filters-container').innerHTML = filtersHtml;
 
@@ -205,15 +236,16 @@ function render() {
     Object.keys(lanes).forEach(ln => {
       var lane = lanes[ln];
       if(!lane || !lane.teamName) return;
-      var sc = (h.scores || {})[ln] || SCORES[h.id + '_' + ln] || {};
+      var sc = SCORES[h.id + '_' + ln] || SCORES[String(h.id).replace(/\D/g,'') + '_' + ln] || (h.scores || {})[ln] || {};
       entries.push({
-        name: lane.teamName,
+        name: lane.teamName, sc: sc, fmt: String((h.wodInfo||{}).wodFormat||'').toLowerCase(),
         score: getScoreDisplay(sc, h.wodInfo || {}),
         val: getScoreValue(sc, h.wodInfo || {})
       });
     });
 
-    entries.sort((a, b) => b.val - a.val);
+    entries.sort((a, b) => _hCmp(a, b) || String(a.name).localeCompare(String(b.name)));
+    entries.forEach((e, i) => { e.rank = e.val===null ? null : (i>0 && _hCmp(entries[i-1], e)===0 ? entries[i-1].rank : i+1); });
 
     html += '<div class="heat-card">' +
       '<div class="heat-header">' +
@@ -226,9 +258,9 @@ function render() {
       '<div class="results-list">';
     
     entries.forEach((e, i) => {
-      var rankCls = i === 0 ? 'p1' : i === 1 ? 'p2' : i === 2 ? 'p3' : '';
+      var rankCls = e.rank && e.rank <= 3 ? 'p' + e.rank : '';
       html += '<div class="result-row">' +
-        '<div class="res-rank ' + rankCls + '">' + (i + 1) + '</div>' +
+        '<div class="res-rank ' + rankCls + '">' + (e.rank || '—') + '</div>' +
         '<div class="res-name">' + escH(e.name) + '</div>' +
         '<div class="res-score">' + e.score + '</div>' +
       '</div>';
