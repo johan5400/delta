@@ -1116,9 +1116,9 @@ function renderBkLanes(){
     return '<div style="margin-bottom:10px">'
       +'<div style="font-size:10px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:'+(idx===0?'#FFB020':'#4DA6FF')+';margin:0 0 6px 2px">Heat '+entryHeatDisplayNum(BK_HEATS[heatId]||{heatId:heatId}, BK_HEATS[heatId])+(idx===0?' · à couvrir maintenant':' · juste après')+'</div>'
       +rows.map(function(l){
-        var pill=l.hasJudge?'<span class="lane-pill lp-ok">OK</span>':(l.status==='live'||l.status==='timecap'?'<span class="lane-pill lp-live">URGENT</span>':'<span class="lane-pill lp-free">Libre</span>');
-        var dis=l.hasJudge?'disabled':'';
-        return '<button class="lane-btn" '+dis+' onclick="bkSelLane(\''+l.heatId+'\',\''+l.lane+'\')">'
+        var pill=l.hasJudge?'<span class="lane-pill lp-ok">Déjà un juge</span>':(l.status==='live'||l.status==='timecap'?'<span class="lane-pill lp-live">URGENT</span>':'<span class="lane-pill lp-free">Libre</span>');
+        // ★ une ligne qui a déjà un juge reste choisissable (téléphone en panne, juge parti) : on demande confirmation
+        return '<button class="lane-btn" data-k="'+l.heatId+'_'+l.lane+'" onclick="bkSelLane(\''+l.heatId+'\',\''+l.lane+'\')">'
           +'<div class="lane-num">'+l.lane+'</div>'
           +'<div class="lane-info"><div class="li-team">'+escH(l.teamName)+'</div>'
           +'<div class="li-cat">H'+entryHeatDisplayNum(BK_HEATS[l.heatId]||l, BK_HEATS[l.heatId])+' · '+escH(l.catName)+' · '+escH(l.wodNom)+'</div></div>'
@@ -1128,11 +1128,10 @@ function renderBkLanes(){
   }).join('');
 }
 function bkSelLane(hid,ln){
+  var l=BK_LANES.find(function(x){return x.heatId===hid&&x.lane===ln;});
+  if(l&&l.hasJudge&&!confirm('Un juge est déjà sur cette ligne.\nLe remplacer ? (téléphone en panne, juge absent…)')) return;
   BK_SEL_HEAT=hid;BK_SEL_LANE=ln;
-  document.querySelectorAll('.lane-btn').forEach(function(b){b.classList.remove('sel');});
-  var idx=BK_LANES.findIndex(function(l){return l.heatId===hid&&l.lane===ln;});
-  var btns=document.querySelectorAll('.lane-btn');
-  if(btns[idx])btns[idx].classList.add('sel');
+  document.querySelectorAll('.lane-btn').forEach(function(b){b.classList.toggle('sel', b.getAttribute('data-k')===hid+'_'+ln);});
   document.getElementById('bk-btn-lane').disabled=false;
 }
 function bkGoStep2(){

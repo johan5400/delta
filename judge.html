@@ -1597,12 +1597,43 @@ function _loadTeamAbsentState(){
 }
 var _ihIv=null;
 var _ihPreloadKey='';
+/* ★ BANDE PASSANTE : ces endroits relisaient TOUS les heats de la compét (~250 Ko) sur chaque
+   téléphone de juge, à chaque inter-heat. On ne lit plus que les heats DE CE JUGE, gardés en
+   mémoire ; un heat actif (pré/live/timecap) est toujours relu frais. Les statuts viennent de
+   « statuses » (léger). Sans planning connu → lecture complète comme avant. */
+var _hMem={};           // {heatId:{v:heat, t:date, p:lecture en cours}}
+var _hMemPlan='';       // planning auquel correspond cette mémoire
+function _lireHeat(hid, ageMax){
+  hid=String(hid); var c=_hMem[hid];
+  if(c && c.p) return c.p;
+  if(c && c.v && Date.now()-c.t<ageMax) return Promise.resolve(c.v);
+  c=_hMem[hid]=c||{};
+  c.p=db.ref('heats/'+hid).once('value').then(function(s){
+    c.p=null; var v=s.val(); if(v){ c.v=v; c.t=Date.now(); } return v||c.v||null;
+  },function(e){ c.p=null; throw e; });
+  return c.p;
+}
+function _lireMesHeats(){
+  var plan=window._judgeAssignmentsCache||[], ids={};
+  plan.forEach(function(a){ var h=a&&(a.heat||a.heatId); if(h) ids[String(h)]=1; });
+  var list=Object.keys(ids);
+  if(!list.length) return db.ref('heats').once('value').then(function(s){ return s.val()||{}; });
+  return db.ref('statuses').once('value').then(function(s){
+    var st=s.val()||{}, out={};
+    return Promise.all(list.map(function(hid){
+      var x=st[hid]; x=(x&&x.status)||x||'';
+      return _lireHeat(hid, (x==='pending'||x==='done')?1800000:0).then(function(v){
+        if(v) out[hid]=x?Object.assign({},v,{status:x}):v;
+      });
+    })).then(function(){ return out; });
+  });
+}
 function preloadJudgeNextHeatForInterheat(){
   if(!db || !FB_JUGE_ID) return;
   var activeNow=['s-pre','s-cd','s-judge'].indexOf(_currentScreen)!==-1;
   if(activeNow) return;
-  db.ref('heats').once('value').then(function(snap){
-    var best=selectBestJudgeAssignment(FB_JUGE_ID, snap.val()||{});
+  _lireMesHeats().then(function(tous){
+    var best=selectBestJudgeAssignment(FB_JUGE_ID, tous);
     if(!best || String(best.heatId)===String(FB_HEAT_ID)) return;
     db.ref('heats/'+best.heatId).once('value').then(function(hs){
       var h=hs.val()||{};
@@ -1698,8 +1729,8 @@ function hideInterheatBanner(){
   var _ihActiveNow = ['s-pre','s-cd','s-judge'].indexOf(_currentScreen) !== -1;
   if(FB_JUGE_ID && !_ihActiveNow){
     setTimeout(function(){
-      db.ref('heats').once('value').then(function(snap){
-        var best=selectBestJudgeAssignment(FB_JUGE_ID, snap.val()||{});
+      _lireMesHeats().then(function(tous){
+        var best=selectBestJudgeAssignment(FB_JUGE_ID, tous);
         // Uniquement si c'est un heat DIFFERENT — jamais reset le heat en cours
         if(best && String(best.heatId)!==String(FB_HEAT_ID)){
           db.ref('heats/'+best.heatId).once('value').then(function(hs){
@@ -2875,7 +2906,8 @@ function showNextScreen(){
   if(!_scoreValidated) return;
   // Planning du juge pas (encore) chargé → écran d'attente. Avant : plantage, juge coincé sur
   //   l'écran du score après « Vu par l'équipe ».
-  var info=judgeBuildNextInstruction() || {kind:'wait', title:'', body:'Tu seras notifié automatiquement au départ du prochain heat.'};
+  var _secours=!FB_JUGE_ID; // entré par « juge de secours » : un seul heat, aucun planning
+  var info=_secours ? {kind:'secours'} : judgeBuildNextInstruction() || {kind:'wait', title:'', body:'Tu seras notifié automatiquement au départ du prochain heat.'};
   var pair=judgeFindCurrentAndNextAssignments();
   var next=pair.next;
 
@@ -2888,6 +2920,12 @@ function showNextScreen(){
     else { ico='🍻'; action='FINI POUR TOI !'; heroBg='background:linear-gradient(180deg,rgba(30,58,138,.5),rgba(13,20,31,.98))'; }
     sub=info&&info.body ? info.body : 'Plus de heat prévu. Reste disponible près du Timekeeper.';
     actionCls=''; btnCls='next-end'; btnTxt='↩ Retour attente';
+  } else if(info.kind==='secours'){
+    // ★ avant : « Attends, tu seras notifié » → il attendait pour rien
+    ico='🙌'; action='REMPLACEMENT TERMINÉ';
+    sub='Merci ! Ton score est envoyé. Pour juger un autre heat, choisis-le avec le bouton.';
+    heroBg='background:linear-gradient(180deg,rgba(5,78,22,.5),rgba(13,20,31,.98))';
+    actionCls=''; btnCls='next-move'; btnTxt='➡️ Choisir un autre heat';
   } else if(info.kind==='endday'){
     ico='🍻'; action='TOUS À L\'APÉRO !';
     sub=info.body||'C\'est fini pour aujourd\'hui. Repos bien mérité, à demain !';
@@ -2976,7 +3014,7 @@ function showNextScreen(){
           +'</div>'
         +'</div>'
         +'<div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
-          +'<span style="font-family:var(--ff);font-size:18px;color:#B06EFF;letter-spacing:1px">'+wodName+'</span>'
+          +'<span style="font-family:var(--ff);font-size:18px;color:#B06EFF;letter-spacing:1px">'+escH(wodName)+'</span>'
           +(catName?'<span style="font-family:var(--fc);font-size:12px;font-weight:800;color:rgba(255,255,255,.5);padding:3px 10px;border-radius:8px;background:rgba(255,255,255,.07)">'+escH(catName)+'</span>':'')
         +'</div>'
       +'</div>';
@@ -2995,7 +3033,9 @@ function showNextScreen(){
 
   // Bouton
   var btn=$('next-btn-action');
-  if(btn){ btn.className='next-btn '+btnCls; btn.textContent=btnTxt; }
+  if(btn){ btn.className='next-btn '+btnCls; btn.textContent=btnTxt;
+    btn.disabled=!_secours; btn.style.pointerEvents=_secours?'auto':'none'; btn.style.cursor=_secours?'pointer':'default'; btn.style.opacity=_secours?'1':'.85';
+    btn.onclick=_secours?function(){ window.location.href='entry.html?backup=1'; }:null; }
 
   var doneBtn=$('done-return-btn'); if(doneBtn) doneBtn.style.display='none';
 
@@ -6722,7 +6762,7 @@ function loadAndShowPlanning(jugeId){
     var list=Object.keys(ids); var pend=list.length;
     if(!pend){ cb&&cb(); return; }
     list.forEach(function(hid){
-      db.ref('heats/'+hid).once('value').then(function(s){ var v=s.val(); if(v) _fullCache[hid]=v; if(--pend===0) cb&&cb(); })
+      _lireHeat(hid, 1800000).then(function(v){ if(v) _fullCache[hid]=v; if(--pend===0) cb&&cb(); })
         .catch(function(){ if(--pend===0) cb&&cb(); });
     });
   }
@@ -7721,6 +7761,8 @@ function watchJudgeAssignment(){
     var assignments = snap.val();
     // Mettre à jour le cache planning pour startWatchNextHeat
     if(assignments && Array.isArray(assignments) && assignments.length){
+      // planning republié → on oublie les heats gardés en mémoire
+      var _sigPlan=JSON.stringify(assignments); if(_hMemPlan && _hMemPlan!==_sigPlan) _hMem={}; _hMemPlan=_sigPlan;
       window._judgeAssignmentsCache = assignments;
     }
     // ★ FIX BASCULE AUTO : ré-attacher les watchers de statut si le planning a évolué
@@ -7743,8 +7785,7 @@ function watchJudgeAssignment(){
     // du planning. Sans ça le juge se verrouille sur le 1er heat du planning
     // (ex: T2B) au lieu du heat réellement en cours (ex: Cindy), et n'a pas de
     // chrono car le heat chargé n'est pas 'live' dans Firebase.
-    db.ref('heats').once('value', function(heatsSnap){
-      var liveHeats = heatsSnap.val() || {};
+    _lireMesHeats().then(function(liveHeats){
       // Trouver le meilleur assignment depuis judgeAssignments + données live
       var best = null, bestRank = 999, bestOrder = 999999;
       assignments.forEach(function(a){
@@ -7981,9 +8022,10 @@ function startWatchNextHeat(){
       _nextStatuses=snap.val()||{};
       tryLoadNext(_statusesToHeats());
       function _apply(cs){ var k=cs.key, v=cs.val(); if(v==null) delete _nextStatuses[k]; else _nextStatuses[k]=v; tryLoadNext(_statusesToHeats()); }
+      if(!_nextHeatWatchRef) return; // ★ heat suivant déjà trouvé : écoute arrêtée (évitait une erreur)
       _nextHeatWatchRef.on('child_changed', _apply);
       _nextHeatWatchRef.on('child_added', _apply);
-      _nextHeatWatchRef.on('child_removed', function(cs){ delete _nextStatuses[cs.key]; tryLoadNext(_statusesToHeats()); });
+      if(_nextHeatWatchRef) _nextHeatWatchRef.on('child_removed', function(cs){ delete _nextStatuses[cs.key]; tryLoadNext(_statusesToHeats()); });
     });
   }
   // Charger le planning judgeAssignments en cache puis écouter les heats
@@ -8329,10 +8371,9 @@ function listenHeatStatus(){
     if(typeof _setOnlineState==='function') _setOnlineState(snap.val()===true,'firebase');
     if(snap.val()===true && (HEAT_STATUS==='done'||HEAT_STATUS==='timecap') && done){
       setTimeout(function(){
-        db.ref('heats').once('value').then(function(s){
-          if(_nextHeatWatchRef||_nextHeatWatchIv) return; // déjà en cours
-          startWatchNextHeat();
-        });
+        // (lisait tous les heats pour rien : le résultat n'était pas utilisé)
+        if(_nextHeatWatchRef||_nextHeatWatchIv) return; // déjà en cours
+        startWatchNextHeat();
       }, 2000);
     }
   });
