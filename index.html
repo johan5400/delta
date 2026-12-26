@@ -1838,7 +1838,7 @@ function checkPassword(){
         <label style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--ink);cursor:pointer"><input type="checkbox" id="hs-doprint" checked onchange="hsSetDoPrint(this.checked)"> 🖨️ Imprimer</label>
         <label style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--ink);cursor:pointer"><input type="checkbox" id="hs-dodl" onchange="hsSetDoDownload(this.checked)"> 💾 Enregistrer</label>
       </div>
-      <div style="font-size:9.5px;color:var(--ink3);margin-top:auto;padding-top:8px;line-height:1.45">💾 Fichiers rangés dans <b>Téléchargements</b> (ex. <code style="font-size:9px">FOC-2026_J1_WOD3_Heat03.html</code>).</div>
+      <div style="font-size:9.5px;color:var(--ink3);margin-top:auto;padding-top:8px;line-height:1.45">💾 Fichiers rangés dans <b>Téléchargements</b> (ex. <code style="font-size:9px">MaCompet_J1_WOD3_Heat03.html</code>).</div>
     </div>
     <div class="card">
       <div class="sh-card-title">📑 Heats terminés <span id="hs-count2" class="pc-sub" style="margin-left:0"></span></div>
@@ -25620,7 +25620,7 @@ function scheduledSync(){
 // ── URL QR ───────────────────────────────────────────────────────
 function buildBenQRUrl(b){
   if(!HEATS_RESULT||!HEATS_RESULT.length) return null;
-  var nom_ev=(document.getElementById('ev-nom')||{}).value||'FOC';
+  var nom_ev=(document.getElementById('ev-nom')||{}).value||'BOX CREW';
   var d1=(document.getElementById('ev-date1')||{}).value||'';
   var d2=(document.getElementById('ev-date2')||{}).value||'';
   var resp=(document.getElementById('ev-resp')||{}).value||'';
@@ -32574,7 +32574,7 @@ function printQRSheet(){
             +(b.tshirt?'<span class="badge-white">👕 '+b.tshirt+'</span>':'')
           +'</div>'
         +'</div>'
-        +'<div class="logo-area">FOC<br><span style="font-size:9px;opacity:.7;font-weight:400;">2026</span></div>'
+        +'<div class="logo-area" style="font-size:12px">BOX<br>CREW</div>'
       +'</div>'
       // Corps : QR + planning
       +'<div class="card-body">'
