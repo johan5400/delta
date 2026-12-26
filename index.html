@@ -172,10 +172,16 @@ html,body{background:#E8ECF4!important;color:var(--ink)!important;}
 .tabs{display:flex;background:transparent;overflow-x:auto;padding:0 4px;gap:2px;}
 .tabs::-webkit-scrollbar{display:none;}
 /* ★ onglets rangés dans l'ordre d'utilisation, par étape */
-.tab-gr{flex-shrink:0;padding:0 8px;border-left:1px solid rgba(255,255,255,.2)}
-.tab-gr:first-child{border-left:none;padding-left:0}
-.tab-gr-n{display:block;font-size:11px;font-weight:700;line-height:1;color:#FFB26B;padding:6px 8px 2px}
-.tab-gr-b{display:flex;gap:2px}
+.tab-gr{--c:#E6ECF4;--f:#334155;flex-shrink:0;background:var(--c);border-radius:10px 10px 0 0;padding:0 5px;margin-right:4px}
+.tab-gr.g1{--c:#D6E7FF;--f:#1B56AB}
+.tab-gr.g2{--c:#D3F2DD;--f:#17683A}
+.tab-gr.g3{--c:#FFEBC4;--f:#8A5000}
+.tab-gr.g4{--c:#FFDCD6;--f:#A92E22}
+.tab-gr-n{display:block;font-size:11px;font-weight:800;line-height:1;color:var(--f);padding:6px 8px 2px}
+.tab-gr-b{display:flex;gap:0}
+.header .tabs .tab-gr .tab{color:#22304A!important;padding-left:9px;padding-right:9px}
+.header .tabs .tab-gr .tab:hover{color:#0B1424!important;background:rgba(255,255,255,.6)!important}
+.header .tabs .tab-gr .tab.active{color:#fff!important;background:var(--f)!important;border-bottom-color:var(--f)!important}
 .tab{
   display:inline-flex;align-items:center;gap:5px;
   padding:0 13px;height:44px;border:none;background:transparent;
@@ -929,26 +935,26 @@ function checkPassword(){
     <div class="tab-gr"><span class="tab-gr-n">&nbsp;</span><div class="tab-gr-b">
       <button class="tab active" onclick="show('accueil',this)">🏠 Accueil</button>
     </div></div>
-    <div class="tab-gr"><span class="tab-gr-n">Préparer</span><div class="tab-gr-b">
+    <div class="tab-gr g1"><span class="tab-gr-n">Préparer</span><div class="tab-gr-b">
       <button class="tab" onclick="show('config',this)">⚙️ Config</button>
       <button class="tab" onclick="show('programme',this)">⏱ WODs</button>
       <button class="tab" onclick="show('categories',this)">🏆 Catégories</button>
       <button class="tab" onclick="show('benevoles',this)">👥 Bénévoles</button>
       <button class="tab" onclick="show('sponsors',this)">🤝 Sponsors</button>
     </div></div>
-    <div class="tab-gr"><span class="tab-gr-n">Vérifier</span><div class="tab-gr-b">
+    <div class="tab-gr g2"><span class="tab-gr-n">Vérifier</span><div class="tab-gr-b">
       <button class="tab" onclick="show('planning',this)">📋 Planning</button>
       <button class="tab" onclick="show('planning-juge',this)">🧑‍⚖️ Planning juge</button>
       <button class="tab" onclick="show('planning-hj',this)">🧑‍⚖️ Planning head judge</button>
       <button class="tab" onclick="show('synoptique',this)">🗓 Synoptique</button>
       <button class="tab" onclick="show('build',this)">🏋️ Build</button>
     </div></div>
-    <div class="tab-gr"><span class="tab-gr-n">Distribuer</span><div class="tab-gr-b">
+    <div class="tab-gr g3"><span class="tab-gr-n">Distribuer</span><div class="tab-gr-b">
       <button class="tab" onclick="show('printcenter',this);setTimeout(function(){if(typeof renderPrintCenter==='function')renderPrintCenter();},40)">🖨️ Impression</button>
       <button class="tab" onclick="show('mailcenter',this);setTimeout(function(){if(typeof renderMailCenter==='function')renderMailCenter();},40)">📧 Mails</button>
       <button class="tab" onclick="showQRCodes(this)">📱 QR Codes</button>
     </div></div>
-    <div class="tab-gr"><span class="tab-gr-n">Compétition</span><div class="tab-gr-b">
+    <div class="tab-gr g4"><span class="tab-gr-n">Compétition</span><div class="tab-gr-b">
       <button class="tab" onclick="show('jourj',this)">🎯 Jour J</button>
       <button class="tab" onclick="showClassement(this)">🏆 Classement</button>
       <button class="tab" onclick="show('analyse',this)">📊 Débrief équipe</button>
@@ -3081,7 +3087,7 @@ function checkPassword(){
 .g-bt{display:inline-block;background:#12395F;color:#fff;border-radius:6px;padding:1px 8px;font-weight:700;font-size:.92em}
 .g-in{display:inline-block;background:#fff;border:1px solid #94A3B8;border-radius:5px;padding:0 7px;font-size:.92em;font-weight:600}
 .g-tab{display:inline-block;background:#DBEAFE;color:#1E40AF;border:0;border-bottom:2px solid #1E40AF;border-radius:5px 5px 0 0;padding:1px 8px;font:inherit;font-weight:700;font-size:.92em;cursor:pointer}
-.g-nav{position:sticky;top:98px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;background:#E8EDF5;padding:10px 0;margin-bottom:6px}
+.g-nav{position:sticky;top:118px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;background:#E8EDF5;padding:10px 0;margin-bottom:6px}
 .g-nav button{border:0;background:var(--c);color:#fff;border-radius:8px;padding:8px 14px;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
 .g-sec{margin:18px 0 30px}.g-sec>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:12px}
 .g-sec>header b{background:var(--c);color:#fff;min-width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px}
@@ -3253,7 +3259,7 @@ function guideOuvre(id){
 function _gLu(){ try{ return JSON.parse(localStorage.getItem('boxcrew-guide-fait')||'{}')||{}; }catch(e){ return {}; } }
 function guideCoche(k,v){ var d=_gLu(); if(v) d[k]=1; else delete d[k]; try{ localStorage.setItem('boxcrew-guide-fait',JSON.stringify(d)); }catch(e){} var c=document.getElementById('g-'+k); if(c) c.classList.toggle('fait',!!v); _gAvance(); }
 function _gAvance(){ var d=_gLu(), tot=0, ok=0; GUIDE.forEach(function(p){ if(p.id==='pepin') return; p.e.forEach(function(e,i){ if(e.opt) return; tot++; if(d[p.id+i]) ok++; }); }); var b=document.getElementById('g-barre'), t=document.getElementById('g-compte'); if(b) b.style.width=(tot?Math.round(ok/tot*100):0)+'%'; if(t) t.textContent=ok+' / '+tot+' étapes faites'; }
-function guideVa(id){ var e=document.getElementById('g-sec-'+id); if(e) window.scrollTo({top:e.getBoundingClientRect().top+window.scrollY-120,behavior:'smooth'}); }
+function guideVa(id){ var e=document.getElementById('g-sec-'+id); if(e) window.scrollTo({top:e.getBoundingClientRect().top+window.scrollY-140,behavior:'smooth'}); }
 /* Version papier / PDF. quoi : 'tout' | 'tk' | 'juge' | 'pepin' */
 var GUIDE_PAPIER={tout:'Guide complet',tk:'Fiche Timekeeper',juge:'Fiche juge',pepin:'En cas de pépin'};
 function guidePapierHtml(quoi){
