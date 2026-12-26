@@ -931,7 +931,9 @@ body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-fami
     #sponsors-overlay .sp-item{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.96);transition:opacity .6s,transform .6s}
     #sponsors-overlay .sp-item.on{opacity:1;transform:scale(1)}
     #sponsors-overlay .sp-item .sp-tile{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:18px;padding:2%;background:linear-gradient(135deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.14)}
-    #sponsors-overlay .sp-item .sp-tile.has-logo{background:#fff;border:none;box-shadow:0 12px 34px rgba(0,0,0,.45)}
+    /* logo détouré, posé directement sur l'écran : plus de pavé blanc */
+    #sponsors-overlay .sp-item .sp-tile.has-logo{background:none;border:none;border-radius:0;padding:0}
+    #sponsors-overlay .sp-item .sp-tile.has-logo img{width:100%;height:100%;object-fit:contain}
     #sponsors-overlay .sp-name{font-family:'Bebas Neue',sans-serif;font-size:clamp(30px,7vw,86px);letter-spacing:.06em;padding:0 6%;text-align:center}
     #sponsors-overlay .sp-strip-lbl{font-weight:800;letter-spacing:.35vw;font-size:clamp(9px,1.4vw,13px);color:#647A96;text-transform:uppercase;opacity:.7;margin-bottom:.8vh}
     #sponsors-overlay #sp-ov-strip{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:clamp(10px,2.2vw,30px);flex-wrap:wrap;width:100%;padding:0 2vw;margin-bottom:6px}
@@ -4133,22 +4135,103 @@ function _spStartRotate(){
   }, 4000);
 }
 var _SP_PAL=['#4DA6FF','#FF8A00','#00E5A0','#FF3B5C','#9B8CFF','#4DE0C0','#FFB020','#5AA9FF'];
+// ★ Logo sur fond noir : on retire son fond uni blanc ou noir et les marges vides.
+//   Texte / dessin : le noir passe en blanc, une couleur trop foncée est éclaircie, l'intérieur des lettres est vidé.
+//   Écusson (forme pleine avec du blanc dedans) : couleurs intactes, fin contour blanc.
+//   Photo ou fond de couleur : image laissée telle quelle.
+var _spNets={};
+// Écusson ? = un seul bloc qui couvre presque tout le logo, bien rempli, avec du blanc à l'intérieur.
+function _spEcusson(d,W,H,n){
+  var N=W*H, vu=new Uint8Array(N), pile=new Int32Array(N), blanc=0, X0=W,X1=0,Y0=H,Y1=0, gros=null, i,k,p,x,y;
+  function clair(k){ return d[k]>203&&d[k+1]>203&&d[k+2]>203; }
+  for(i=0;i<N;i++){ k=i*4; if(d[k+3]<60) continue; if(clair(k)) blanc++; x=i%W; y=(i/W)|0; if(x<X0)X0=x; if(x>X1)X1=x; if(y<Y0)Y0=y; if(y>Y1)Y1=y; }
+  if(blanc<n*.02) return false;
+  for(i=0;i<N;i++){ if(vu[i]||d[i*4+3]<60) continue;
+    var sp=0,q=0,a=W,b=0,e=H,f=0,z=0; vu[i]=1; pile[sp++]=i;
+    while(sp){ p=pile[--sp]; q++; if(clair(p*4)) z++; x=p%W; y=(p/W)|0; if(x<a)a=x; if(x>b)b=x; if(y<e)e=y; if(y>f)f=y;
+      [x+1<W?p+1:-1,x?p-1:-1,p+W<N?p+W:-1,p-W].forEach(function(v){ if(v>=0&&!vu[v]&&d[v*4+3]>=60){ vu[v]=1; pile[sp++]=v; } }); }
+    if(!gros||q>gros.q) gros={q:q,z:z,w:b-a+1,h:f-e+1}; }
+  return gros.z>gros.q*.02 && gros.h>(Y1-Y0+1)*.6 && gros.q>n*.5 && gros.q>gros.w*gros.h*.55;
+}
+function _spPourFondNoir(d,W,H,bg){
+  var N=W*H,i,k,j;
+  if(bg){                                                 // bords nets : on enlève le blanc mélangé au contour des lettres
+    var o=new Uint8ClampedArray(d), E=new Uint8Array(N);
+    for(i=0;i<N;i++){ k=i*4; E[i]=o[k+3]?Math.max(Math.abs(o[k]-bg[0]),Math.abs(o[k+1]-bg[1]),Math.abs(o[k+2]-bg[2])):0; }
+    for(i=0;i<N;i++){ k=i*4; if(!o[k+3]) continue; if(E[i]<22){ d[k+3]=0; continue; }
+      var x=i%W,y=(i/W)|0,mx=i,vide=false;
+      for(var v=Math.max(0,y-2);v<=Math.min(H-1,y+2);v++)for(var u=Math.max(0,x-2);u<=Math.min(W-1,x+2);u++){ var p=v*W+u; if(E[p]<22) vide=true; if(E[p]>E[mx]) mx=p; }
+      if(vide&&E[i]<E[mx]*.95){ d[k+3]=255*Math.max(0,(E[i]/E[mx]-.08)/.92); for(j=0;j<3;j++) d[k+j]=o[mx*4+j]; } }
+  }
+  for(i=0;i<N;i++){ k=i*4; if(!d[k+3]) continue;
+    var M=Math.max(d[k],d[k+1],d[k+2]), m=Math.min(d[k],d[k+1],d[k+2]), l=(M+m)/2, t=Math.max(0,Math.min(1,(M-m-25)/30));
+    var g=l<128?Math.min(255,(255-l)*1.09):l, L=Math.max(l,150), s=M>m?(M-m)/(255-Math.abs(2*l-255)):0, a=Math.min(s,.8)*(255-Math.abs(2*L-255));   // couleur : même teinte, plus claire
+    for(j=0;j<3;j++){ var c=d[k+j]; d[k+j]=g*(1-t)+(l<100&&M>m?L-a/2+a*(c-m)/(M-m):c)*t; }
+  }
+}
+function _spNet(src){ return _spNets[src]||src; }
+function _spDetoure(src,cb){
+  if(_spNets[src]){ cb(_spNets[src]); return; }
+  var im=new Image();
+  im.onerror=function(){};
+  im.onload=function(){ var url=src; try{
+    var k0=Math.min(1,900/Math.max(im.width,im.height)), W=Math.max(1,Math.round(im.width*k0)), H=Math.max(1,Math.round(im.height*k0));
+    var cv=document.createElement('canvas'); cv.width=W; cv.height=H; var cx=cv.getContext('2d'); cx.drawImage(im,0,0,W,H);
+    var D=cx.getImageData(0,0,W,H), d=D.data, N=W*H, i,k,x,y, vide=0, tour=0, fond=null;
+    function bord(f){ for(x=0;x<W;x++){ f(x); f((H-1)*W+x); } for(y=0;y<H;y++){ f(y*W); f(y*W+W-1); } }
+    bord(function(p){ tour++; if(d[p*4+3]<250) vide++; });
+    if(vide<=tour*.08){                                   // image pleine : cherche un fond uni dans les 4 coins
+      var c=[0,0,0], pts=[], e=0, m=Math.min(6,W,H);
+      for(y=0;y<m;y++)for(x=0;x<m;x++) [[x,y],[W-1-x,y],[x,H-1-y],[W-1-x,H-1-y]].forEach(function(q){ k=(q[1]*W+q[0])*4; pts.push(k); c[0]+=d[k]; c[1]+=d[k+1]; c[2]+=d[k+2]; });
+      c=c.map(function(v){ return v/pts.length; });
+      function ecart(k){ return Math.max(Math.abs(d[k]-c[0]),Math.abs(d[k+1]-c[1]),Math.abs(d[k+2]-c[2])); }
+      pts.forEach(function(k){ e=Math.max(e,ecart(k)); });
+      var lf=.299*c[0]+.587*c[1]+.114*c[2];
+      if(e<=26&&(lf>200||lf<60)){                         // fond de couleur = la marque du sponsor : on le garde
+        var vu=new Uint8Array(N), pile=new Int32Array(N), sp=0, ote=0;
+        var push=function(p){ if(!vu[p]){ vu[p]=1; pile[sp++]=p; } };
+        bord(push);
+        while(sp){ var p=pile[--sp]; k=p*4; if(d[k+3]&&ecart(k)>52) continue; d[k+3]=0; ote++; x=p%W;
+          if(x+1<W) push(p+1); if(x) push(p-1); if(p+W<N) push(p+W); if(p>=W) push(p-W); }
+        if(ote>N*.02&&N-ote>N*.004){ cx.putImageData(D,0,0); fond=lf; }
+        else D=cx.getImageData(0,0,W,H), d=D.data;
+      }
+    }
+    var x0=W,y0=H,x1=-1,y1=-1,n=0,noir=0;
+    for(i=0;i<N;i++){ k=i*4; if(d[k+3]<60) continue; n++; if(.299*d[k]+.587*d[k+1]+.114*d[k+2]<85) noir++; x=i%W; y=(i/W)|0; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+    if(x1>x0&&y1>y0&&n){
+      var w=x1-x0+1,h=y1-y0+1, plein=n>N*.97;
+      var contour=false;
+      if(!plein&&(fond===null||fond>200)&&(fond>200||noir>n*.06)){
+        contour=_spEcusson(d,W,H,n);
+        if(!contour){ _spPourFondNoir(d,W,H,fond>200?c:null); cx.putImageData(D,0,0); }
+      }
+      var z=Math.max(1,Math.min(6,Math.min(1000/w,420/h))), b=contour?Math.max(3,Math.round(Math.min(w*z,h*z*2.2)*.012)):0;
+      var o=document.createElement('canvas'); o.width=Math.round(w*z)+b*2+2; o.height=Math.round(h*z)+b*2+2; var q=o.getContext('2d'); q.imageSmoothingQuality='high';
+      function pose(dx,dy){ q.drawImage(cv,x0,y0,w,h,b+1+dx,b+1+dy,Math.round(w*z),Math.round(h*z)); }
+      if(b){ for(i=0;i<32;i++) pose(Math.cos(i*Math.PI/16)*b,Math.sin(i*Math.PI/16)*b);
+        q.globalCompositeOperation='source-in'; q.fillStyle='#fff'; q.fillRect(0,0,o.width,o.height); q.globalCompositeOperation='source-over'; }
+      pose(0,0); url=o.toDataURL('image/png');
+    } }catch(err){ url=src; }
+    _spNets[src]=url; cb(url); };
+  im.src=src;
+}
 function _renderSponsorsGrid(){
   // ★ Coupure : on affiche les LOGOS des sponsors (déposés dans l'admin, champ .img).
   //   Le sponsor en vedette défile (toutes les 4s) + bandeau de tous les logos en bas.
   //   BOX CREW en 1er (chrono officiel, logo fixe) — sauf si masqué depuis l'admin.
   //   Repli sur le NOM en texte coloré si un sponsor n'a pas de logo.
-  var list=(window.YO_HIDDEN?[]:[{nom:'BOX CREW',_fixed:true,img:'assets/boxcrew-logo.png'}]).concat(LIVE_SPONSORS||[]);
+  var list=(window.YO_HIDDEN?[]:[{nom:'BOX CREW',_fixed:true,img:'assets/boxcrew-logo-dark.png'}]).concat(LIVE_SPONSORS||[]);
   var spot=document.getElementById('sp-ov-spotlight');
   var strip=document.getElementById('sp-ov-strip');
   function nm(s){ return String(s.nom||'').replace(/[<>"']/g,''); }
   function logo(s){ return (s&&typeof s.img==='string'&&s.img) ? s.img : ''; }
   function col(i){ return _SP_PAL[i % _SP_PAL.length]; }
-  // Vedette : tuile blanche avec le logo si présent, sinon le nom en gros.
+  // Vedette : le logo détouré si présent, sinon le nom en gros.
   if(spot) spot.innerHTML=list.map(function(s,i){
     var lg=logo(s);
     var inner = lg
-      ? '<div class="sp-tile has-logo"><img src="'+lg+'" alt="'+nm(s)+'" style="max-width:92%;max-height:84%;object-fit:contain"></div>'
+      ? '<div class="sp-tile has-logo"><img src="'+(s._fixed?lg:_spNet(lg))+'" data-sp="'+(s._fixed?-1:i)+'" alt="'+nm(s)+'"></div>'
       : '<div class="sp-tile"><span class="sp-name" style="color:'+col(i)+'">'+nm(s)+'</span></div>';
     return '<div class="sp-item'+(i===0?' on':'')+'">'+inner+'</div>';
   }).join('');
@@ -4156,10 +4239,13 @@ function _renderSponsorsGrid(){
   if(strip) strip.innerHTML=list.map(function(s,i){
     var lg=logo(s);
     return lg
-      ? '<div class="sp-s"><img src="'+lg+'" alt="'+nm(s)+'" style="height:100%;max-width:140px;object-fit:contain;background:#fff;border-radius:6px;padding:4px"></div>'
+      ? '<div class="sp-s"><img src="'+(s._fixed?lg:_spNet(lg))+'" data-sp="'+(s._fixed?-1:i)+'" alt="'+nm(s)+'" style="height:100%;max-width:160px;object-fit:contain"></div>'
       : '<div class="sp-s"><span class="sp-mini" style="color:'+col(i)+'">'+nm(s)+'</span></div>';
   }).join('');
   _spSpotIdx=0;
+  // Logos pas encore détourés : on les remplace dès qu'ils sont prêts.
+  list.forEach(function(s,i){ var lg=logo(s); if(!lg||s._fixed||_spNets[lg]) return;
+    _spDetoure(lg,function(u){ document.querySelectorAll('#sponsors-overlay img[data-sp="'+i+'"]').forEach(function(im){ if(im.getAttribute('src')===lg) im.src=u; }); }); });
   if(_spOverlayShown) _spStartRotate();
 }
 function showSponsorsOverlay(){
@@ -4351,7 +4437,7 @@ if(db){
     scheduleRender();
   });
   db.ref('system/interheat').on('value',function(s){IH=s.val()||{};_ds[1]=null;_ds[2]=null;scheduleRender();});
-  db.ref('system/sponsors').on('value',function(s){var v=s.val();LIVE_SPONSORS=(v&&Array.isArray(v.list))?v.list:[];if(_spOverlayShown){_renderSponsorsGrid();}scheduleRender();});
+  db.ref('system/sponsors').on('value',function(s){var v=s.val();LIVE_SPONSORS=(v&&Array.isArray(v.list))?v.list:[];LIVE_SPONSORS.forEach(function(s){if(s&&typeof s.img==='string'&&s.img)_spDetoure(s.img,function(){});});if(_spOverlayShown){_renderSponsorsGrid();}scheduleRender();});
   db.ref('system/yoTimerHidden').on('value',function(s){
     window.YO_HIDDEN=(s.val()===true);
     var w=document.getElementById('yo-watermark'); if(w) w.style.display=window.YO_HIDDEN?'none':'';

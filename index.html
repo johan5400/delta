@@ -7685,6 +7685,8 @@ function printBuildPlans(mode){
     // s'assurer que les positions sauvegardées sont chargées
     var go=function(){
       var sel=document.getElementById('build-heat-select');
+      // ★ Onglet Build jamais ouvert : la liste est vide, « sel.value=idx » ne prenait pas et TOUTES les pages montraient le 1er heat.
+      if(sel && sel.options.length!==heats.length){ sel.innerHTML=heats.map(function(h,i){ return '<option value="'+i+'">'+escHtml(String(h.wodNom||'WOD')+' · '+(h.catName||h.catNom||''))+'</option>'; }).join(''); }
       var savedVal=sel?sel.value:null;
       var targets=[];
       if(mode==='one'){ var ps=document.getElementById('print-build-select'); var idx=ps?parseInt(ps.value||0,10):0; targets=[idx]; }
