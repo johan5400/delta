@@ -994,8 +994,9 @@ setTimeout(h,6000);/* filet anti-blocage : le splash ne reste jamais coincé */}
 <div class="scr" id="s-pause" style="flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px 22px;background:radial-gradient(ellipse at 50% 30%,rgba(77,166,255,.14) 0%,transparent 62%),var(--bg)">
   <div style="font-size:84px;line-height:1;margin-bottom:6px" id="pause-emoji">☕</div>
   <div style="font-family:var(--ff);font-size:clamp(56px,18vw,110px);letter-spacing:8px;line-height:1;color:#4DA6FF;text-shadow:0 3px 18px rgba(0,0,0,.45)">PAUSE</div>
-  <div id="pause-reprise" style="font-family:var(--fc);font-size:clamp(18px,5vw,26px);font-weight:900;color:#fff;margin-top:14px;letter-spacing:.5px"></div>
-  <div id="pause-humor" style="font-family:var(--fc);font-size:15px;font-weight:700;color:rgba(255,255,255,.8);margin-top:10px;max-width:320px;line-height:1.5"></div>
+  <div id="pause-reprise" style="font-family:var(--fc);font-size:clamp(18px,5vw,26px);font-weight:900;color:#fff;margin-top:14px;letter-spacing:.5px;font-variant-numeric:tabular-nums"></div>
+  <div id="pause-planning" style="font-family:var(--fc);font-size:17px;font-weight:700;color:#9CCCFF;margin-top:8px;max-width:340px;line-height:1.4"></div>
+  <div id="pause-humor" style="font-family:var(--fc);font-size:18px;font-weight:700;color:#CFE8C0;margin-top:20px;min-height:3em;max-width:340px;line-height:1.5"></div>
   <div style="font-family:var(--fc);font-size:12px;color:rgba(255,255,255,.45);margin-top:18px;max-width:300px;line-height:1.4">Tu seras prévenu automatiquement au départ de ton heat. Ne valide rien tant que ce n'est pas ton tour.</div>
 </div>
 
@@ -1522,40 +1523,42 @@ var _tt=null;
 function toast(msg){ var el=$('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(_tt); _tt=setTimeout(function(){el.classList.remove('show');},2200); }
 
 /* ─────────── ACCUEIL DU JUGE : Bonjour / Rebonjour + bon judging (phrase comique) ─────────── */
+// Phrases comiques : à l'accueil ET sur les écrans de pause / coupure.
+var _juBlagues=[
+  // — judging —
+  'Bon judging ! Souviens-toi : un no-rep fait grandir l’âme (celle de l’athlète). 😈',
+  'Bon judging ! Tes « up ! » vont faire transpirer plus que les burpees. 💦',
+  'Bon judging ! Aujourd’hui, c’est toi la loi. Mais sois une loi sympa. ⚖️😄',
+  'Bon judging ! Compte bien les reps… ou prépare-toi aux yeux doux des athlètes. 🥺',
+  'Bon judging ! No-rep avec le sourire, c’est la classe du juge pro. 😇',
+  'Bon judging ! Les athlètes mentent, le chrono jamais. Fais confiance au chrono. ⏱️',
+  'Bon judging ! Un bon juge voit tout… même le petit squat pas assez bas. 👀',
+  'Bon judging ! Que la force (et des genoux qui tiennent) soit avec toi. 🦵✨',
+  'Bon judging ! Le full lockout, c’est non négociable. Comme ta pause café. ☕🔒',
+  'Bon judging ! Range la chaise, le vrai sport c’est de rester debout 3 heures. 🪑🚫',
+  // — bénévolat —
+  'Sans bénévoles, pas de compèt. Donc techniquement, t’es la star du jour. 🌟',
+  'Merci d’être là ! Debout avant les coqs, et plus motivé qu’eux. 🐓💪',
+  'Le secret d’un bon bénévole ? Un café, un sourire, et des chaussures confortables. ☕👟',
+  'Bénévole = super-héros sans cape (mais avec un t-shirt staff). 🦸',
+  'Tiens la journée, hydrate-toi, et profite : l’ambiance, c’est toi qui la fais. 💧🔥',
+  'Pas de salaire, mais des high-fives à volonté. Le meilleur des contrats. ✋😄',
+  'Bénévole un jour, légende de la box pour toujours. 🏆',
+  'Ton job aujourd’hui : être au top ET garder le moral des troupes. Facile pour toi. 😎'
+];
 var _judgeWelcomeShown=false;
 function _judgeWelcome(){
   try{
     if(_judgeWelcomeShown) return;
-    var prenom=(typeof FB_JUGE_PRENOM!=='undefined' && FB_JUGE_PRENOM && FB_JUGE_PRENOM!=='Juge') ? String(FB_JUGE_PRENOM).trim() : '';
+    var prenom=(typeof FB_JUGE_PRENOM!=='undefined' && FB_JUGE_PRENOM && (FB_JUGE_PRENOM!=='Juge'||FB_JUGE_ID)) ? String(FB_JUGE_PRENOM).trim() : '';
+    if(/^juge$/i.test(prenom) && FB_JUGE_NOM) prenom+=' '+String(FB_JUGE_NOM).trim();   // juges nommés « Juge 2 », « Juge 3 »
     if(!prenom) return;                 // on attend de connaître le nom
     _judgeWelcomeShown=true;
     // déjà venu ? (par prénom, sur cet appareil)
     var key='foc-judge-greeted-'+prenom.toLowerCase();
     var back=false; try{ back=!!localStorage.getItem(key); localStorage.setItem(key,String(Date.now())); }catch(e){}
     var hi=(back?'Rebonjour':'Bonjour')+' '+prenom+' 👋';
-    var jokes=[
-      // — judging —
-      'Bon judging ! Souviens-toi : un no-rep fait grandir l’âme (celle de l’athlète). 😈',
-      'Bon judging ! Tes « up ! » vont faire transpirer plus que les burpees. 💦',
-      'Bon judging ! Aujourd’hui, c’est toi la loi. Mais sois une loi sympa. ⚖️😄',
-      'Bon judging ! Compte bien les reps… ou prépare-toi aux yeux doux des athlètes. 🥺',
-      'Bon judging ! No-rep avec le sourire, c’est la classe du juge pro. 😇',
-      'Bon judging ! Les athlètes mentent, le chrono jamais. Fais confiance au chrono. ⏱️',
-      'Bon judging ! Un bon juge voit tout… même le petit squat pas assez bas. 👀',
-      'Bon judging ! Que la force (et des genoux qui tiennent) soit avec toi. 🦵✨',
-      'Bon judging ! Le full lockout, c’est non négociable. Comme ta pause café. ☕🔒',
-      'Bon judging ! Range la chaise, le vrai sport c’est de rester debout 3 heures. 🪑🚫',
-      // — bénévolat —
-      'Sans bénévoles, pas de compèt. Donc techniquement, t’es la star du jour. 🌟',
-      'Merci d’être là ! Debout avant les coqs, et plus motivé qu’eux. 🐓💪',
-      'Le secret d’un bon bénévole ? Un café, un sourire, et des chaussures confortables. ☕👟',
-      'Bénévole = super-héros sans cape (mais avec un t-shirt staff). 🦸',
-      'Tiens la journée, hydrate-toi, et profite : l’ambiance, c’est toi qui la fais. 💧🔥',
-      'Pas de salaire, mais des high-fives à volonté. Le meilleur des contrats. ✋😄',
-      'Bénévole un jour, légende de la box pour toujours. 🏆',
-      'Ton job aujourd’hui : être au top ET garder le moral des troupes. Facile pour toi. 😎'
-    ];
-    var joke=jokes[Math.floor(Math.random()*jokes.length)];
+    var joke=_juBlagues[Math.floor(Math.random()*_juBlagues.length)];
     // overlay
     var ov=document.getElementById('judge-welcome');
     if(!ov){
@@ -1697,7 +1700,8 @@ function showInterheatBanner(data){
   if(wCdLabel) wCdLabel.textContent=isCoupure?'⏸ COUPURE':'⏳ INTER-HEAT';
   clearInterval(_ihIv);
   var _ihTotal=Math.max(0,Math.ceil(((data.target||serverNow())-serverNow())/1000));
-  var _ihMidTriggered=false;
+  var _ihMidTriggered=false, _ihVuDepuis=0;
+  if(!isCoupure) window._coupureJuge=null;
   // inter-heat décalé (reprise après arrêt) : le départ verrouillé suit la nouvelle heure
   if(data.target && _currentScreen==='s-judge' && (HEAT_STATUS==='pre'||HEAT_STATUS==='pending') && data.target>serverNow()){ _prestartLockUntilTs=data.target; HEAT_START_TS=data.target; startTs=data.target; }
   _ihIv=setInterval(function(){
@@ -1720,6 +1724,12 @@ function showInterheatBanner(data){
     var str=fmtT(rem);
     if(cd) cd.textContent=str;
     if(wCdVal) wCdVal.textContent=str;
+    if(isCoupure && !_gel){
+      if(_currentScreen==='s-pause') _majCoupure();
+      else if(rem>Math.max(15,Math.ceil(_ihTotal*0.25)) && ['s-next','s-wait','s-brief'].indexOf(_currentScreen)>=0){
+        if(!_ihVuDepuis) _ihVuDepuis=Date.now(); else if(Date.now()-_ihVuDepuis>8000) showCoupurePauseScreen(data);   // 8 s pour lire les consignes
+      } else _ihVuDepuis=0;
+    }
     // Précharger le prochain heat à 20s de la fin
     if(rem>0 && rem<=20 && _ihPreloadKey!==preloadKey){
       _ihPreloadKey=preloadKey;
@@ -1752,7 +1762,8 @@ function hideInterheatBanner(){
   var wCdZone=$('w-countdown-zone'); if(wCdZone) wCdZone.style.display='none';
   // Recharger le prochain heat du juge a la fin de l'IH
   // Ne pas interrompre si le juge est deja actif sur un ecran de WOD
-  var _ihActiveNow = ['s-pre','s-cd','s-judge'].indexOf(_currentScreen) !== -1;
+  window._coupureJuge=null;
+  var _ihActiveNow = ['s-pre','s-cd','s-judge'].indexOf(_currentScreen) !== -1 || _saisieEnCours();
   if(FB_JUGE_ID && !_ihActiveNow){
     setTimeout(function(){
       _lireMesHeats().then(function(tous){
@@ -2275,11 +2286,6 @@ function judgeStartMinuteFromHeat(h){
   if(h.estimatedStartMin!=null && isFinite(parseInt(h.estimatedStartMin,10))){
     return parseInt(h.estimatedStartMin,10);
   }
-  // Priorité 2 : estimatedStartMs calculé par TK
-  if(h.estimatedStartMs){
-    var d=new Date(h.estimatedStartMs);
-    return d.getHours()*60+d.getMinutes();
-  }
   // Priorité 3 : horaires définis dans index (par WOD, pas par heat — moins précis)
   var horaires=h.horaires||{};
   var keys=Object.keys(horaires);
@@ -2290,12 +2296,7 @@ function judgeStartMinuteFromHeat(h){
       if(isFinite(mins)) return mins;
     }
   }
-  // Priorité 4 : startTimestamp réel (heat déjà joué)
-  if(h.startTimestamp){
-    var d2=new Date(h.startTimestamp);
-    return d2.getHours()*60+d2.getMinutes();
-  }
-  return null;
+  return null;   // jamais l'heure du téléphone : sans horaire au planning, on n'affiche rien
 }
 function judgeMinuteLabel(mins){
   mins=parseInt(mins,10);
@@ -2452,7 +2453,27 @@ var _pauseHumors=[
   'Pause café ! (ou eau, faut rester hydraté 💧)',
   'Recharge les batteries pour ton prochain heat.'
 ];
-function _randPauseHumor(){ return _pauseHumors[Math.floor(Math.random()*_pauseHumors.length)]; }
+function _randPauseHumor(){
+  var L=_pauseHumors.concat(_restMsgs.filter(function(m){ return /Pause caf|zen|Recharge/.test(m.t); }).map(function(m){ return m.t; }), _juBlagues.map(function(t){ return t.replace(/^Bon judging ! /,''); }));
+  var t; do{ t=L[Math.floor(Math.random()*L.length)]; }while(t===window._pauseMsgShown && L.length>1);
+  return t;
+}
+// Une nouvelle phrase toutes les 12 s tant que l'écran de pause est affiché.
+setInterval(function(){ if(_currentScreen!=='s-pause') return;
+  window._pauseMsgShown=_randPauseHumor(); window._pauseEmojiShown=_pauseEmojis[Math.floor(Math.random()*_pauseEmojis.length)];
+  var h=$('pause-humor'), e=$('pause-emoji'); if(h) h.textContent=window._pauseMsgShown; if(e) e.textContent=window._pauseEmojiShown;
+},12000);
+// ★ Le juge a-t-il une saisie à finir ? (bike, derniers reps, charge) → aucun écran ne doit passer par-dessus.
+function _saisieEnCours(){
+  if(_currentScreen==='s-amrapsteph-cal') return !_amrapStephCalDone;
+  return (_currentScreen==='s-judge'||_currentScreen==='s-cd') && (HEAT_STATUS==='live'||HEAT_STATUS==='timecap'||judgeIsPostHeatEntryOpen());
+}
+// Son prochain passage : le premier heat pas encore fait, dans l'ordre du planning Delta (jamais selon l'heure du téléphone).
+function _monProchainPassage(){
+  var L=(_judgeScheduleEntries||[]).slice().sort(judgeCompareHeatSequence).filter(function(e){ return e.status!=='done'&&e.status!=='timecap'; });
+  var zs=window._zoneSyncLive||{};
+  return L.filter(function(e){ var d=zs['z'+(parseInt(e.zone,10)||1)], g=d?parseInt(d.globalNum,10)||0:0; return !g||(parseInt(e.globalNum,10)||0)>=g; })[0]||L[0]||null;
+}
 
 // Le juge est-il actuellement en PAUSE (il ne doit pas juger maintenant) ?
 //   RÈGLES :
@@ -2505,24 +2526,8 @@ function judgeIsOnPauseNow(){
 
 // Affiche le GROS ÉCRAN PAUSE individuel : "tu juges le heat X à Hh" + décompte + humour.
 function showJudgePauseScreen(){
-  // Trouver le prochain heat du juge : le 1er non terminé dont le départ est le plus proche
-  //   dans le futur (évite d'afficher un heat plus tardif).
-  var next=null;
-  if(_judgeScheduleEntries && _judgeScheduleEntries.length){
-    var sorted=_judgeScheduleEntries.slice().sort(judgeCompareHeatSequence);
-    var nowMin=(function(){ var d=new Date(); return d.getHours()*60+d.getMinutes(); })();
-    for(var i=0;i<sorted.length;i++){
-      var e=sorted[i], st=e.status;
-      if(st==='done'||st==='timecap') continue;
-      if(e.startMinute!=null && e.startMinute>=(nowMin-2)){ next=e; break; }
-    }
-    if(!next){
-      for(var j=0;j<sorted.length;j++){
-        var st2=sorted[j].status;
-        if(st2!=='done'&&st2!=='timecap'){ next=sorted[j]; break; }
-      }
-    }
-  }
+  if(_saisieEnCours()) return;
+  var next=_monProchainPassage(), plEl=$('pause-planning'); if(plEl) plEl.textContent='';
   var repEl=document.getElementById('pause-reprise');
   if(repEl){
     if(next && next.startMinute!=null){
@@ -2549,20 +2554,22 @@ function showJudgePauseScreen(){
 // Distinct de la pause individuelle : la coupure vient du TK (system/interheat
 // ihType='coupure') et concerne tout le monde. Message + reprise = fin de coupure.
 function showCoupurePauseScreen(d){
-  var repEl=document.getElementById('pause-reprise');
-  var target=(d&&d.target)?d.target:0;
-  if(repEl){
-    if(target>0){
-      var _reprMin=(function(){ var dd=new Date(target); return dd.getHours()*60+dd.getMinutes(); })();
-      repEl.textContent='Reprise à '+judgeMinuteLabel(_reprMin);
-    } else {
-      repEl.textContent='Reprise annoncée par le Timekeeper.';
-    }
-  }
+  window._coupureJuge=d||null;
+  if(_saisieEnCours()||_currentScreen==='s-done') return;   // on finit la saisie et le récap d'abord ; l'écran revient tout seul après
+  _majCoupure();
+  if(!window._pauseMsgShown){ window._pauseMsgShown=_randPauseHumor(); window._pauseEmojiShown=_pauseEmojis[Math.floor(Math.random()*_pauseEmojis.length)]; }
   var humEl=document.getElementById('pause-humor'), emoEl=document.getElementById('pause-emoji');
-  if(humEl) humEl.textContent='⏸ Coupure générale — pause pour tout le monde. Profitez-en pour souffler !';
-  if(emoEl) emoEl.textContent='⏸';
+  if(humEl) humEl.textContent=window._pauseMsgShown;
+  if(emoEl) emoEl.textContent=window._pauseEmojiShown||'☕';
   if(_currentScreen!=='s-pause'){ show('s-pause'); _currentScreen='s-pause'; }
+}
+// Temps restant (décompte du TK) + prochain passage à l'heure du PLANNING. Plus d'heure du téléphone.
+function _majCoupure(){
+  var d=window._coupureJuge, rep=$('pause-reprise'), pl=$('pause-planning'); if(!d) return;
+  var rem=d.target?Math.max(0,Math.ceil((d.target-serverNow())/1000)):0;
+  if(rep) rep.textContent=rem>0?'Reprise dans '+fmtT(rem):'Reprise annoncée par le Timekeeper.';
+  var n=_monProchainPassage();
+  if(pl) pl.textContent=n?('Ton prochain passage : '+(n.wodNom?String(n.wodNom).trim()+' · ':'')+(n.lane?'ligne '+n.lane:'')+(n.startMinute!=null?' · '+judgeMinuteLabel(n.startMinute)+' au planning':'')):'';
 }
 function judgeBuildNextInstruction(){
   // Planning pas encore chargé → ne rien afficher (évite le faux "Fin de journée")
@@ -2619,9 +2626,8 @@ function judgeBuildNextInstruction(){
   var heatLbl=(next.wodNom?next.wodNom+' · ':'')+heatNumLbl;
   var zoneLbl='zone '+(next.zone||1);
   var laneLbl='ligne '+(next.lane||'—');
-  var dNow=new Date(serverNow());
-  var nowMin=dNow.getHours()*60+dNow.getMinutes();
-  var gap=next.startMinute!=null ? (next.startMinute-nowMin) : null;
+  // ★ Temps libre entre ses deux passages, d'après le PLANNING Delta (avant : comparé à l'heure du téléphone).
+  var gap=(current&&next.startMinute!=null&&current.startMinute!=null) ? (next.startMinute-current.startMinute) : null;
   if(current){
     var sameZone=String(current.zone||'')===String(next.zone||'');
     var sameLane=String(current.lane||'')===String(next.lane||'');
@@ -3161,7 +3167,10 @@ setInterval(function(){
     if(_currentScreen==='s-amrapsteph-cal'){
       // ★ Le juge saisit encore le score du heat précédent, mais son heat suivant tourne déjà :
       //   on NE le vire PAS (le score doit être saisi), on l'ALERTE pour qu'il se dépêche.
-      try{ var _w=$('amrapsteph-cal-warn'); if(_w){ _w.style.display='block'; } vib([80,50,80]); }catch(e){}
+      //   Seulement si ce heat est vraiment parti (avant : l'alerte sortait à chaque fin de WOD).
+      var _parti=(window._heatEnAttente&&/^(pre|live|timecap)$/.test(window._heatEnAttente.status||''))
+        || (_judgeScheduleEntries||[]).some(function(e){ return _normHeatId(e.heatId)!==_normHeatId(FB_HEAT_ID)&&/^(pre|live)$/.test(e.status||''); });
+      try{ var _w=$('amrapsteph-cal-warn'); if(_w){ _w.style.display=_parti?'block':'none'; } if(_parti) vib([80,50,80]); }catch(e){}
       return;
     }
     if(HEAT_STATUS!=='live' && HEAT_STATUS!=='timecap') return;
@@ -5368,6 +5377,10 @@ function amrapStephSubmitCal(){
   // done doit être vrai pour que validate() finalise sans re-bloquer sur le garde-fou temps.
   done=true;
   try{ validate(); }catch(e){ console.warn('amrapsteph submit → validate:',e); }
+  // Un heat suivant est parti pendant la saisie → on y va dès que le score est envoyé.
+  var _att=window._heatEnAttente; window._heatEnAttente=null;
+  if(_att&&db) setTimeout(function(){ db.ref('heats/'+_att.heatId).once('value').then(function(s){ var h=s.val()||{};
+    if(String(FB_HEAT_ID)!==String(_att.heatId)&&/^(pre|live|timecap)$/.test(h.status||'')) applyRealData(Object.assign({},_att,{status:h.status,startTimestamp:h.startTimestamp||null})); }).catch(function(){}); },3500);
 }
 
 /* ★★ FILET DE SÉCURITÉ (bug "l'écran de saisie ne s'est pas ouvert") :
@@ -6359,6 +6372,10 @@ function applyRealData(data){
   //   3) BroadcastChannel inter-onglets
   // Chacune appelait show('s-pre') / show('s-judge') en cascade, créant un clignotement.
   // Guard : si on charge le MÊME heatId/lane/status récemment, on ignore le doublon.
+  // ★ Score du bike pas encore saisi : charger le heat suivant perdrait ce score (ou l'écrirait sur le mauvais heat).
+  if(_currentScreen==='s-amrapsteph-cal' && _saisieEnCours() && FB_HEAT_ID && String(FB_HEAT_ID)!==String(data.heatId)){
+    toast('⏱ Saisis d\'abord le score du bike'); window._heatEnAttente=data; return;
+  }
   var _newKey = String(data.heatId)+'|'+String(data.lane)+'|'+(data.status||'pending');
   var _now = Date.now();
   if(_lastApplyKey === _newKey && _lastApplyTs && (_now - _lastApplyTs) < 2500){
@@ -8496,9 +8513,7 @@ function listenHeatStatus(){
       // ★ COUPURE GÉNÉRALE : plus aucun heat sur le floor → écran PAUSE coupure pour TOUS,
       //   sauf si le juge est en train de finir/soumettre son heat (on ne coupe pas une saisie).
       if((d.ihType||'')==='coupure'){
-        var _busy=(_currentScreen==='s-judge'||_currentScreen==='s-cd')
-                  && (HEAT_STATUS==='live'||HEAT_STATUS==='timecap');
-        if(!_busy && typeof showCoupurePauseScreen==='function'){ showCoupurePauseScreen(d); }
+        showCoupurePauseScreen(d);   // attend que la saisie en cours soit finie
       }
     } else {
       hideInterheatBanner();
@@ -8516,7 +8531,7 @@ function listenHeatStatus(){
       var _coupure=_ihc&&_ihc.active&&_ihc.target&&_ihc.target>(typeof serverNow==='function'?serverNow():Date.now());
       if(_coupure) return;
       if(typeof judgeIsOnPauseNow==='function' && judgeIsOnPauseNow()
-         && ['s-judge','s-cd'].indexOf(_currentScreen)<0
+         && !_saisieEnCours() && ['s-judge','s-cd','s-done'].indexOf(_currentScreen)<0
          && HEAT_STATUS!=='live' && HEAT_STATUS!=='timecap'){
         if(typeof showJudgePauseScreen==='function') showJudgePauseScreen();
       }
