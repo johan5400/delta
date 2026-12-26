@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Fights on Contest 2026 · Zone K</title>
+<title>BOX CREW</title>
 <script>window.__BC_T0=(performance&&performance.now)?performance.now():Date.now();window.LOG_PAGE='ADMIN';var FIREBASE_DB_URL='https://foc-2026-default-rtdb.europe-west1.firebasedatabase.app';</script>
 <script src="./firebase-app-compat.js"></script>
 <script src="./firebase-database-compat.js"></script>
@@ -527,8 +527,8 @@ function checkAndShowMobilePlanning(){
     +'#mobile-planning-wrap{font-family:system-ui,-apple-system,sans-serif;background:#F0F4FA;color:#0F1C2E}'
     +'</style>'
     +'<div style="background:linear-gradient(135deg,rgba(255,87,34,.15),#FFFFFF);border-bottom:1px solid rgba(0,0,0,.06);padding:16px 18px;display:flex;align-items:center;gap:12px;">'
-    +'<div style="width:40px;height:40px;border-radius:9px;background:linear-gradient(135deg,#FF5722,#FF8A00);display:flex;align-items:center;justify-content:center;font-family:Bebas Neue,sans-serif;font-size:26px;color:#fff;flex-shrink:0">K</div>'
-    +'<div><div style="font-family:Bebas Neue,sans-serif;font-size:22px;letter-spacing:3px;color:#FF5722">FOC 2026</div>'
+    +'<div style="width:40px;height:40px;border-radius:9px;background:linear-gradient(135deg,#FF5722,#FF8A00);display:flex;align-items:center;justify-content:center;font-family:Bebas Neue,sans-serif;font-size:22px;color:#fff;flex-shrink:0">BC</div>'
+    +'<div><div style="font-family:Bebas Neue,sans-serif;font-size:22px;letter-spacing:3px;color:#FF5722" id="mp-ev">BOX CREW</div>'
     +'<div style="font-family:Barlow Condensed,sans-serif;font-size:10px;font-weight:700;color:rgba(255,255,255,.4);letter-spacing:2px;text-transform:uppercase;margin-top:1px">MON PLANNING JUGE</div></div>'
     +'</div>'
     +'<div id="mp-content" style="padding:16px"><div style="text-align:center;padding:40px;font-family:Barlow Condensed,sans-serif;font-size:12px;letter-spacing:2px;color:rgba(255,255,255,.3)">CHARGEMENT…</div></div>';
@@ -1011,7 +1011,7 @@ function checkPassword(){
       <div class="tt"><div class="ti">📌</div><div><div class="tx">Événement</div><div class="ts">Nom, dates, lieu, responsable</div></div></div>
       <div class="form-row">
         <div class="form-group" style="flex:2"><label>Nom</label><input id="ev-nom" value="" oninput="reactiveUpdate()"></div>
-        <div class="form-group"><label>Lieu</label><input id="ev-lieu" placeholder="Zone K, Toul..." oninput="reactiveUpdate()"></div>
+        <div class="form-group"><label>Lieu</label><input id="ev-lieu" placeholder="Salle, ville" oninput="reactiveUpdate()"></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label>📅 Jour 1</label><input id="ev-date1" type="date" value="" oninput="reactiveUpdate()"></div>
@@ -1247,7 +1247,7 @@ function checkPassword(){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
       <div>
         <label style="font-size:10px;font-weight:800;color:#94A3B8;display:block;margin-bottom:4px">NOM DU FINAL</label>
-        <input id="wf-nom" placeholder="Ex: Finale FOC 2026" value=""
+        <input id="wf-nom" placeholder="Ex: Grande finale" value=""
           style="width:100%;background:#1E293B;border:1.5px solid #334155;border-radius:8px;padding:8px 10px;color:#fff;font-size:12px;font-weight:700;outline:none;font-family:inherit;box-sizing:border-box"
           oninput="saveWodFinal()">
       </div>
@@ -8616,7 +8616,7 @@ function updateSlotCounts(){
 }
 
 function updateHeader(){
-  var nom=document.getElementById("ev-nom").value||"Fights on Contest 2026";
+  var nom=document.getElementById("ev-nom").value||"BOX CREW";
   var d1=document.getElementById("ev-date1").value,d2=document.getElementById("ev-date2").value;
   var lieu=document.getElementById("ev-lieu").value;
   var cs=document.getElementById("comp-start").value||"08:00",ce=document.getElementById("comp-end").value||"18:00";
@@ -9794,7 +9794,7 @@ function renderAccueilView(){
   var email=document.getElementById("ev-email").value||"\u2014";
   var cs=document.getElementById("comp-start").value||"08:00";
   var ce=document.getElementById("comp-end").value||"18:00";
-  var nom=document.getElementById("ev-nom").value||"Fights on Contest 2026";
+  var nom=document.getElementById("ev-nom").value||"BOX CREW";
 
   var hn=document.getElementById("ev-hero-name");
   if(hn)hn.textContent=nom;
@@ -10800,7 +10800,7 @@ function printHeadJudgePlanning(){
   if(!HEATS_RESULT||!HEATS_RESULT.length){ toast('G\u00e9n\u00e8re d\'abord le planning (\u26a1)','#E65100'); return; }
   if(typeof computeHorairesOnly==='function'){ try{ computeHorairesOnly(); }catch(e){} }
   if(typeof closeModal==='function'){ try{ closeModal('print-modal'); }catch(e){} }
-  var nom_ev=(document.getElementById('ev-nom')||{}).value||'FOC 2026';
+  var nom_ev=(document.getElementById('ev-nom')||{}).value||'BOX CREW';
   hjs.sort(function(a,b){ return String(a.nom||'').localeCompare(String(b.nom||'')); });
 
   // mêmes couleurs que le tableau écran
@@ -11233,6 +11233,10 @@ function _printCompLogoData(){
   }catch(e){}
   try{ return localStorage.getItem('bc_complogo_data') || ''; }catch(e){ return ''; }
 }
+// ★ Nom et lieu : toujours ceux de l'onglet Config, jamais écrits en dur.
+function _evLieu(){ return String((document.getElementById('ev-lieu')||{}).value||'').trim(); }
+function _evNomLieu(){ var l=_evLieu(); return _printEventName()+(l?' · '+l:''); }
+function _evDates(){ var f=function(id){ var v=(document.getElementById(id)||{}).value; return v?new Date(v+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):''; }; var a=f('ev-date1'),b=f('ev-date2'); return a+(b&&b!==a?(a?' et ':'')+b:''); }
 function _printEventName(){
   try{ return ((document.getElementById('ev-nom')||{}).value||'').trim() || 'BOX CREW'; }catch(e){ return 'BOX CREW'; }
 }
@@ -11401,7 +11405,7 @@ function printIndividual(){
   if(!b){ toast('Bénévole introuvable','#D32F2F'); return; }
   closeModal('print-modal');
 
-  var nom_ev = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nom_ev = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var d1 = (document.getElementById('ev-date1')||{}).value || '';
   var d2 = (document.getElementById('ev-date2')||{}).value || '';
 
@@ -11467,7 +11471,7 @@ function printIndividual(){
     +(b.repas&&b.repas!=='Non renseigné'?'<div style="background:#F8FAFF;border-radius:7px;padding:8px 12px"><b>Repas :</b> '+b.repas+'</div>':'')
     +'</div>'
     + heatsSections
-    +'<div style="margin-top:14px;font-size:9px;color:#64748B;border-top:1px solid #e2e8f0;padding-top:8px">Zone K · '+nom_ev+' · Imprimé le '+new Date().toLocaleDateString('fr-FR')+'</div>'
+    +'<div style="margin-top:14px;font-size:9px;color:#64748B;border-top:1px solid #e2e8f0;padding-top:8px">'+escHtml(_evNomLieu())+' · Imprimé le '+new Date().toLocaleDateString('fr-FR')+'</div>'
     +'</div>'
     +'<scr'+"'ipt>window.onload=function(){window.print();}<\/scr"+'ipt>'
     +'</body></html>';
@@ -11482,7 +11486,7 @@ function printIndividual(){
 function printBenevolesList(){
   if(!BENEVOLES||!BENEVOLES.length){ toast('Aucun bénévole à imprimer','#E65100'); return; }
   closeModal('print-modal');
-  var nom_ev = (document.getElementById('ev-nom')||{}).value||'FOC 2026';
+  var nom_ev = (document.getElementById('ev-nom')||{}).value||'BOX CREW';
   var sorted = BENEVOLES.slice().sort(function(a,b){ return String(a.nom||"").localeCompare(String(b.nom||"")); });
   var rows = sorted.map(function(b,i){
     var jours = b.jours==='12'?'J1+J2':b.jours==='2'?'J2':'J1';
@@ -11517,7 +11521,7 @@ function printBenevolesList(){
 function printBenevolesPlanning(filterFn){
   if(!BENEVOLES||!BENEVOLES.length){ toast('Aucun bénévole à imprimer','#E65100'); return; }
   if(typeof closeModal==='function'){ try{ closeModal('print-modal'); }catch(e){} }
-  var nom_ev=(document.getElementById('ev-nom')||{}).value||'FOC 2026';
+  var nom_ev=(document.getElementById('ev-nom')||{}).value||'BOX CREW';
   var pick = filterFn || ((document.getElementById('ben-plan-fn')||{}).value) || 'all';
 
   function dispo(s){ if(!s||s==='absent') return '<span class="cell-pause">✕ absent</span>'; return '<span class="cell-assign">'+s+'</span>'; }
@@ -11589,15 +11593,14 @@ function printBenevolesPlanning(filterFn){
 
 // MAIL
 function buildPlanningText(b){
-  var nom_ev=document.getElementById("ev-nom").value||"Fights on Contest 2026";
+  var nom_ev=document.getElementById("ev-nom").value||"BOX CREW";
   var d1=document.getElementById("ev-date1").value,d2=document.getElementById("ev-date2").value;
   var lieu=document.getElementById("ev-lieu").value,resp=document.getElementById("ev-resp").value;
   var cs=document.getElementById("comp-start").value||"08:00",ce=document.getElementById("comp-end").value||"18:00";
   var lines=["Bonjour "+b.prenom+",","",
     "Voici votre planning bénévole pour : "+nom_ev,"",
     "════════════════════════════",
-    "ZONE K · FIGHTS ON CONTEST 2026",
-    "Hybride Center · Toul · Grand Est",
+    _printEventName().toUpperCase(),
     "════════════════════════════",
     "📍 Lieu : "+(lieu||"À confirmer"),
     "⏰ Compétition J1 : "+cs+" – "+ce,"⏰ Compétition J2 : "+(document.getElementById("comp-start2")?document.getElementById("comp-start2").value||cs:cs)+" – "+(document.getElementById("comp-end2")?document.getElementById("comp-end2").value||ce:ce),
@@ -11627,11 +11630,11 @@ function buildPlanningText(b){
   }
   if(benOnDay(b,1))addDayPlan(1,"Jour 1",fmtDate(d1),RESULT&&RESULT.day1);
   if(benOnDay(b,2))addDayPlan(2,"Jour 2",fmtDate(d2),RESULT&&RESULT.day2);
-  lines.push("──────────────────────────","En cas d'empêchement, prévenez-nous rapidement :","👤 "+resp,"📧 "+document.getElementById("ev-email").value,"","Merci pour votre engagement !","L'équipe Fights on Contest 2026 · Hybride Center · Toul");
+  lines.push("──────────────────────────","En cas d'empêchement, prévenez-nous rapidement :","👤 "+resp,"📧 "+document.getElementById("ev-email").value,"","Merci pour votre engagement !","L'équipe "+_evNomLieu());
   return lines.join("\n");
 }
 function buildPlanningHTML(b){
-  var nom_ev=document.getElementById("ev-nom").value||"Fights on Contest 2026";
+  var nom_ev=document.getElementById("ev-nom").value||"BOX CREW";
   var d1=document.getElementById("ev-date1").value,d2=document.getElementById("ev-date2").value;
   var lieu=document.getElementById("ev-lieu").value||"À confirmer";
   var resp=document.getElementById("ev-resp").value||"—";
@@ -11705,7 +11708,7 @@ function buildPlanningHTML(b){
       : '<div style="text-align:center;padding:20px;color:#64748B;font-size:11px;border:1px dashed #CBD5E1;border-radius:10px;background:#F8FAFF">Aucune affectation juge détectée pour le moment. Regénère le planning puis resynchronise les juges.</div>')
     +'</div>'
     +'<div style="border-top:2px solid #D32F2F;padding-top:12px;display:flex;justify-content:space-between;align-items:center">'
-    +'<div style="font-size:10px;color:#888">Zone K · FOC 2026 · Hybride Center · Toul · Grand Est</div>'
+    +'<div style="font-size:10px;color:#888">'+escHtml(_evNomLieu())+'</div>'
     +'<div style="font-size:10px;color:var(--blue);font-weight:700">Contact : '+email_resp+'</div>'
     +'</div>'
     +'</div>';
@@ -11845,7 +11848,7 @@ function printPDFPlanning(){
 function ouvrirMailDepuisPDF(){
   var b = BENEVOLES.find(function(x){ return x.id === _pdfBenId; });
   if(!b || !b.email){ toast("Pas d'email pour ce bénévole",'#D32F2F'); return; }
-  var nomEv   = document.getElementById('ev-nom').value   || 'Fights on Contest 2026';
+  var nomEv   = document.getElementById('ev-nom').value   || 'BOX CREW';
   var subject = '[' + nomEv + '] Votre planning bénévole — ' + b.prenom + ' ' + b.nom;
   var body = buildMailBody(b);
   // Remplir le modal envoi
@@ -12562,7 +12565,7 @@ var _HS_CSS=''
 function hsSheetDocument(pagesHtml,eventName){
   return '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Résultats par heat · '+_hsEsc(eventName)+'</title><style>'+_HS_CSS+'</style></head><body>'+_printHeaderHtml({sub:'Résultats par heat',rep:1})+pagesHtml+'</body></html>';
 }
-function _hsEventName(){ return (document.getElementById('ev-nom')||{}).value||'FOC 2026'; }
+function _hsEventName(){ return (document.getElementById('ev-nom')||{}).value||'BOX CREW'; }
 
 /* Slug pour nom de fichier : lettres/chiffres, tirets, longueur max */
 function _hsSlug(s,max){
@@ -17764,7 +17767,7 @@ function printPlanningWodCat(){
 
   if(typeof computeHorairesOnly === 'function') computeHorairesOnly();
 
-  var nom_ev    = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nom_ev    = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var date1     = (document.getElementById('ev-date1')||{}).value || '';
   var date2     = (document.getElementById('ev-date2')||{}).value || '';
   var zone1Resp = (document.getElementById('zone1-resp')||{}).value || 'Zone 1';
@@ -20268,7 +20271,7 @@ function updateWodScCat(id, catKey, val) {
 function lsRefreshScorecardIfVisible(wid) {
   var list = document.getElementById('ls-sc-list');
   if (!list) return;
-  var nomEv = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nomEv = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var activeWid = _scWodFilter || (WODS[0] ? WODS[0].id : null);
   if (wid && activeWid !== wid) return;
   list.innerHTML = lsRenderScList(activeWid, nomEv);
@@ -22551,7 +22554,7 @@ function lancerImpressionRecap(){
 function imprimerRecapA4(fmt,orient){
   fmt=fmt||"A4"; orient=orient||"portrait";
   renderRecapView();
-  var nom_ev = document.getElementById("ev-nom").value||"Fights on Contest 2026";
+  var nom_ev = document.getElementById("ev-nom").value||"BOX CREW";
   var d1 = document.getElementById("ev-date1").value;
   var d2 = document.getElementById("ev-date2").value;
   var n1 = d1?dayFullName(d1):"Jour 1";
@@ -23441,7 +23444,7 @@ function printSynoptique(){
   if(!WODS.length){ toast('Ajoutez des WODs d&rsquo;abord','#E65100'); return; }
 
   var day     = _synDay;
-  var nomEv   = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nomEv   = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var date1   = (document.getElementById('ev-date1')||{}).value || '';
   var date2   = (document.getElementById('ev-date2')||{}).value || '';
   var dateStr = day===1 ? date1 : day===2 ? date2 : (date1 + (date2?' · '+date2:''));
@@ -23671,9 +23674,9 @@ function printSynoptique(){
 
     +'<div style="background:linear-gradient(135deg,#1A3A6B,#1E88E5);border-radius:10px;padding:12px 18px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;color:#fff">'
     +  '<div style="display:flex;align-items:center;gap:12px">'
-    +    '<div style="width:44px;height:44px;background:#D32F2F;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900">K</div>'
+    +    '<div style="width:44px;height:44px;background:#D32F2F;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900">'+escHtml(_printEventName().charAt(0).toUpperCase())+'</div>'
     +    '<div>'
-    +      '<div style="font-size:11px;letter-spacing:4px;opacity:.6;text-transform:uppercase">Zone K · Hybride Center · Toul</div>'
+    +      '<div style="font-size:11px;letter-spacing:4px;opacity:.6;text-transform:uppercase">'+escHtml(_evLieu()||'BOX CREW')+'</div>'
     +      '<div style="font-size:20px;font-weight:900;letter-spacing:.5px">'+nomEv+'</div>'
     +      '<div style="font-size:11px;opacity:.75">Synoptique compétition · '+jourLabel+(dateStr?' · '+dateStr:'')+'</div>'
     +    '</div>'
@@ -23819,7 +23822,7 @@ function resetAllMailSent(){
 }
 
 function buildMailBody(b){
-  var nomEv  = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nomEv  = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var date1  = (document.getElementById('ev-date1')||{}).value || '';
   var date2  = (document.getElementById('ev-date2')||{}).value || '';
   var lieu   = (document.getElementById('ev-lieu')||{}).value || '';
@@ -23922,7 +23925,7 @@ function mailtoBenevole(benId){
   var b = BENEVOLES.find(function(x){ return x.id === benId; });
   if(!b || !b.email){ toast("Pas d'email renseigné", '#E65100'); return; }
 
-  var nomEv   = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nomEv   = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var subject = 'Ton planning bénévole — ' + nomEv + ' · ' + b.prenom + ' ' + b.nom;
   var body    = buildMailBody(b);
 
@@ -23948,7 +23951,7 @@ var _deadGroupGeneralOld = false && function(){
   var list=[], nomEv='', lieu='', emails='', subject='';
   var body = 'Bonjour,\n\n'
     + 'Merci de participer comme bénévole à ' + nomEv + ' !\n\n'
-    + '📅 Date : 19 Septembre 2026\n'
+    + (_evDates()?'📅 Date : '+_evDates()+'\n':'')
     + '📍 Lieu : ' + lieu + '\n\n'
     + 'Tu recevras prochainement ton planning personnel avec tes créneaux et ta station.\n\n'
     + '\u00c0 consulter en ligne (juges & \u00e9quipes) : ' + (location.href.split('/').slice(0,-1).join('/') + '/planning.html') + '\n\n'
@@ -24144,7 +24147,7 @@ function computeHorairesOnly(){
 // ÉCRAN DE PROJECTION JOUR J
 // ═══════════════════════════════════════════════════════════════════
 function ouvrirEcranProjection(){
-  var nomEv = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nomEv = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
 
   // Générer les heats si pas encore fait
   if(!HEATS_RESULT || !HEATS_RESULT.length){
@@ -24409,10 +24412,10 @@ function ouvrirEcranProjection(){
 <!-- HEADER -->
 <div id="hdr">
   <div id="hdr-logo">
-    <div id="hdr-k">K</div>
+    <div id="hdr-k">${escHtml(_printEventName().charAt(0).toUpperCase())}</div>
     <div>
       <div id="hdr-title">${nomEv}</div>
-      <div id="hdr-sub">Zone K · Hybride Center · Toul · Grand Est</div>
+      <div id="hdr-sub">${escHtml(_evLieu())}</div>
     </div>
   </div>
   <div id="clock-wrap" style="text-align:right">
@@ -25139,12 +25142,12 @@ function printJugeQR(){
   var entryUrl=baseDir+'entry.html';
   var qrUrl='https://api.qrserver.com/v1/create-qr-code/?size=400x400&color=0D1B2A&bgcolor=FFFFFF&margin=12&ecc=L&data='+encodeURIComponent(entryUrl);
   var w=window.open('','_blank');
-  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>QR Juges · FOC 2026</title>'
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>QR Juges · '+escHtml(_printEventName())+'</title>'
     +'<style>*{margin:0;padding:0;box-sizing:border-box;}body{font-family:Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:40px;background:#fff;}'
     +'h1{font-size:28px;font-weight:900;margin-bottom:6px;color:#e1e8f6;letter-spacing:2px;} .sub{font-size:13px;color:#888;margin-bottom:30px;letter-spacing:1px;}'
     +'img{border:4px solid #e1e8f6;border-radius:12px;margin-bottom:20px;} .url{font-size:11px;color:#888;font-family:monospace;} .inst{font-size:14px;color:#333;margin-top:16px;line-height:1.8;text-align:center;}'
     +'@media print{button{display:none}}</style></head><body>'+_printHeaderHtml({sub:'Accès juge · QR'})
-    +'<h1>FOC 2026 · Zone K</h1><div class="sub">ACCÈS INTERFACE JUGE</div>'
+    +'<h1>'+escHtml(_evNomLieu())+'</h1><div class="sub">ACCÈS INTERFACE JUGE</div>'
     +'<img src="'+qrUrl+'" width="300" height="300">'
     +'<div class="url">'+entryUrl+'</div>'
     +'<div class="inst">Scanner ce QR avec votre téléphone<br>puis sélectionner votre prénom dans la liste</div>'
@@ -25193,7 +25196,7 @@ function printJugeQRSheet(){
   //   liste des juges (règle "1 bénévole = 1 juge" incluse via le fallback).
   var juges = (typeof getPlanningQrBenevoles==='function') ? getPlanningQrBenevoles() : [];
   if(!juges.length){ toast('Aucun bénévole/juge trouvé — ajoute-les dans l\'onglet Bénévoles','#E65100'); return; }
-  var nomEv=(document.getElementById('ev-nom')||{}).value||'FOC 2026';
+  var nomEv=(document.getElementById('ev-nom')||{}).value||'BOX CREW';
   var baseDir=window.location.href.split('#')[0].split('?')[0].split('/').slice(0,-1).join('/')+'/';
   var entryUrl=baseDir+'entry.html';
   var qrEntry='https://api.qrserver.com/v1/create-qr-code/?size=300x300&color=0D1B2A&bgcolor=FFFFFF&margin=12&ecc=L&data='+encodeURIComponent(entryUrl);
@@ -25490,13 +25493,13 @@ function setSyncStatus(txt,col){
 
 // Construit le payload JSONBin avec tous les heats par bénévole
 function buildPlanningPayload(){
-  var nom_ev=(document.getElementById('ev-nom')||{}).value||'FOC 2026';
+  var nom_ev=(document.getElementById('ev-nom')||{}).value||'BOX CREW';
   var d1=(document.getElementById('ev-date1')||{}).value||'';
   var d2=(document.getElementById('ev-date2')||{}).value||'';
   var resp=(document.getElementById('ev-resp')||{}).value||'';
   var email=(document.getElementById('ev-email')||{}).value||'';
 
-  var payload={event:nom_ev,d1:d1,d2:d2,resp:resp,email:email,_updatedAt:new Date().toISOString(),benevoles:{}};
+  var payload={event:nom_ev,d1:d1,d2:d2,resp:resp,email:email,lieu:_evLieu(),_updatedAt:new Date().toISOString(),benevoles:{}};
 
   BENEVOLES.forEach(function(b){
     var joursStr=b.jours||'12';
@@ -25540,7 +25543,7 @@ function connectExistingBin(binId){
 function initJSONBin(){
   if(!JSONBIN_KEY){toast('Entrez votre clé API JSONBin','#E65100');return;}
   setSyncStatus('⏳ Création...','#E65100');
-  var payload=buildPlanningPayload()||{event:'FOC 2026',benevoles:{}};
+  var payload=buildPlanningPayload()||{event:'BOX CREW',benevoles:{}};
   fetch('https://api.jsonbin.io/v3/b',{
     method:'POST',
     headers:{
@@ -25805,7 +25808,7 @@ function printJudgePlanning(){
   if(!HEATS_RESULT || !HEATS_RESULT.length){ toast('Génère le planning (heats + juges) d\'abord','#E65100'); return; }
   try{ computeHorairesOnly(); }catch(e){}
 
-  var nom_ev = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nom_ev = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var sel = document.getElementById('print-judge-day-select');
   var choice = sel ? sel.value : 'all';
 
@@ -26714,7 +26717,7 @@ function buildBenQRUrlDynamic(b){
 
 function buildBenQRUrlStatic(b){
   if(!HEATS_RESULT||!HEATS_RESULT.length) return null;
-  var nom_ev=(document.getElementById('ev-nom')||{}).value||'FOC 2026';
+  var nom_ev=(document.getElementById('ev-nom')||{}).value||'BOX CREW';
   var d1=(document.getElementById('ev-date1')||{}).value||'';
   var d2=(document.getElementById('ev-date2')||{}).value||'';
   var resp=(document.getElementById('ev-resp')||{}).value||'';
@@ -26754,7 +26757,7 @@ function showMobilePlanningDynamic(binId, benId){
       // benId from URL is a string, JSON keys are also strings
       var ben=data.benevoles&&(data.benevoles[benId]||data.benevoles[parseInt(benId)]);
       if(!ben){renderMobileShell(mobileError('Bénévole introuvable dans ce planning.'));return;}
-      renderMobileBen(data, ben, data.event||'FOC 2026', data.d1||'', data.d2||'', data.resp||'', data.email||'', data._updatedAt||'');
+      renderMobileBen(data, ben, data.event||'BOX CREW', data.d1||'', data.d2||'', data.resp||'', data.email||'', data._updatedAt||'');
     })
     .catch(function(e){ renderMobileShell(mobileError('Impossible de charger le planning.<br><small style="color:#ccc">'+e.message+'</small>')); });
 }
@@ -26773,7 +26776,7 @@ function showMobilePlanningStatic(hash){
     var parts=txt.split('~');
     if(parts.length<4){renderMobileShell(mobileError('QR invalide ('+parts.length+' champs)'));return;}
     var name=parts[0],tshirt=parts[1],d1=parts[2],d2=parts[3];
-    var email=parts[4]||'',resp=parts[5]||'',nom_ev=parts[6]||'FOC 2026';
+    var email=parts[4]||'',resp=parts[5]||'',nom_ev=parts[6]||'BOX CREW';
     var heats=[];
     for(var i=7;i<parts.length;i++){
       if(!parts[i]) continue;
@@ -26800,6 +26803,7 @@ function mobileError(msg){
 }
 
 function renderMobileBen(data, ben, nom_ev, d1, d2, resp, email, updatedAt){
+  try{ var _me=document.getElementById('mp-ev'); if(_me) _me.textContent=nom_ev; }catch(e){}
   var heats=ben.heats||[];
   var j1=heats.filter(function(h){return h.jour===1||h.jour===12;});
   var j2=heats.filter(function(h){return h.jour===2||h.jour===12;});
@@ -26837,8 +26841,8 @@ function renderMobileBen(data, ben, nom_ev, d1, d2, resp, email, updatedAt){
     +((resp||email)?'<div style="background:#fff;border-radius:14px;padding:14px 16px;border-top:3px solid #D32F2F;margin-top:12px">'
     +'<div style="font-size:9px;font-weight:800;color:#D32F2F;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">📞 Contact responsable</div>'
     +(resp?'<div style="font-size:14px;font-weight:800">'+resp+'</div>':'')
-    +(email?'<div style="font-size:12px;color:#888;margin-top:3px"><a href="/cdn-cgi/l/email-protection#e5c2ce8088848c89cec2" style="color:#D32F2F;text-decoration:none">✉️ '+email+'</a></div>':'')
-    +'<div style="font-size:10px;color:#bbb;margin-top:6px;padding-top:6px;border-top:1px solid #f0e8de">Zone K · Hybride Center · Toul</div>'
+    +(email?'<div style="font-size:12px;color:#888;margin-top:3px"><a href="mailto:'+email+'" style="color:#D32F2F;text-decoration:none">✉️ '+email+'</a></div>':'')
+    +'<div style="font-size:10px;color:#bbb;margin-top:6px;padding-top:6px;border-top:1px solid #f0e8de">'+escHtml(nom_ev+(data.lieu?' · '+data.lieu:''))+'</div>'
     +'</div>':'')
     +(updatedAt?'<div style="font-size:10px;color:#aaa;text-align:center;margin-top:8px">🔄 Mis à jour : '+new Date(updatedAt).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</div>':'');
 
@@ -27172,7 +27176,7 @@ async function generateAndPublishAll(){
     var ev2=(typeof getStateToSave==='function'?getStateToSave().ev:null)||{};
     var catOrderArr=(CATEGORIES||[]).map(function(c){ return c.nom||c.name||''; }).filter(Boolean);
     await _db.ref('system/config').set({
-      eventNom:ev2.nom||'FOC 2026',
+      eventNom:ev2.nom||'BOX CREW',
       eventDate1:ev2.date1||'',
       eventDate2:ev2.date2||'',
       eventLieu:ev2.lieu||'',
@@ -27503,7 +27507,7 @@ function exportAnalyseTeam(){
   var t=cat.ranked.find(function(x){return x.name===document.getElementById('an-team').value;}); if(!t)return;
   var rep=_anBuildReport(cat,t,true);
   var w=window.open('','_blank'); if(!w){alert('Autorise les pop-ups pour exporter');return;}
-  w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Débrief '+_anEsc(t.name)+' — FOC 2026</title>'
+  w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Débrief '+_anEsc(t.name)+' — '+escHtml(_printEventName())+'</title>'
     +'<style>:root{--ink:#1A2233;--ink2:#33415C;--ink3:#6B7A93;--brd2:#E2E7F0;--fm:ui-monospace,monospace;--ff:Arial,sans-serif;--accent:#FF8A00}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1A2233;margin:0;padding:16px;max-width:820px;margin:0 auto}sup{font-size:.6em}@media print{body{padding:0}button{display:none}}</style></head><body>'
     +'<div style="text-align:center;margin-bottom:8px"><button onclick="window.print()" style="background:#FF8A00;color:#1a0e00;border:none;border-radius:8px;padding:10px 24px;font-weight:800;font-size:14px;cursor:pointer">🖨️ Imprimer / Enregistrer en PDF</button></div>'
     +_printHeaderHtml({sub:'Analyse équipe',rep:1})
@@ -28176,7 +28180,7 @@ function exportBackupJSON(){
   var a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
   var d=new Date();
-  a.download='FOC2026_backup_'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())+'.json';
+  a.download='BOXCREW_backup_'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes())+'.json';
   a.click();
   toast('💾 JSON exporté','#4DA6FF',3000);
 }
@@ -28606,10 +28610,10 @@ function printFicheReflex(){
   // ★ FIX : l'élément 'fiche-reflex-preview' n'existait nulle part → la fonction
   //   sortait silencieusement. La fiche est maintenant générée ici, autonome.
   var content=document.getElementById('fiche-reflex-preview');
-  var nomEv=(document.getElementById('ev-nom')||{}).value||'FOC 2026';
+  var nomEv=(document.getElementById('ev-nom')||{}).value||'BOX CREW';
   var inner = content && content.innerHTML ? content.innerHTML :
     '<h1 style="font-size:22px;color:#C62828;margin-bottom:2px">🚨 FICHE RÉFLEXE — '+nomEv+'</h1>'
-    +'<div style="font-size:10px;color:#64748B;margin-bottom:14px">À afficher au PC course · Zone K · Toul</div>'
+    +'<div style="font-size:10px;color:#64748B;margin-bottom:14px">À afficher au PC course · '+escHtml(_evNomLieu())+'</div>'
     +'<table style="width:100%;border-collapse:collapse;margin-bottom:14px">'
     +'<tr><td style="border:2px solid #C62828;padding:10px;width:33%;text-align:center"><div style="font-size:20px;font-weight:900;color:#C62828">15</div><div style="font-size:11px;font-weight:700">SAMU</div></td>'
     +'<td style="border:2px solid #E65100;padding:10px;width:33%;text-align:center"><div style="font-size:20px;font-weight:900;color:#E65100">18</div><div style="font-size:11px;font-weight:700">Pompiers</div></td>'
@@ -30803,7 +30807,7 @@ function lsSwitchTab(tab) {
 }
 
 function lsUpdateHeader() {
-  var nom = (document.getElementById('ev-nom') || {}).value || 'FOC 2026';
+  var nom = (document.getElementById('ev-nom') || {}).value || 'BOX CREW';
   var el = document.getElementById('ls-header-title');
   if (el) el.textContent = '🔴 Live Scoring · ' + nom;
   if (!HEATS_RESULT) return;
@@ -31503,7 +31507,7 @@ function lsRenderScorecards() {
     c.innerHTML = '<div style="color:#636366;font-size:12px;text-align:center;padding:24px">Générez d&rsquo;abord les heats dans Catégories</div>';
     return;
   }
-  var nomEv = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nomEv = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var html = '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">'
     + '<button class="ls-btn ls-btn-blue" onclick="lsPrintAllScorecards()">🖨️ Imprimer toutes</button>'
     + '<button class="ls-btn ls-btn-ghost" onclick="lsSyncScorecards()">🔄 Actualiser scores Firebase</button>'
@@ -31531,7 +31535,7 @@ function lsScFilterWod(wid) {
     var id = parseInt(el.id.replace('ls-sc-wod-', ''));
     el.classList.toggle('active', id === wid);
   });
-  var nomEv = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nomEv = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var list = document.getElementById('ls-sc-list');
   if (list) list.innerHTML = lsRenderScList(wid, nomEv);
 }
@@ -31905,7 +31909,7 @@ function lsFormatTime(s) {
 
 function lsSyncScorecards() {
   if (!LS_FB_DB) { toast('Firebase non connecté','#E65100'); return; }
-  var nomEv = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nomEv = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   LS_FB_DB.ref('scores').once('value').then(function(snap) {
     var fbScores = snap.val() || {};
     Object.keys(fbScores).forEach(function(key) {
@@ -32024,7 +32028,7 @@ function printBlankScorecards(wodId, catId){
   }
   if(!cats.length){ toast('Aucune catégorie','#E65100'); return; }
 
-  var nomEv = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+  var nomEv = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var fmtMap = {amrap:{bg:'#1E40AF',label:'AMRAP'},fortime:{bg:'#B91C1C',label:'FOR TIME'},emom:{bg:'#065F46',label:'EMOM'},rounds:{bg:'#6B21A8',label:'ROUNDS'},maxload:{bg:'#92400E',label:'MAX LOAD'},tabata:{bg:'#0E7490',label:'TABATA'},deathby:{bg:'#B91C1C',label:'DEATH BY'},cleanladder:{bg:'#047857',label:'CLEAN LADDER'}};
   var fmtKey = String(wod.wodFormat||wod.type||'amrap').toLowerCase();
   var fmtInfo = fmtMap[fmtKey] || {bg:'#1E3A5F', label:(fmtKey||'WOD').toUpperCase()};
@@ -32114,7 +32118,7 @@ function printScorecardWod(wodId) {
 
   function doRender() {
    try {
-    var nomEv = (document.getElementById('ev-nom')||{}).value || 'FOC 2026';
+    var nomEv = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
     // ★ FIX : ne pas pré-calculer rows générique ici — buildCard construit ses
     // propres adaptRows par catégorie depuis wod.mouvements + catIdKey.
     // On garde uniquement la ligne scorecardRows comme fallback textuel.
@@ -32514,7 +32518,7 @@ function lsPrintAllScorecards() {
   var cards = document.querySelectorAll('.ls-sc-card');
   if (!cards.length) { toast('Aucune scorecard à imprimer'); return; }
   var w = window.open('', '_blank', 'width=1100,height=800');
-  var html = '<html><head><title>Scorecards FOC 2026</title>'
+  var html = '<html><head><title>Scorecards '+escHtml(_printEventName())+'</title>'
     + '<style>body{margin:20px;font-family:Arial,sans-serif;background:#fff;} .ls-sc-card{break-inside:avoid;margin-bottom:24px;} @media print{body{margin:8px}.ls-sc-card{break-inside:avoid;margin-bottom:16px;} button{display:none!important}}</style>'
     + '</head><body>'+_printHeaderHtml({sub:'Scorecards',rep:1});
   cards.forEach(function(c) { html += c.outerHTML; });
@@ -32588,14 +32592,14 @@ function printQRSheet(){
         +'</div>'
       +'</div>'
       // Footer
-      +'<div class="card-footer">FOC 2026 · Zone K · Hybride Center Toul · 19 septembre 2026</div>'
+      +'<div class="card-footer">'+escHtml(_evNomLieu()+(_evDates()?' · '+_evDates():''))+'</div>'
     +'</div>';
   }).filter(Boolean).join('');
 
   var w=window.open('','_blank','width=1000,height=800');
   if(!w){ toast('Popup bloquée','#E65100'); return; }
   w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8">'
-    +'<title>QR Juges · FOC 2026</title>'
+    +'<title>QR Juges · '+escHtml(_printEventName())+'</title>'
     +'<style>'
     +'*{box-sizing:border-box;margin:0;padding:0}'
     +'body{font-family:Arial,sans-serif;background:#F1F5F9;padding:20px;}'
@@ -32627,7 +32631,7 @@ function printQRSheet(){
     +'<body>'
     +_printHeaderHtml({sub:'QR Juges',rep:1})
     +'<div class="no-print" style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">'
-    +'<h1>📱 QR Juges · FOC 2026</h1>'
+    +'<h1>📱 QR Juges · '+escHtml(_printEventName())+'</h1>'
     +'<button onclick="window.print()" style="padding:8px 18px;background:#1E3A5F;color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;">🖨️ Imprimer</button>'
     +'<button onclick="window.close()" style="padding:8px 18px;background:#E2E8F0;color:#3A5270;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">✕ Fermer</button>'
     +'</div>'
@@ -32661,7 +32665,7 @@ function lsPrintOneCard(heatNum, lane){
     +_printHeaderHtml({sub:'Scorecard'})
     +'<div style="background:#1A3A6B;color:#fff;padding:12px 16px;border-radius:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">'
     +'<div><div style="font-size:16px;font-weight:900;letter-spacing:1px">SCORECARD</div>'
-    +'<div style="font-size:11px;opacity:.8;margin-top:2px">FOC 2026 · Zone K</div></div>'
+    +'<div style="font-size:11px;opacity:.8;margin-top:2px">'+escHtml(_evNomLieu())+'</div></div>'
     +'<div style="text-align:right"><div style="font-size:13px;font-weight:800">Heat #'+heatNum+'&nbsp;·&nbsp;Lane '+lane+'</div>'
     +'<div style="font-size:11px;opacity:.8">'+escHtml(catNom)+'</div></div></div>'
     +'<div style="font-size:18px;font-weight:900;color:var(--ink);margin-bottom:10px">'+escHtml(teamNom)+'</div>'
@@ -32688,7 +32692,7 @@ function printPlanningQR(){
   var base = window.location.href.split('/').slice(0,-1).join('/') + '/';
   var planningUrl = base + 'planning.html';
   var qr = 'https://api.qrserver.com/v1/create-qr-code/?size=600x600&color=065F46&bgcolor=FFFFFF&margin=14&ecc=M&data='+encodeURIComponent(planningUrl);
-  var nom_ev = (document.getElementById('ev-nom')||{}).value||'FOC 2026';
+  var nom_ev = (document.getElementById('ev-nom')||{}).value||'BOX CREW';
   var w = window.open('','_blank','width=700,height=700');
   if(!w){ toast('Popup bloquée','#D32F2F'); return; }
   w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>QR Planning · '+nom_ev+'</title>'
@@ -32720,7 +32724,7 @@ function printPublicQR(){
   var base = window.location.href.split('/').slice(0,-1).join('/') + '/';
   var classUrl = base + 'classement.html';
   var qrClass = 'https://api.qrserver.com/v1/create-qr-code/?size=500x500&color=0D1B2A&bgcolor=FFFFFF&margin=14&ecc=M&data='+encodeURIComponent(classUrl);
-  var nom_ev = (document.getElementById('ev-nom')||{}).value||'FOC 2026';
+  var nom_ev = (document.getElementById('ev-nom')||{}).value||'BOX CREW';
   var w = window.open('','_blank','width=800,height=600');
   if(!w){ toast('Popup bloquée','#D32F2F'); return; }
   w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>QR Public · '+nom_ev+'</title>'
@@ -32739,7 +32743,7 @@ function printPublicQR(){
     +'<div class="pair">'
     +'<div class="item"><img src="'+qrClass+'" width="280" height="280"><div class="lbl">🏆 Classement</div><div class="sub">Résultats officiels en temps réel</div></div>'
     +'</div>'
-    +'<p style="font-size:10px;color:#94A3B8">Zone K · Hybride Center · Toul</p>'
+    +'<p style="font-size:10px;color:#94A3B8">'+escHtml(_evNomLieu())+'</p>'
     +'<scr'+'ipt>window.onload=function(){setTimeout(function(){window.print();},800);}<\/scr'+'ipt>'
     +'</body></html>');
   w.document.close();
@@ -32762,7 +32766,7 @@ function printEntryQR(){
     imgBk.src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&color=C04000&bgcolor=FFFFFF&margin=12&ecc=L&data=' + encodeURIComponent(backupUrl);
   }
   if(!img) return;
-  var nom_ev = (document.getElementById('ev-nom')||{}).value||'FOC 2026';
+  var nom_ev = (document.getElementById('ev-nom')||{}).value||'BOX CREW';
   var w = window.open('','_blank','width=700,height=600');
   if(!w){ toast('Popup bloquée','#D32F2F'); return; }
   w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>QR Accès Juges · '+nom_ev+'</title>'
@@ -32785,7 +32789,7 @@ function printEntryQR(){
     + '<div class="item"><img src="' + img.src + '" width="220" height="220"><div class="lbl">Interface Juges</div><div class="url">entry.html</div></div>'
     + (imgBk && imgBk.src ? '<div class="item"><img src="' + imgBk.src + '" width="220" height="220" style="border:3px solid #FF6D00;border-radius:8px"><div class="lbl secours">🚨 Juge Secours</div><div class="url">entry.html#backup</div></div>' : '')
     + '</div>'
-    + '<p style="margin-top:20px;font-size:10px;color:#94A3B8">Zone K · Hybride Center · Toul</p>'
+    + '<p style="margin-top:20px;font-size:10px;color:#94A3B8">'+escHtml(_evNomLieu())+'</p>'
     + '<scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print();},600)}<\/scr' + 'ipt>'
     + '</body></html>');
   w.document.close();
@@ -33109,7 +33113,7 @@ function fbInitData(){
 
   var ev = (typeof getStateToSave==='function' ? getStateToSave().ev : null)||{};
   document.getElementById('fb-data-detail').innerHTML =
-    '<strong>'+escHtml(ev.nom||'FOC 2026')+'</strong> · '+escHtml(ev.lieu||'—')+' · J1 : '+(ev.date1||'—')+' · J2 : '+(ev.date2||'—');
+    '<strong>'+escHtml(ev.nom||'BOX CREW')+'</strong> · '+escHtml(ev.lieu||'—')+' · J1 : '+(ev.date1||'—')+' · J2 : '+(ev.date2||'—');
   document.getElementById('fb-data-card').style.display='block';
 
   if(heats.length){
@@ -33193,7 +33197,7 @@ async function fbStartSeed_legacy(){
     // Ordre des catégories selon l'ordre des WODs dans l'admin
     var catOrderArr=(CATEGORIES||[]).map(function(c){return c.nom||c.name||'';}).filter(Boolean);
     await db.ref('system/config').set({
-      eventNom:ev2.nom||'FOC 2026', eventDate1:ev2.date1||'',
+      eventNom:ev2.nom||'BOX CREW', eventDate1:ev2.date1||'',
       eventDate2:ev2.date2||'', eventLieu:ev2.lieu||'',
       seedAt:Date.now(), totalHeats:heats.length,
       catOrder:catOrderArr
@@ -33700,7 +33704,7 @@ function exportClassementCSV(){
   });
   var a=document.createElement('a');
   a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);
-  a.download='classement_foc2026.csv';
+  a.download='classement_boxcrew.csv';
   a.click();
 }
 
