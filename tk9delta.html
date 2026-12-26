@@ -97,7 +97,7 @@ body::before{
 .hero{background:radial-gradient(circle at 85% 0%,rgba(255,255,255,.06),transparent 34%),linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01)),var(--panel2);border:1px solid rgba(255,255,255,.09);border-radius:24px;padding:20px}
 .hero-grid{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:14px;align-items:center}
 /* ── CENTRE DE CONTRÔLE TK : bandeau santé + radar (salle de contrôle, sobre) ── */
-.tk-health{margin:10px 14px 0 14px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.tk-health{margin:10px 14px 0 14px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .tk-health-item{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:14px;padding:9px 11px}
 .tk-health-l{font-family:var(--ff);font-size:12px;letter-spacing:1.4px;color:var(--muted)}
 .tk-health-v{margin-top:3px;font-family:var(--fm);font-size:19px;font-weight:700;line-height:1.1}
@@ -405,6 +405,42 @@ body::before{
 
   <button class="btn danger" onclick="openUrgence()">🚨 ARRÊT URGENCE</button>
 </div>
+<!-- ★ IMAGE DU LIVE : réglée d'ici, le grand écran suit (system/liveImage) -->
+<div id="img-pan" role="dialog" aria-label="Image du live">
+  <div class="ip-tete"><b>Image du live</b><button onclick="imgOuvre(false)" aria-label="Fermer">✕</button></div>
+  <div class="ip-pre">
+    <button data-m="normal" onclick="imgMode('normal')">Normal</button>
+    <button data-m="contrast" onclick="imgMode('contrast')">Fond noir</button>
+    <button data-m="extreme" onclick="imgMode('extreme')">Texte blanc</button>
+    <button data-m="sun" onclick="imgMode('sun')">Plein soleil</button>
+  </div>
+  <div class="ip-cur">
+    <label><output id="io-l">100</output><span class="ip-rail"><input type="range" id="ic-l" min="20" max="180" value="100" oninput="imgBouge()"></span>Luminosité</label>
+    <label><output id="io-c">100</output><span class="ip-rail"><input type="range" id="ic-c" min="20" max="180" value="100" oninput="imgBouge()"></span>Contraste</label>
+    <label><output id="io-s">100</output><span class="ip-rail"><input type="range" id="ic-s" min="20" max="180" value="100" oninput="imgBouge()"></span>Couleurs</label>
+  </div>
+  <button class="ip-zero" onclick="imgZero()">Tout remettre à 100</button>
+</div>
+<style>
+#img-pan{position:fixed;bottom:48px;right:12px;z-index:150;display:none;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 60px);overflow:auto;box-sizing:border-box;padding:16px;border-radius:14px;background:#0D1420;border:1px solid rgba(255,255,255,.22);color:#EAF0F8;font:600 14px/1.3 Barlow,system-ui,sans-serif;text-shadow:none}
+#img-pan.on{display:block}
+#img-pan button{font:inherit;color:inherit;cursor:pointer;background:#1A2434;border:1px solid rgba(255,255,255,.18);border-radius:8px;min-height:40px}
+.ip-tete{display:flex;justify-content:space-between;align-items:center;font-size:16px;margin-bottom:12px}
+.ip-tete button{width:40px}
+.ip-pre{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#img-pan .ip-pre button.on{background:#FF8A00;border-color:#FF8A00;color:#140A00}
+.ip-cur{display:flex;justify-content:space-around;margin:18px 0 16px}
+.ip-cur label{display:flex;flex-direction:column;align-items:center;gap:8px}
+.ip-cur output{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.ip-rail{position:relative;width:48px;height:190px;touch-action:none}
+.ip-rail input{position:absolute;left:50%;top:50%;width:190px;height:48px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);-webkit-appearance:none;appearance:none;background:none;cursor:pointer;touch-action:none}
+.ip-rail input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#34435A}
+.ip-rail input::-moz-range-track{height:8px;border-radius:4px;background:#34435A}
+.ip-rail input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:40px;margin-top:-16px;border-radius:7px;background:#FF8A00;border:2px solid #fff}
+.ip-rail input::-moz-range-thumb{width:20px;height:38px;border-radius:7px;background:#FF8A00;border:2px solid #fff}
+.ip-rail input:focus-visible{outline:2px solid #4DA6FF;outline-offset:2px}
+#img-pan .ip-zero{width:100%}
+</style>
 
 <!-- Banner Tiebreak -->
 <div id="tbAlertBanner" style="display:none;padding:10px 14px;background:rgba(220,38,38,.15);border-bottom:2px solid rgba(220,38,38,.5);animation:none">
@@ -454,6 +490,11 @@ body::before{
     <div class="tk-health-v" id="tkZoneDelay2">—</div>
     <div class="tk-health-s">vs planning</div>
   </div>
+  <button class="tk-health-item" id="vimg" onclick="imgOuvre()" aria-expanded="false" style="font:inherit;color:inherit;text-align:left;cursor:pointer;border-color:rgba(255,138,0,.6)">
+    <div class="tk-health-l">IMAGE DU LIVE</div>
+    <div class="tk-health-v" style="color:#FF8A00">🎚️ Régler</div>
+    <div class="tk-health-s">lumière, contraste</div>
+  </button>
 </div>
 
 <!-- ★ CENTRE DE CONTRÔLE TK — RADAR d'alertes (lecture seule, 0 BP, repliable) -->
@@ -5383,6 +5424,29 @@ requestWakeLock();
     }
     add(); try{ console.log('%cTK build v4 chargé','background:#9B7BFF;color:#fff;padding:2px 8px;border-radius:4px;font-weight:bold'); }catch(e){}
   })();
+</script>
+<script>
+var _imgM='normal', _imgT=null, _imgMoi=0;
+function _imgEl(i){ return document.getElementById(i); }
+function imgOuvre(v){ var p=_imgEl('img-pan'), on=v===undefined?!p.classList.contains('on'):v; p.classList.toggle('on',on); _imgEl('vimg').setAttribute('aria-expanded',on); }
+function _imgAffiche(){ ['l','c','s'].forEach(function(k){ var n=+_imgEl('ic-'+k).value; _imgEl('io-'+k).textContent=Math.abs(n-100)<4?100:n; });
+  document.querySelectorAll('#img-pan [data-m]').forEach(function(x){ x.classList.toggle('on',x.dataset.m===_imgM); }); }
+function _imgEnvoie(){ _imgMoi=Date.now(); _imgAffiche(); if(_imgT) return;
+  _imgT=setTimeout(function(){ _imgT=null; var r=dbRef('system/liveImage'); if(!r) return;
+    r.set({l:+_imgEl('ic-l').value,c:+_imgEl('ic-c').value,s:+_imgEl('ic-s').value,m:_imgM,ts:Date.now(),token:'foc2026zk'})
+     .catch(function(){ toast('Le réglage n\'est pas parti vers le live','#FF4757',3500); }); },150); }   // 7 envois par seconde au maximum
+function imgBouge(){ _imgEnvoie(); }
+function imgMode(m){ _imgM=m; _imgEnvoie(); }
+function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100; }); _imgEnvoie(); }
+(function(){ _imgAffiche();
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') imgOuvre(false); });
+  document.addEventListener('pointerdown',function(e){ if(!e.target.closest('#img-pan,#vimg')) imgOuvre(false); });
+  (function branche(n){ var r=null; try{ r=db?db.ref('system/liveImage'):null; }catch(e){}
+    if(!r){ if(n<30) setTimeout(function(){ branche(n+1); },1000); return; }
+    r.on('value',function(s){ var v=s.val(); if(!v||Date.now()-_imgMoi<1200) return;
+      ['l','c','s'].forEach(function(k){ if(isFinite(v[k])) _imgEl('ic-'+k).value=v[k]; }); _imgM=v.m||'normal'; _imgAffiche(); });
+  })(0);
+})();
 </script>
 </body>
 </html>
