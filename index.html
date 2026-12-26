@@ -169,10 +169,15 @@ html,body{background:#E8ECF4!important;color:var(--ink)!important;}
 .header-top .header-left > div > div{color:rgba(255,255,255,.55)!important;}
 
 /* ══ TABS ══ */
-.tabs{display:flex;background:transparent;overflow-x:auto;padding:0 4px;gap:2px;}
+.tabs{display:flex;background:transparent;overflow-x:auto;overflow-y:hidden;padding:0 4px;gap:2px;}
 .tabs::-webkit-scrollbar{display:none;}
 /* ★ onglets rangés dans l'ordre d'utilisation, par étape */
 .tab-gr{--c:#E6ECF4;--f:#334155;flex-shrink:0;background:var(--c);border-radius:10px 10px 0 0;padding:0 5px;margin-right:4px}
+.tab-gr.g0{--f:#C93A12;display:flex;padding:0;overflow:hidden}   /* Accueil et Guide : un seul bloc, sans titre */
+.tab-gr.g0 .tab-gr-b{flex:1;align-items:stretch}
+.header .tabs .tab-gr.g0 .tab{padding-left:16px;padding-right:16px;border-radius:0!important;height:auto;min-height:62px}
+#tab-aide{position:fixed;z-index:950;max-width:290px;padding:10px 13px;border-radius:9px;background:#0B1424;color:#fff;font-size:14px;font-weight:600;line-height:1.4;border-left:4px solid var(--f,#C93A12);box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none;visibility:hidden}
+#tab-aide.on{visibility:visible}
 .tab-gr.g1{--c:#D6E7FF;--f:#1B56AB}
 .tab-gr.g2{--c:#D3F2DD;--f:#17683A}
 .tab-gr.g3{--c:#FFEBC4;--f:#8A5000}
@@ -932,35 +937,35 @@ function checkPassword(){
     </div>
   </div>
   <div class="tabs">
-    <div class="tab-gr"><span class="tab-gr-n">&nbsp;</span><div class="tab-gr-b">
-      <button class="tab active" onclick="show('accueil',this)">🏠 Accueil</button>
+    <div class="tab-gr g0"><div class="tab-gr-b">
+      <button class="tab active" data-aide="Le tableau de bord : ce qui est prêt et ce qu’il reste à faire." onclick="show('accueil',this)">🏠 Accueil</button>
     </div></div>
     <div class="tab-gr g1"><span class="tab-gr-n">Préparer</span><div class="tab-gr-b">
-      <button class="tab" onclick="show('config',this)">⚙️ Config</button>
-      <button class="tab" onclick="show('programme',this)">⏱ WODs</button>
-      <button class="tab" onclick="show('categories',this)">🏆 Catégories</button>
-      <button class="tab" onclick="show('benevoles',this)">👥 Bénévoles</button>
-      <button class="tab" onclick="show('sponsors',this)">🤝 Sponsors</button>
+      <button class="tab" data-aide="Le nom, le lieu, les dates, les horaires et les zones de la compét." onclick="show('config',this)">⚙️ Config</button>
+      <button class="tab" data-aide="Créer les WODs : mouvements, durée, zone et jour." onclick="show('programme',this)">⏱ WODs</button>
+      <button class="tab" data-aide="Créer les catégories et y mettre les équipes." onclick="show('categories',this)">🏆 Catégories</button>
+      <button class="tab" data-aide="Ajouter les juges et les bénévoles, avec leur rôle et leurs disponibilités." onclick="show('benevoles',this)">👥 Bénévoles</button>
+      <button class="tab" data-aide="Déposer les logos affichés sur le live et sur les feuilles imprimées." onclick="show('sponsors',this)">🤝 Sponsors</button>
     </div></div>
     <div class="tab-gr g2"><span class="tab-gr-n">Vérifier</span><div class="tab-gr-b">
-      <button class="tab" onclick="show('planning',this)">📋 Planning</button>
-      <button class="tab" onclick="show('planning-juge',this)">🧑‍⚖️ Planning juge</button>
-      <button class="tab" onclick="show('planning-hj',this)">🧑‍⚖️ Planning head judge</button>
-      <button class="tab" onclick="show('synoptique',this)">🗓 Synoptique</button>
-      <button class="tab" onclick="show('build',this)">🏋️ Build</button>
+      <button class="tab" data-aide="Qui fait quoi : chaque bénévole, par créneau et par poste." onclick="show('planning',this)">📋 Planning</button>
+      <button class="tab" data-aide="Pour chaque juge : ses passages, ses pauses et ses coupures." onclick="show('planning-juge',this)">🧑‍⚖️ Planning juge</button>
+      <button class="tab" data-aide="Choisir les heats que chaque head judge supervise." onclick="show('planning-hj',this)">🧑‍⚖️ Planning head judge</button>
+      <button class="tab" data-aide="Toute la journée d’un coup d’œil, zone par zone." onclick="show('synoptique',this)">🗓 Synoptique</button>
+      <button class="tab" data-aide="Le plan du matériel au sol, heat par heat. S’ouvre en plein écran : « Réduire » pour revenir." onclick="show('build',this)">🏋️ Build</button>
     </div></div>
     <div class="tab-gr g3"><span class="tab-gr-n">Distribuer</span><div class="tab-gr-b">
-      <button class="tab" onclick="show('printcenter',this);setTimeout(function(){if(typeof renderPrintCenter==='function')renderPrintCenter();},40)">🖨️ Impression</button>
-      <button class="tab" onclick="show('mailcenter',this);setTimeout(function(){if(typeof renderMailCenter==='function')renderMailCenter();},40)">📧 Mails</button>
-      <button class="tab" onclick="showQRCodes(this)">📱 QR Codes</button>
+      <button class="tab" data-aide="Tout ce qui s’imprime, au même endroit." onclick="show('printcenter',this);setTimeout(function(){if(typeof renderPrintCenter==='function')renderPrintCenter();},40)">🖨️ Impression</button>
+      <button class="tab" data-aide="Écrire aux juges et aux bénévoles." onclick="show('mailcenter',this);setTimeout(function(){if(typeof renderMailCenter==='function')renderMailCenter();},40)">📧 Mails</button>
+      <button class="tab" data-aide="Les QR codes à scanner : public, speaker et juges." onclick="showQRCodes(this)">📱 QR Codes</button>
     </div></div>
     <div class="tab-gr g4"><span class="tab-gr-n">Compétition</span><div class="tab-gr-b">
-      <button class="tab" onclick="show('jourj',this)">🎯 Jour J</button>
-      <button class="tab" onclick="showClassement(this)">🏆 Classement</button>
-      <button class="tab" onclick="show('analyse',this)">📊 Débrief équipe</button>
+      <button class="tab" data-aide="Pendant la compét : toutes les affectations du jour et la sauvegarde." onclick="show('jourj',this)">🎯 Jour J</button>
+      <button class="tab" data-aide="Le classement en direct, et la correction d’un score." onclick="showClassement(this)">🏆 Classement</button>
+      <button class="tab" data-aide="Le parcours complet d’une équipe : rangs et points, WOD par WOD." onclick="show('analyse',this)">📊 Débrief équipe</button>
     </div></div>
-    <div class="tab-gr"><span class="tab-gr-n">&nbsp;</span><div class="tab-gr-b">
-      <button class="tab" onclick="show('guide',this)">❓ Guide</button>
+    <div class="tab-gr g0"><div class="tab-gr-b">
+      <button class="tab" data-aide="Le mode d’emploi, clic par clic." onclick="show('guide',this)">❓ Guide</button>
     </div></div>
   </div>
 </div>
@@ -34028,5 +34033,24 @@ function printClassementPDF(){
 
   </div>
 </div>
+<div id="tab-aide" role="tooltip" class="no-print"></div>
+<script>
+// ★ Bulle d'aide des onglets : au passage de la souris (ou au clavier), jamais au doigt.
+(function(){
+  var bar=document.querySelector('.header .tabs'), box=document.getElementById('tab-aide'), t=null; if(!bar||!box) return;
+  function cache(){ clearTimeout(t); box.classList.remove('on'); }
+  function montre(b){ cache(); t=setTimeout(function(){
+    var r=b.getBoundingClientRect(); box.textContent=b.getAttribute('data-aide');
+    box.style.setProperty('--f',getComputedStyle(b.parentNode).getPropertyValue('--f'));
+    box.style.left='0px'; box.style.top=(r.bottom+8)+'px';
+    box.style.left=Math.max(8,Math.min(r.left,document.documentElement.clientWidth-box.offsetWidth-8))+'px';
+    box.classList.add('on'); },250); }
+  bar.addEventListener('pointerover',function(e){ if(e.pointerType==='touch') return; var b=e.target.closest('[data-aide]'); if(b) montre(b); else cache(); });
+  bar.addEventListener('pointerleave',cache); var x0=bar.scrollLeft; bar.addEventListener('scroll',function(){ if(Math.abs(bar.scrollLeft-x0)>2){ x0=bar.scrollLeft; cache(); } }); document.addEventListener('pointerdown',cache); window.addEventListener('scroll',cache,{passive:true});
+  bar.addEventListener('focusin',function(e){ var b=e.target.closest('[data-aide]'); if(b&&b.matches(':focus-visible')) montre(b); });
+  bar.addEventListener('focusout',cache);
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') cache(); });
+})();
+</script>
 </body>
 </html>
