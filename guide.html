@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#000">
+<title>Guide BOX CREW</title><link rel="icon" href="assets/boxcrew-mark-128.png">
+<style>
+@font-face{font-family:Bebas;src:url(assets/bebas-neue.woff2);font-display:swap}@font-face{font-family:Barlow;src:url(assets/barlow-400.woff2);font-display:swap}@font-face{font-family:Barlow;font-weight:600 800;src:url(assets/barlow-600.woff2);font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{scroll-behavior:smooth;scroll-padding-top:62px}body{margin:0;font:400 18px/1.42 Barlow,Arial,sans-serif;color:#000;background:#fff}
+h1,h2,h3{font-family:Bebas,Impact,sans-serif;font-weight:400;margin:0;line-height:1}p{margin:0}.w{max-width:680px;margin:0 auto;padding:0 18px}
+.top{padding:18px 0 22px}.top img{height:62px;display:block;margin-bottom:18px}h1{font-size:54px;line-height:.92}.top p{margin-top:10px;color:#33363A}
+nav{position:sticky;top:0;z-index:5;background:#000;overflow-x:auto;white-space:nowrap;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav .w{display:flex;gap:4px;padding:0 10px}nav a{color:#fff;text-decoration:none;font-weight:600;font-size:16px;padding:14px 11px;flex:none}
+.bl{padding:30px 0}.bl h2{font-size:38px;margin-bottom:14px}.gris{background:#E6E7E9}.noir{background:#000;color:#fff}
+.et{border:2px solid #000;background:#fff;color:#000}.et>div{display:grid;grid-template-columns:52px 1fr}.et>div+div{border-top:1px solid #000}.et i{font:400 34px/1 Bebas,Impact,sans-serif;background:#C4983A;display:grid;place-items:center;border-right:2px solid #000}.et>div>div{padding:12px 14px}.et h3{font-size:25px;margin-bottom:4px}
+b{font-weight:600;background:#000;color:#fff;padding:0 6px;white-space:nowrap}.noir>.w>ul b{background:#fff;color:#000}ul{margin:0;padding:0;list-style:none}ul li{position:relative;padding:0 0 10px 20px}ul li:before{content:"";position:absolute;left:0;top:9px;width:9px;height:9px;background:#C4983A}
+details{border:2px solid #000;margin-top:-2px;background:#fff;color:#000}summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;font:400 23px/1.08 Bebas,Impact,sans-serif;min-height:54px}summary::-webkit-details-marker{display:none}summary:after{content:"+";font-size:30px;line-height:.8;color:#8A6518;flex:none}details[open]>summary{background:#C4983A}details[open]>summary:after{content:"–";color:#000}summary:focus-visible,nav a:focus-visible{outline:3px solid #8A6518;outline-offset:-3px}
+details>p{padding:12px 14px;border-top:2px solid #000}ol{list-style:none;counter-reset:g;margin:0;padding:0;border-top:2px solid #000}ol li{counter-increment:g;display:grid;grid-template-columns:28px 1fr;gap:2px 10px;padding:12px 14px}ol li+li{border-top:1px solid #000}ol li:before{content:counter(g);font:400 26px/1 Bebas,Impact,sans-serif;color:#8A6518;grid-row:1/3}ol .a{font-weight:600}ol .r{color:#33363A;font-size:17px}
+.bt,.in,.on,b{display:inline-block}.bt{background:#000;color:#fff;padding:0 6px;font-weight:600}.in{border:1px solid #000;padding:0 5px;font-weight:600}.on{border-bottom:3px solid #C4983A;font-weight:600}.sv{background:#F3E7CB}.sv strong,.ok strong{font-weight:600}
+footer{padding:22px 0 40px;color:#55585c;font-size:15px}
+</style></head><body><div id="g"></div>
+<script src="guide-data.js"></script>
+<script>
+(function(){
+  var q=(/[?&]g=(tout|tk|juge|pepin)/.exec(location.search)||[])[1]||'juge', el=document.getElementById('g');
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function t(s){ return esc(s).replace(/« /g,'«\u00a0').replace(/ »/g,'\u00a0»').replace(/⟦(.+?)⟧/g,'<span class="bt">$1</span>').replace(/«([^\s][^»]*?)»/g,'<span class="in">$1</span>').replace(/⟪(.+?)\|.+?⟫/g,'<span class="on">$1</span>'); }
+  function tete(h,p){ return '<header class="top"><div class="w"><img src="assets/boxcrew-logo.png" alt="BOX CREW"><h1>'+h+'</h1><p>'+p+'</p></div></header>'; }
+  function nav(L){ return '<nav aria-label="Aller à"><div class="w">'+L.map(function(x){ return '<a href="#'+x[0]+'">'+x[1]+'</a>'; }).join('')+'</div></nav>'; }
+  function et(L){ return '<div class="et">'+L.map(function(e,i){ return '<div><i>'+(i+1)+'</i><div>'+(Array.isArray(e)?'<h3>'+e[0]+'</h3><p>'+e[1]+'</p>':'<p>'+e+'</p>')+'</div></div>'; }).join('')+'</div>'; }
+  function ul(L){ return '<ul>'+L.map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ul>'; }
+  function bloc(id,h,c,cls){ return '<section id="'+id+'" class="bl '+(cls||'')+'"><div class="w"><h2>'+h+'</h2>'+c+'</div></section>'; }
+  function carte(e){ return '<details><summary>'+esc(e.t)+'</summary><ol>'+e.l.map(function(x){ return '<li><div class="a">'+t(x[0])+'</div><div class="r">'+t(x[1])+'</div></li>'; }).join('')+'</ol>'+(e.ok?'<p class="ok"><strong>C’est bon quand :</strong> '+t(e.ok)+'</p>':'')+(e.w?'<p class="sv"><strong>À savoir :</strong> '+t(e.w)+'</p>':'')+'</details>'; }
+  var h='', J=GUIDE_JUGE;
+  if(q==='juge'){
+    document.title='Guide du juge · BOX CREW';
+    h=tete('Tu es juge ?<br>C’est parti.','Tu comptes les reps, l’appli fait le reste.')+nav([['juger','Juger'],['pause','Pause'],['secours','QR secours'],['bug','Ça bugue']])
+     +bloc('juger','Les 6 étapes',et(J.etapes),'gris')+bloc('avant','Avant de commencer','<p>'+J.avant+'</p>')+bloc('pause','Ta pause',ul(J.pause),'noir')+bloc('retour','Au retour',ul(J.retour))
+     +bloc('secours','Le QR Juge secours','<p style="margin-bottom:14px">'+J.secoursIntro+'</p>'+et(J.secours),'gris')
+     +bloc('bug','Si ça bugue',J.bugs.map(function(e){ return '<details><summary>'+e[0]+'</summary><p>'+e[1]+'</p></details>'; }).join(''));
+  } else if(q==='tk'){
+    var L=[]; GUIDE.forEach(function(p){ p.e.forEach(function(e){ if(e.r==='tk') L.push(e); }); });
+    document.title='Fiche Timekeeper · BOX CREW'; h=tete('Fiche Timekeeper','Touche un titre pour l’ouvrir.')+bloc('tk','Sur le TK',L.map(carte).join(''),'gris');
+  } else {
+    var P=GUIDE.filter(function(p){ return q==='tout'||p.id==='pepin'; });
+    document.title=(q==='tout'?'Guide complet':'En cas de pépin')+' · BOX CREW';
+    h=tete(q==='tout'?'Le guide de la compétition':'En cas de pépin','Touche un titre pour l’ouvrir.')+(q==='tout'?nav(P.map(function(p){ return [p.id,p.t]; })):'')+P.map(function(p,i){ return bloc(p.id,p.t,'<p style="margin:-6px 0 14px">'+esc(p.s)+'</p>'+p.e.map(carte).join(''),i%2?'':'gris'); }).join('');
+  }
+  el.innerHTML=h+'<footer><div class="w">BOX CREW</div></footer>';
+})();
+</script></body></html>

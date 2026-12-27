@@ -18,6 +18,8 @@ const CORE_FILES_TO_CACHE = [
   './errors.html',
   './podium.html',
   './planning.html',
+  './guide.html',
+  './guide-data.js',
   './superviseur.html',
   './bg-live.jpg',
   './habillage.css',

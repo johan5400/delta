@@ -3112,165 +3112,11 @@ function checkPassword(){
 @media(max-width:700px){.g-card li{grid-template-columns:24px minmax(0,1fr)}.g-card li::before{grid-row:1/3}.g-r{grid-column:2}.g-nav{position:static}.g-nav button{padding:8px 10px}}
 </style>
 <div id="guide-items"></div>
+<script src="guide-data.js"></script>
 <script>
 /* ══════════ GUIDE — au clic près ══════════
    ⟦Bouton⟧ = bouton réel · «Case» = champ à remplir · ⟪onglet|id⟫ = onglet du haut.
    Le test tools/guide vérifie que chaque nom existe vraiment dans l'appli. */
-var GUIDE=[
-{id:'prep',n:'1',t:'Préparer',c:'#1565C0',s:'Avant le jour J, dans cet ordre.',e:[
- {t:'Régler l’événement',go:'config',l:[
-  ['Clique sur l’onglet ⟪⚙️ Config|config⟫.','Tous les réglages de la compét s’ouvrent. Il n’y a pas de bouton « enregistrer » : chaque case est gardée dès que tu en sors.'],
-  ['Bloc 📌 Événement : remplis «Nom», «Lieu», «📅 Jour 1», «📅 Jour 2», «Responsable».','Le nom apparaît sur les écrans et les feuilles imprimées.'],
-  ['Bloc ⏰ Horaires : clique ⟦Jour 1⟧, remplis «🏁 Début J1», «🏁 Fin J1» et «⏳ Countdown (min)». Fais pareil avec ⟦Jour 2⟧.','Le countdown est le compte à rebours affiché partout le matin, avant le tout premier heat.'],
-  ['Vérifie bien l’heure de «🏁 Début J1» et «🏁 Début J2».','Tous les heats partent de ces heures. Les athlètes les voient après ⟦🚀 Générer & Publier⟧, pas avant.'],
-  ['Bloc 🏟️ Zones : pour chaque zone, remplis «Longueur (m)», «Largeur (m)», «Position du rack» et «Dist. rack ↔ mur (m)».','Ces mesures servent à dessiner les plans dans Build.'],
-  ['Bloc 🖼️ Logo : clique ⟦📷 Déposer⟧ et choisis ton image.','Le logo est réduit tout seul et s’affiche à la fin du compte à rebours du matin.']],
-  ok:'Dans ⟪🏠 Accueil|accueil⟫, la ligne 1 « Configurer l’événement » passe au vert.'},
- {t:'Créer un WOD',go:'programme',l:[
-  ['Clique sur l’onglet ⟪⏱ WODs|programme⟫, puis sur ⟦➕ Nouveau WOD⟧.','Une nouvelle ligne arrive en bas de la liste, avec « ⚠ 1 manque » : il lui faut encore des mouvements.'],
-  ['Clique sur la flèche ▼ à droite de cette ligne.','La fiche du WOD s’ouvre en dessous.'],
-  ['Écris son nom dans «Nom du WOD», clique ⟦J1⟧ ou ⟦J2⟧, puis choisis «Zone», «Format», «Score» et «Durée».','Le format décide de l’écran du juge. Le score décide du classement : « Temps » = le plus rapide gagne, « Reps » = le plus grand gagne.'],
-  ['Section 🔁 Tours & Mouvements : clique ⟦Identiques⟧ si tous les tours se ressemblent, et règle «Nb de tours». Sinon clique ⟦Personnalisés⟧, puis ⟦➕ Ajouter un tour⟧.','En « Personnalisés », chaque tour a sa propre liste de mouvements.'],
-  ['Clique ⟦+ Ajouter⟧ (ou ⟦+ Mouv⟧ dans un tour personnalisé). Remplis «Nom du mouvement», le nombre de reps et «Poids / Charge».','Le poids tapé ici vaut pour toutes les catégories. Écris l’unité : 40kg, 24kg KB, 20/15kg.'],
-  ['Regarde la case ⚖️ sous chaque mouvement. Si elle est orange, clique ⟦Voir / modifier⟧, écris tes critères et clique ⟦💾 Enregistrer⟧.','C’est la règle que le juge verra avec le « ? ». Bleu = trouvée toute seule. Orange = règle générale à préciser, ou règle que tu as écrite.'],
-  ['Section ⏱ Timing : remplis «🔁 Inter-heat» (pause entre deux heats) et «✂️ Coupure après» (grande pause avant le WOD suivant).','Les horaires se recalculent dans l’admin. Les athlètes voient les nouveaux après ⟦🚀 Générer & Publier⟧.'],
-  ['Clique ⟦✅ Valider⟧ sur la ligne du WOD.','Le WOD affiche « ✓ VALIDÉ ». Si tu le modifies ensuite, il faut le revalider.']],
-  ok:'En haut de l’onglet, le compteur indique par exemple « 8/8 validés ».'},
- {t:'Adapter un WOD : catégories et tiebreak',go:'programme',opt:1,l:[
-  ['Ouvre la fiche du WOD et clique ⟦⚙️ Adapter par catégorie⟧ en bas.','Une fenêtre liste tes catégories.'],
-  ['Clique sur une catégorie, puis change les reps, le poids ou le nom d’un mouvement.','Seule cette catégorie change. Une case vide garde la valeur commune. Une pastille verte marque les catégories adaptées.'],
-  ['Pour un tiebreak, clique ⟦Tiebreak⟧ sur la ligne du WOD, choisis la catégorie, puis ⟦🎯 Ajouter un tiebreak pour …⟧ et indique le mouvement et la rep. Finis par ⟦Terminé⟧.','Le téléphone du juge relève le temps à ce moment-là. Il ne sert qu’à départager deux scores égaux sur ce WOD.']]},
- {t:'Créer les catégories et les équipes',go:'categories',l:[
-  ['Clique sur l’onglet ⟪🏆 Catégories|categories⟫, tape le nom dans «Nom de la catégorie…», puis clique ⟦＋ Créer⟧.','La fenêtre « Nouvelle catégorie » s’ouvre, avec le nom déjà rempli.'],
-  ['Règle «Nb de heats», «Nb de lignes», «Zone» et «Jour».','2 heats × 6 lignes = 12 places. La catégorie passera sur les WODs du même jour et de la même zone.'],
-  ['Colle tes équipes dans «Équipes (une par ligne)», puis clique ⟦💾 Enregistrer⟧.','La catégorie apparaît dans la liste de gauche.'],
-  ['Clique sur la catégorie dans la liste.','Sa fiche s’ouvre à droite. Tu peux y ajouter une équipe : tape son nom puis Entrée.'],
-  ['Sous « Placer les équipes », clique ⟦⚡ Auto⟧ pour suivre l’ordre de la liste, ou ⟦🎲 Tirage aléatoire⟧ pour tirer au sort.','Chaque équipe reçoit son heat et sa ligne.'],
-  ['Descends à 🗓 Ordre de passage par WOD et fais glisser les catégories dans l’ordre voulu.','C’est l’ordre des heats dans chaque WOD.']],
-  ok:'Le total « Équipes » en haut correspond à ta liste d’inscrits.',
-  w:'Pour tout charger d’un coup : ⟦📥 Importer (CSV / Excel)⟧, avec deux colonnes, Catégorie et Équipe.'},
- {t:'Ajouter les juges et les bénévoles',go:'benevoles',l:[
-  ['Clique sur l’onglet ⟪👥 Bénévoles|benevoles⟫, tape «Prénom…» et «Nom…», choisis le rôle, puis clique ⟦＋⟧.','La fenêtre « Nouveau bénévole » s’ouvre, déjà remplie.'],
-  ['Onglet ⟦👤 Infos⟧ de la fenêtre : vérifie «🎽 Fonction» et «📍 Zone assignée». Coche «Participe aussi comme athlète» si c’est le cas.','Un juge athlète n’est pas placé pendant ses propres passages.'],
-  ['Clique ⟦📅 Jour 1⟧, puis ⟦📅 Jour 2⟧, et règle sa présence.','Les juges sont placés tout seuls sur les lignes selon ces infos.'],
-  ['Clique ⟦💾 Enregistrer⟧.','La personne apparaît dans la liste de gauche. Pour la modifier : ⟦Modifier⟧ à côté de son nom.']],
-  ok:'Dans ⟪🧑‍⚖️ Planning juge|planning-juge⟫, chaque ligne de chaque heat a un nom de juge.',
-  w:'Ici aussi, ⟦📥 Importer (CSV / Excel)⟧ charge toute la liste.'},
- {t:'Vérifier les plans de zone',go:'build',opt:1,l:[
-  ['Clique sur l’onglet ⟪🏋️ Build|build⟫ et choisis le heat en haut.','Le matériel est déjà placé, d’après le WOD et la catégorie.'],
-  ['Fais glisser un élément pour le déplacer, ou prends-en un dans la Bibliothèque à gauche.','Le plan change à l’écran.'],
-  ['Clique ⟦Sauvegarder⟧.','Le plan de ce heat est gardé. ⟦Replacer auto⟧ refait le placement automatique.']]}]},
-{id:'verif',n:'2',t:'Vérifier',c:'#B45309',s:'Cinq minutes qui évitent les ennuis.',e:[
- {t:'Relire avant de publier',go:'planning',l:[
-  ['Clique sur ⟪📋 Planning|planning⟫ et regarde chaque heat.','Chaque ligne doit avoir une équipe et un juge ⚖️.'],
-  ['Clique sur ⟪🗓 Synoptique|synoptique⟫.','Tu vois les deux zones côte à côte, avec les pauses et les coupures.'],
-  ['Clique sur ⟪🧑‍⚖️ Planning juge|planning-juge⟫.','☕ = le juge est en pause. Vérifie que chacun souffle un peu.']]}]},
-{id:'pub',n:'3',t:'Publier',c:'#047857',s:'L’étape clé : sans elle, personne ne voit rien.',e:[
- {t:'Envoyer la compétition',go:'accueil',l:[
-  ['Clique sur ⟦🚀 Générer & Publier⟧, en haut à droite (visible dans tous les onglets). Vert = tout est prêt, orange ⚠️ = il manque quelque chose.','L’appli contrôle tout. S’il y a un souci, une fenêtre « Vérification avant publication » s’ouvre.'],
-  ['Lis la liste. ❌ = erreur : clique ⟦🛠 Corriger⟧. ⚠️ = simple alerte : si c’est voulu, clique ⟦🚀 Générer quand même⟧.','⟦Générer malgré tout⟧ publie même avec des erreurs. À éviter.'],
-  ['Laisse la page ouverte quelques secondes.','Les heats, les horaires et les juges partent en ligne. Le TK, les juges, le live et les athlètes les reçoivent.']],
-  ok:'Ouvre le live depuis ⟪🏠 Accueil|accueil⟫ : tes équipes s’affichent.',
-  w:'Tu changes un WOD ou une heure ensuite ? Reclique ⟦🚀 Générer & Publier⟧ pour que tout le monde ait la bonne version. Ce bouton remet TOUT à zéro : scores, chronos et pauses. Ne clique donc jamais dessus une fois la compétition lancée, ni le dimanche matin.'},
- {t:'Répéter avant le jour J',url:'tk9delta.html',opt:1,l:[
-  ['Ouvre le TK, le live et un téléphone de juge, puis lance la journée.','Tu vois la compétition tourner pour de vrai.'],
-  ['Compte quelques reps, mets le téléphone en mode avion, continue, puis remets le réseau.','Le score complet doit arriver tout seul.'],
-  ['Quand tu as fini, clique ⟦🚀 Générer & Publier⟧.','Les scores et les restes de la répétition s’effacent. Tu repars de zéro.']]}]},
-{id:'imp',n:'4',t:'Imprimer',c:'#6D28D9',s:'La veille.',e:[
- {t:'QR codes et feuilles',go:'printcenter',l:[
-  ['Clique sur ⟪🖨️ Impression|printcenter⟫, section 📱 QR Codes : clique ⟦🖨️ Imprimer⟧ sous « QR Juges ».','Une planche avec un QR par juge. Affiche-la en salle : chacun rescanne le sien après chaque pause.'],
-  ['Imprime aussi « QR Juge secours » et « QR Public (Live + Classement) ».','Le premier sert à remplacer un juge, le second se colle aux murs pour le public.'],
-  ['Ici, dans le Guide, choisis « Guide du juge » dans «Version papier» et imprime-le.','Une feuille à afficher à côté des QR : comment juger, les pauses, et quoi faire si ça bugue.'],
-  ['Section 📋 Planning : imprime « Planning des juges ».','À afficher en salle, au cas où le réseau tombe.'],
-  ['Section 📝 Scorecards : choisis le WOD, puis clique ⟦🖨️ Imprimer les scorecards⟧.','Ce sont les feuilles papier de secours.'],
-  ['Section 🗺️ Plans de zone : clique ⟦🖨️ Imprimer tous les plans⟧.','Une page par heat pour l’équipe matériel.']],
-  w:'Dans la fenêtre d’impression, tu peux choisir « Enregistrer en PDF » au lieu de l’imprimante.'}]},
-{id:'jour',n:'5',t:'Jour J',c:'#C2410C',s:'Chacun son écran.',e:[
- {t:'Organisateur : pointer et sauvegarder',go:'jourj',l:[
-  ['Clique sur ⟪🎯 Jour J|jourj⟫. Devant chaque nom, clique ⟦✓ Présent⟧, ⟦⏰ Retard⟧ ou ⟦✗ Absent⟧.','Le compteur « Présents » avance, tu vois tout de suite qui manque.'],
-  ['Un juge est absent AVANT le premier heat du jour : clique ⟦✗ Absent⟧.','Ses lignes sont redonnées aux autres, selon leurs disponibilités. Le planning part tout seul sur les téléphones. Si tu recliques, il revient.'],
-  ['Pour un absent du dimanche : choisis ⟦📅 Jour 2⟧ avant de cliquer ⟦✗ Absent⟧.','Le samedi et ses scores ne bougent pas. Pas besoin de republier.'],
-  ['De temps en temps, clique ⟦💾 Sauvegarder la base⟧.','Un fichier avec tous les scores se télécharge. Garde-le.']],
-  w:'Fais le pointage avant de lancer la journée : ensuite la rotation des juges ne bouge plus.'},
- {t:'Timekeeper (TK) : lancer la journée',r:'tk',url:'tk9delta.html',l:[
-  ['Dans ⟪🏠 Accueil|accueil⟫, clique sur la tuile « ⏱ Time Keeper ».','Le tableau de bord du TK s’ouvre dans un nouvel onglet.'],
-  ['Clique ⟦▶ LANCER LA JOURNÉE 1⟧.','S’il manque un juge ou un WOD, une fenêtre te le dit : ⟦Corriger d’abord⟧ ou ⟦▶ Lancer quand même⟧. Sinon le compte à rebours démarre sur tous les écrans.'],
-  ['Ne touche plus à rien.','À zéro, le premier heat part dans chaque zone. Ensuite tout s’enchaîne seul : heat, time cap, inter-heat, heat suivant.'],
-  ['Pour parler aux juges : écris dans la case de la zone, puis clique ⟦JUGES⟧, ⟦LIVE⟧ ou ⟦TOUS⟧.','Le message s’affiche en bandeau chez les juges, sans cacher leur bouton.'],
-  ['Un juge n’a pas validé ? Ne fais rien.','À la fin du heat, son score est pris tout seul. S’il valide plus tard, son score final remplace celui du TK.']],
-  w:'Garde cet onglet ouvert toute la journée. Ne lance qu’un seul TK.'},
- {t:'Timekeeper (TK) : surveiller le réseau',r:'tk',url:'tk9delta.html',l:[
-  ['Clique sur le bandeau « 📈 ACTIVITÉ ».','Il s’ouvre. En haut, un curseur avance sur les heats de la journée.'],
-  ['Regarde les courbes « Réseau orga » et « Public ».','La première nomme l’écran lent ou coupé. La seconde compte les clics du public.'],
-  ['Si le réseau sature, appuie sur la tuile « PUBLIC ET ATHLÈTES », puis encore une fois pour confirmer.','Le public garde ses horaires et le dernier classement. Appuie de nouveau pour rouvrir.']]},
- {t:'Juge : du QR au score',r:'juge',url:'entry.html',l:[
-  ['Scanne ton QR personnel, puis appuie sur ⟦ACCÉDER AU JUDGING⟧.','La page affiche « Salut » et ton prénom, avec ton planning.'],
-  ['Une fois par jour, appuie sur ⟦🗑 PURGER & OUVRIR⟧.','Le téléphone repart propre. Tu arrives sur l’attente ou sur le briefing.'],
-  ['Pendant le briefing, touche le « ? » à côté d’un mouvement.','Tu vois ce qui valide la rep et ce qui fait un no-rep.'],
-  ['Attends. L’écran de jugement s’ouvre verrouillé (🔒), puis se débloque au GO.','Impossible de compter avant le départ.'],
-  ['Appuie sur ⟦+ REP⟧ à chaque rep valide. En cas d’erreur : ⟦− 1 REP⟧.','Le score monte en direct sur le live.'],
-  ['À la fin, tu as 20 secondes pour les dernières reps, puis appuie sur ⟦✅ VALIDER LE SCORE⟧.','Si tu oublies, le score part tout seul.'],
-  ['Montre l’écran à l’équipe et appuie sur ⟦👁 VU PAR L’ÉQUIPE⟧.','Tu vois où aller pour le heat suivant. Le téléphone y passe tout seul : pas besoin de rescanner.']],
-  w:'Plus de réseau ? Continue à compter : le score reste dans le téléphone et part au retour du réseau. Page fermée ou rechargée par erreur ? Rouvre-la, tu reprends où tu en étais.'},
- {t:'Timekeeper (TK) : du Jour 1 au Jour 2',r:'tk',url:'tk9delta.html',l:[
-  ['Le soir du Jour 1 : rien à faire.','Après le dernier heat, le TK affiche « J1 TERMINÉ ». Laisse-le ouvert ou ferme-le.'],
-  ['Le matin du Jour 2, sur le TK, clique ⟦▶ LANCER LA JOURNÉE 2⟧.','Le compte à rebours démarre, puis tout s’enchaîne comme la veille. Les scores du Jour 1 restent.']],
-  w:'Entre les deux jours, ne clique ni sur ⟦🚀 Publier⟧ ni sur ⟦▶ LANCER LA JOURNÉE 1⟧ : ils effacent tous les scores.'},
- {t:'Juge : d’un jour à l’autre',r:'juge',url:'entry.html',l:[
-  ['Après ton dernier heat du Jour 1, l’écran affiche « TOUS À L’APÉRO ! ».','Ta journée est finie. Avant de fermer la page, vérifie que tu as du réseau, pour que ton dernier score parte.'],
-  ['Le matin du Jour 2, rescanne ton QR personnel, puis appuie sur ⟦ACCÉDER AU JUDGING⟧ et ⟦🗑 PURGER & OUVRIR⟧.','Ton premier heat du Jour 2 s’affiche. C’est le même QR que la veille.']]},
- {t:'La finale',r:'tk',go:'programme',opt:1,l:[
-  ['Dans ⟪⏱ WODs|programme⟫, clique ⟦🏆 WOD Final⟧.','Le panneau de la finale s’ouvre.'],
-  ['Remplis «Nom du final», «Format», «Durée (min)», «Score final», «Heure de départ» et «Jour du final».','C’est ce que verront le TK et les juges.'],
-  ['Clique ⟦+ Mouvement⟧ et règle les reps et le poids de chaque catégorie.','Chaque juge verra les chiffres de sa catégorie.'],
-  ['Sous « Nb équipes par catégorie », règle le « Top », puis clique ⟦⚡ Appliquer le cut⟧.','Les mieux classées de chaque catégorie deviennent finalistes. Tu peux en ajouter une à la main avec ⟦+ Ajouter⟧.'],
-  ['Quand équipes et juges sont en place, clique ⟦🚀 LANCER LE FINAL⟧.','Un heat de finale par catégorie arrive chez le TK, comme heat suivant.'],
-  ['Chaque juge scanne le « QR Juge secours » et prend sa ligne.','La finale n’a pas de juges attribués d’avance.']],
-  w:'N’envoie la finale qu’au dernier moment : si le TK tourne en automatique, elle peut partir dans les secondes qui suivent.'},
- {t:'Live : l’écran du public',url:'live.html',l:[
-  ['Dans ⟪🏠 Accueil|accueil⟫, clique sur la tuile « 📺 Live », puis sur ⟦⛶ Grand écran⟧.','Chrono, équipes et scores en plein écran, à projeter.'],
-  ['Choisis ⟦Z1+Z2⟧, ⟦← Z2⟧ ou ⟦Z1 →⟧.','Les deux zones ensemble, ou une seule.'],
-  ['En extérieur, clique ⟦☀️ Plein soleil⟧.','Les contrastes augmentent.']]}]},
-{id:'pepin',n:'🚨',t:'En cas de pépin',c:'#B91C1C',s:'À lire avant le jour J.',e:[
- {t:'Il faut tout arrêter',r:'tk',verso:1,url:'tk9delta.html',l:[
-  ['Sur le TK, clique ⟦🚨 ARRÊT URGENCE⟧.','Tout se fige aussitôt, sans confirmation : chronos, juges, live. Une sauvegarde se télécharge.'],
-  ['Quand c’est réglé, clique ⟦REPRENDRE ▸⟧.','Quatre choix s’affichent.'],
-  ['Clique « Reprendre au temps exact », « Reprendre avec décompte 3-2-1 » ou « Cooldown 1 min avant reprise ».','Le chrono repart où il s’était arrêté. Les scores sont gardés.'],
-  ['Ou clique « Recommencer le heat ».','Chrono et scores du heat en cours reviennent à zéro. C’est définitif. Les juges recomptent depuis le début.']]},
- {t:'Un score est faux',go:'classement-admin',l:[
-  ['Clique sur ⟪🏆 Classement|classement-admin⟫, puis ⟦✏️ Corriger / Secours⟧.','Les cases du tableau deviennent modifiables.'],
-  ['Clique sur la case de l’équipe et du WOD.','Une bande s’ouvre sous l’équipe.'],
-  ['Tape le score : 7:42 si l’équipe a fini, 85 si elle n’a pas fini (ses reps). Ajoute le tiebreak et le motif si besoin.','L’appli te montre ce qu’elle a compris.'],
-  ['Clique ⟦✓ Enregistrer⟧, puis ⟦✅ Terminer⟧.','Points et places se recalculent sur tous les écrans. Le bouton ⟦ⓘ⟧ garde la trace de qui a changé quoi.']]},
- {t:'Le réseau coupe',r:'tk',url:'tk9delta.html',l:[
-  ['Ne recharge rien et laisse le heat continuer.','Le chrono tourne encore et les juges continuent à compter sur leur téléphone.'],
-  ['Demande aux juges de rester sur leur page après avoir validé.','L’écran indique que le score est en attente. Il part tout seul au retour du réseau.'],
-  ['Vérifie la box, ou passe le PC en partage 4G.','Le bandeau « 📈 ACTIVITÉ » du TK montre quels écrans sont revenus.']]},
- {t:'Le téléphone d’un juge a rechargé la page',r:'juge',url:'entry.html',l:[
-  ['Rouvre la page, ou rescanne ton QR.','Tu reviens sur ton heat avec ton comptage.'],
-  ['Si l’écran « Score du bike à saisir » s’affiche, entre le chiffre et appuie sur ⟦Valider⟧.','Le score complet part. Sans le chiffre, appuie sur « Je n’ai pas le chiffre » et préviens l’organisateur.']]},
- {t:'Un juge manque pendant la compétition',r:'juge',verso:1,url:'entry.html?backup=1',l:[
-  ['Une personne libre scanne le « QR Juge secours ».','Il voit les lignes du heat en cours et du suivant.'],
-  ['Il choisit sa ligne, appuie sur ⟦Choisir cette lane⟧, puis écrit son prénom.','Si la ligne a déjà un juge, l’appli demande confirmation.'],
-  ['Il juge le heat et valide.','« Remplacement terminé » s’affiche. Pour en faire un autre : ⟦➡️ Choisir un autre heat⟧.']],
-  w:'Le remplacement vaut pour un heat à la fois. La rotation ne change pas : les autres juges gardent leur ligne.'},
- {t:'Une équipe ne se présente pas',r:'juge',url:'entry.html',l:[
-  ['Le juge de la ligne appuie sur ⟦🚫 Absente⟧ et confirme.','La ligne est notée absente et le juge est libre pour aider ailleurs.'],
-  ['Pour appeler le TK, le juge appuie sur ⟦📞 TK⟧.','Une alerte s’affiche sur l’écran du TK.']]},
- {t:'Les scores ont disparu',go:'jourj',l:[
-  ['Clique sur ⟪🎯 Jour J|jourj⟫, puis ⟦♻️ Restaurer un instantané⟧.','La liste des sauvegardes automatiques s’affiche, la plus récente en premier.'],
-  ['Choisis la bonne heure et tape RESTAURER.','Seuls les scores reviennent. Les heats et les horaires ne bougent pas.']],
-  w:'⟦🚨 Import de secours…⟧ écrase TOUTE la base en ligne. À n’utiliser qu’en tout dernier recours.'}]},
-{id:'apres',n:'6',t:'Après',c:'#0E7490',s:'Récompenser et remercier.',e:[
- {t:'La remise des prix',url:'podium.html',l:[
-  ['Dans ⟪🏠 Accueil|accueil⟫, clique sur la tuile « 🏆 Podium », puis sur une catégorie.','La scène s’ouvre, noms cachés.'],
-  ['Appuie sur la flèche → du clavier, trois fois.','Le 3ᵉ, puis le 2ᵉ, puis le 1ᵉʳ se dévoilent.'],
-  ['Appuie encore sur → pour la catégorie suivante, ou sur Échap pour revenir.','La flèche ← recache la dernière carte.']]},
- {t:'Le bilan de chaque équipe',go:'analyse',l:[
-  ['Clique sur ⟪📊 Débrief équipe|analyse⟫, puis ⟦🔄 Charger / Actualiser⟧.','Les scores de la compét arrivent.'],
-  ['Choisis «Catégorie», puis «Équipe».','Rangs, points et progression s’affichent.'],
-  ['Clique ⟦📸 Carte partageable⟧ ou ⟦📄 Exporter en PDF⟧.','Une image pour les réseaux, ou un PDF à envoyer.']]}]}
-];
 function _gTxt(s){
   s=escHtml(s);
   return s.replace(/⟦(.+?)⟧/g,'<span class="g-bt">$1</span>').replace(/«([^\s][^»]*?)»/g,'<span class="g-in">$1</span>')
@@ -3290,21 +3136,21 @@ function guideVa(id){ var e=document.getElementById('g-sec-'+id); if(e) window.s
 var GUIDE_PAPIER={tout:'Guide complet',tk:'Fiche Timekeeper',juge:'Guide du juge',pepin:'En cas de pépin'};
 /* GUIDE DU JUGE : une feuille à part, à donner ou à afficher à côté des QR. Peu d'encre : fond blanc, traits, dessin au lieu de photo. */
 function guideJugeHtml(){
-  var A=new URL('assets/',location.href).href, E=[["Scanne le QR à ton nom", "Appuie sur <b>ACCÉDER AU JUDGING</b>, puis <b>PURGER & OUVRIR</b>. Une fois par jour."], ["Regarde ton heat, ta ligne et ton équipe", "Va te placer. Touche le « ? » à côté d’un mouvement : tu vois ce qui compte et ce qui est no-rep."], ["Attends le GO", "L’écran est verrouillé. Il se débloque tout seul au départ."], ["Compte les reps", "<b>+ REP</b> à chaque rep valide. Une erreur : <b>− 1 REP</b>. Un no-rep ne se compte pas."], ["Valide le score", "Tu as 20 secondes pour les dernières reps, puis <b>VALIDER LE SCORE</b>. Avec un bike, un ergo ou une charge, entre le chiffre demandé."], ["Montre l’écran à l’équipe", "Appuie sur <b>VU PAR L’ÉQUIPE</b>. Ton prochain heat s’affiche tout seul."]], B=[["« Score en attente de réseau »", "Reste sur la page. Le score part tout seul quand le réseau revient."], ["Page fermée en plein heat", "Rouvre-la ou rescanne ton QR. Tu reprends où tu en étais."], ["« Score du bike à saisir »", "Entre le chiffre et valide. Tu ne l’as pas ? Préviens l’organisateur."], ["Le heat est parti, ton écran attend encore", "Recharge la page. Compte de tête, puis rattrape tes reps avec + REP."], ["« Score non pris en compte »", "L’organisation a déjà validé un score. Va voir le head judge."], ["Arrêt d’urgence", "Tout est bloqué, c’est normal. Tes reps sont gardées, attends la reprise."], ["« Ce heat a été recommencé »", "Ton ancien score est effacé. Recompte depuis zéro."], ["Plus de batterie ou téléphone en panne", "Prends un autre téléphone et scanne le QR Juge secours."], ["« Juge introuvable »", "Ton QR n’est pas reconnu. Va voir l’organisateur."], ["Équipe absente", "Appuie sur&nbsp;<b>Absente</b>&nbsp;et confirme."]];
+  var A=new URL('assets/',location.href).href, E=GUIDE_JUGE.etapes, B=GUIDE_JUGE.bugs, li=function(L){ return '<ul>'+L.map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ul>'; };
   var tel='<svg class="tel" viewBox="0 0 120 214" fill="none" stroke="#000" stroke-width="2"><rect x="2" y="2" width="116" height="210" rx="14" stroke-width="3"/><rect x="11" y="16" width="30" height="15" rx="3"/><rect x="45" y="16" width="36" height="15" rx="3"/><rect x="85" y="16" width="24" height="15" rx="3"/><rect x="11" y="124" width="98" height="40" rx="6" stroke="#A87C22" stroke-width="3"/><rect x="11" y="170" width="38" height="28" rx="5"/><rect x="53" y="170" width="56" height="28" rx="5"/><g fill="#000" stroke="none" text-anchor="middle" font-family="Barlow,Arial" font-weight="600"><text x="26" y="27" font-size="9">Ligne</text><text x="63" y="27" font-size="9">Absente</text><text x="97" y="27" font-size="9">TK</text><text x="60" y="60" font-size="11">Mouvement  ?</text><text x="60" y="106" font-size="46" font-family="Bebas,Impact" font-weight="400">5</text><text x="60" y="152" font-size="21">+ REP</text><text x="30" y="188" font-size="10">− 1 REP</text><text x="81" y="188" font-size="10">VALIDER</text></g></svg>';
   return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>BOX CREW - Guide du juge</title>'+['bebas-neue','barlow-400','barlow-600'].map(function(n){ return '<link rel="preload" as="font" type="font/woff2" crossorigin href="'+A+n+'.woff2">'; }).join('')+'<style>'
     +'@font-face{font-family:Bebas;src:url('+A+'bebas-neue.woff2)}@font-face{font-family:Barlow;src:url('+A+'barlow-400.woff2)}@font-face{font-family:Barlow;font-weight:600 800;src:url('+A+'barlow-600.woff2)}'
     +'@page{size:A4 portrait;margin:10mm 13mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:400 14pt/1.3 Barlow,Arial,sans-serif;color:#000}h1,h2,h3{font-family:Bebas,Impact,sans-serif;font-weight:400;margin:0;break-after:avoid}p{margin:0}'
-    +'b{font-weight:600;border:1.5px solid #000;border-radius:3px;padding:0 1.5mm;white-space:nowrap}.hd{position:relative;height:84mm}.hd img{height:22mm}.hd h1{font-size:58pt;line-height:.9;margin-top:8mm}.hd p{margin-top:4mm;font-size:14.5pt;max-width:118mm}.tel{position:absolute;right:0;top:0;height:82mm}'
+    +'b{font-weight:600;border:1.5px solid #000;border-radius:3px;padding:0 1.5mm;white-space:nowrap}.hd{position:relative;height:84mm}.hd img{height:22mm}.hd h1{font-size:50pt;line-height:.9;margin-top:10mm}.hd p{margin-top:3mm;font-size:14.5pt;max-width:118mm}.tel{position:absolute;right:0;top:0;height:82mm}'
     +'.et{border:2px solid #000}.et>div{display:grid;grid-template-columns:17mm 1fr;break-inside:avoid}.et>div+div{border-top:1px solid #000}.et i{font:400 32pt/1 Bebas,Impact,sans-serif;color:#A87C22;display:grid;place-items:center;border-right:2px solid #000}.et>div>div{padding:2.9mm 5mm 2.6mm}.et h3{font-size:21pt;line-height:1.05}'
-    +'.av{margin-top:5mm;border-left:2mm solid #C4983A;padding:1mm 0 1mm 5mm}.av h2{font-size:24pt;line-height:1.1}.dos{break-before:page}.dos h2{font-size:30pt;line-height:1;margin:0 0 2.5mm}.dx{display:grid;grid-template-columns:1fr 1fr;border:2px solid #000}.dx>div{padding:4mm 5mm 3mm}.dx>div+div{border-left:1px solid #000}'
+    +'html{position:relative}.sc{position:absolute;left:92mm;top:29mm;width:34mm;text-align:center;font-size:11.5pt;font-weight:600;line-height:1.15}.gqr{display:block;width:30mm;height:30mm;margin:0 auto}.av{margin-top:5mm;border-left:2mm solid #C4983A;padding:1mm 0 1mm 5mm}.av h2{font-size:24pt;line-height:1.1}.dos{break-before:page}.dos h2{font-size:30pt;line-height:1;margin:0 0 2.5mm}.dx{display:grid;grid-template-columns:1fr 1fr;border:2px solid #000}.dx>div{padding:4mm 5mm 3mm}.dx>div+div{border-left:1px solid #000}'
     +'ul{margin:0;padding:0;list-style:none}li{position:relative;padding:0 0 1.5mm 5mm;font-size:13pt}li:before{content:"";position:absolute;left:0;top:2mm;width:2.2mm;height:2.2mm;background:#C4983A}.qs{margin:6mm 0}.qs>p{margin-bottom:3mm;font-size:13pt}.q{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid #000}.q div{padding:2.5mm 3.5mm 3mm;font-size:12.5pt;line-height:1.35}.q div+div{border-left:1px solid #000}.q i{display:block;font:400 25pt/1 Bebas,Impact,sans-serif;color:#A87C22}.q b{font-size:11pt;padding:0 1mm}'
     +'.tb{border:2px solid #000}.tb div{display:grid;grid-template-columns:70mm 1fr;break-inside:avoid;align-items:center}.tb div+div{border-top:1px solid #000}.tb h3{font-size:15.5pt;line-height:1.05;padding:2mm 4mm 1.6mm}.tb p{font-size:12.5pt;line-height:1.25;padding:1.7mm 4mm;border-left:1px solid #000}'
-    +'</style></head><body><div class="hd"><img src="'+A+'boxcrew-logo.png" alt="BOX CREW"><h1>Tu es juge ?<br>C’est parti.</h1><p>Tu comptes les reps, l’appli fait le reste.</p>'+tel+'</div>'
+    +'</style></head><body><div class="hd"><img src="'+A+'boxcrew-logo.png" alt="BOX CREW"><h1>Tu es juge ?<br>C’est parti.</h1><p>Tu comptes les reps, l’appli fait le reste.</p>'+tel+'</div><div class="sc">'+guideQr('juge')+'Ce guide sur<br>ton téléphone</div>'
     +'<div class="et">'+E.map(function(e,i){ return '<div><i>'+(i+1)+'</i><div><h3>'+e[0]+'</h3><p>'+e[1]+'</p></div></div>'; }).join('')+'</div>'
-    +'<div class="av"><h2>Avant de commencer</h2><p>Téléphone chargé, son activé, luminosité à fond. Coupe le mode économie d’énergie. Repère ton QR affiché en salle : il sert après chaque pause. Un souci ? Appuie sur <b>TK</b>.</p></div>'
-    +'<div class="dos"><div class="dx"><div><h2>Ta pause</h2><ul><li>Attends que ton score soit <b>confirmé</b>.</li><li>Regarde l’heure de ton prochain heat et ta ligne.</li><li>Tu peux fermer la page et ranger ton téléphone.</li></ul></div><div><h2>Au retour</h2><ul><li>Rescanne ton QR, affiché en salle.</li><li>Ton prochain heat, ta ligne et ton équipe s’affichent. Pas besoin de purger une deuxième fois le même jour.</li><li>Sois sur ta ligne avant le départ.</li></ul></div></div>'
-    +'<div class="qs"><h2>Le QR Juge secours</h2><p>Affiché avec les autres. Pour un juge absent ou un téléphone en panne, un heat à la fois.</p><div class="q"><div><i>1</i>Scanne le QR Juge secours</div><div><i>2</i>Prends la ligne et appuie sur <b>Choisir cette lane</b></div><div><i>3</i>Écris ton prénom, juge et valide</div><div><i>4</i>Pour continuer : <b>Choisir un autre heat</b></div></div></div>'
+    +'<div class="av"><h2>Avant de commencer</h2><p>'+GUIDE_JUGE.avant+'</p></div>'
+    +'<div class="dos"><div class="dx"><div><h2>Ta pause</h2>'+li(GUIDE_JUGE.pause)+'</div><div><h2>Au retour</h2>'+li(GUIDE_JUGE.retour)+'</div></div>'
+    +'<div class="qs"><h2>Le QR Juge secours</h2><p>'+GUIDE_JUGE.secoursIntro+'</p><div class="q">'+GUIDE_JUGE.secours.map(function(x,i){ return '<div><i>'+(i+1)+'</i>'+x+'</div>'; }).join('')+'</div></div>'
     +'<h2>Si ça bugue</h2><div class="tb">'+B.map(function(e){ return '<div><h3>'+e[0]+'</h3><p>'+e[1]+'</p></div>'; }).join('')+'</div></div></body></html>';
 }
 function guidePapierHtml(quoi){
@@ -3326,7 +3172,7 @@ function guidePapierHtml(quoi){
   var infos=[_printEventName(),ev.lieu,[jour(ev.date1),jour(ev.date2)].filter(Boolean).join(' et ')].filter(function(x){ return x&&x!=='BOX CREW'; }), logo=_printCompLogoData();
   // couverture : même style que le site de présentation
   var couv=quoi!=='tout'?'':'<div class="cv"><div class="cv-h"><img src="'+A+'boxcrew-logo.png" alt="BOX CREW">'+(logo?'<img src="'+logo+'" alt="">':'')+'</div><div class="cv-t">Le guide<br>de la compétition</div><p class="cv-p">'+(infos.length?infos.map(escHtml).join('<br>'):'Du premier réglage au podium, clic par clic.')+'</p>'
-    +'<img class="cv-l" src="'+A+'guide-live.jpg" alt=""><img class="cv-j" src="'+A+'guide-juge.jpg" alt=""><div class="cv-s">'+GUIDE.map(function(p){ return '<div><b>'+p.n+'</b><span><strong>'+p.t+'</strong>'+p.s+'</span></div>'; }).join('')+'</div></div>';
+    +'<img class="cv-l" src="'+A+'guide-live.jpg" alt=""><img class="cv-j" src="'+A+'guide-juge.jpg" alt=""><div class="cv-q">'+guideQr('tout')+'<span>À lire sur ton téléphone</span></div><div class="cv-s">'+GUIDE.map(function(p){ return '<div><b>'+p.n+'</b><span><strong>'+p.t+'</strong>'+p.s+'</span></div>'; }).join('')+'</div></div>';
   return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>BOX CREW - '+titre+'</title>'+['bebas-neue','barlow-400','barlow-600'].map(function(n){ return '<link rel="preload" as="font" type="font/woff2" crossorigin href="'+A+n+'.woff2">'; }).join('')+'<style>'
     +'@font-face{font-family:Bebas;src:url('+A+'bebas-neue.woff2)}@font-face{font-family:Barlow;src:url('+A+'barlow-400.woff2)}@font-face{font-family:Barlow;font-weight:600 800;src:url('+A+'barlow-600.woff2)}'
     +'@page{size:A4 portrait;margin:9mm 12mm 9mm}@page couv{margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
@@ -3339,8 +3185,9 @@ function guidePapierHtml(quoi){
     +'article p{margin:0}.ok,.w{padding:6px 12px;border-top:2px solid #000;break-inside:avoid}.ok{background:#fff}.w{background:#F3E7CB}.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:10.5pt;margin:0 0 4px}.leg[hidden]{display:none}h1+.leg+article{margin-top:10px}'
     +'.cv{page:couv;break-after:page;position:relative;width:210mm;height:296.5mm;overflow:hidden;background:linear-gradient(#fff 0 128mm,#D3D5D8 128mm 200mm,#000 200mm)}.cv-h{position:absolute;left:14mm;right:14mm;top:13mm;display:flex;justify-content:space-between}.cv-h img{height:27mm;max-width:80mm;object-fit:contain}'
     +'.cv-t{position:absolute;left:14mm;top:52mm;font-size:68pt;line-height:.9}.cv-p{position:absolute;left:14mm;top:101mm;margin:0;font-size:14pt;color:#33363A}.cv-l{position:absolute;left:14mm;top:119mm;width:138mm;height:72mm;object-fit:cover;object-position:left top;border:2.4mm solid #000}.cv-j{position:absolute;right:14mm;top:107mm;height:87mm;border:2mm solid #000;border-radius:6mm}'
+    +(fiche?'article{margin-bottom:7px}li{padding:4px 12px}':'')+'.cv-q{position:absolute;right:14mm;bottom:13mm;display:flex;align-items:center;gap:4mm;color:#fff;font-weight:600;font-size:12.5pt}.cv-q span{max-width:34mm;text-align:right;line-height:1.2}.cv-q svg{width:30mm;height:30mm;order:2}.tq{float:right;display:flex;align-items:center;gap:2mm;font-size:10.5pt;font-weight:600;line-height:1.15;margin:-3mm 0 0 5mm}.tq span{width:18mm;text-align:right}.tq svg{width:19mm;height:19mm;order:2}'
     +'.cv-s{position:absolute;left:14mm;right:14mm;top:209mm;display:grid;grid-template-columns:1fr 1fr;gap:4.5mm 8mm;color:#fff}.cv-s>div{display:flex;gap:4mm;align-items:center}.cv-s b{background:#C4983A;color:#000;font-size:22pt;line-height:1;width:12mm;height:12mm;display:grid;place-items:center;flex:none;padding-top:1mm}.cv-s span{color:#D3D5D8;font-size:11.5pt;line-height:1.25}.cv-s strong{display:block;color:#fff;font-size:18pt;line-height:1}'
-    +'</style></head><body>'+couv+_printHeaderHtml({sub:titre,rep:1})+'<h1>'+titre+'</h1>'+(fiche?'':'<p class="s">À gauche, ce que tu fais. À droite, ce que ça déclenche.</p>')
+    +'</style></head><body>'+couv+_printHeaderHtml({sub:titre,rep:1})+(couv?'':'<div class="tq">'+guideQr(quoi)+'<span>Sur ton téléphone</span></div>')+'<h1'+(fiche?' style="min-height:15mm;padding-top:1mm"':'')+'>'+titre+'</h1>'+(fiche?'':'<p class="s">À gauche, ce que tu fais. À droite, ce que ça déclenche.</p>')
     +'<div class="leg"'+(fiche?' hidden':'')+'><span><span class="g-bt">Bouton</span> à toucher</span><span><span class="g-in">Case</span> à remplir</span>'+(fiche?'':'<span><span class="g-tab">Onglet</span> en haut de l’admin</span>')+'</div>'+corps+'</body></html>';
 }
 function printGuide(quoi){ printHtmlInHiddenFrame(guidePapierHtml(quoi||'tout')); }
