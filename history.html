@@ -157,6 +157,20 @@ function getScoreDisplay(sc, wod) {
   return n+' reps';
 }
 // null = pas de score (toujours en bas, sans place) ; sinon plus grand = meilleur
+/* ★ Même règle que l'admin : heat terminé = son score compte, même si la case « validé » manque. */
+function _finiCompte(sc,h){
+  var st=String((h&&h.status)||''); if(!sc||sc.judgeOk||(st!=='done'&&st!=='timecap')) return sc;
+  var a=['reps','emomTotalReps','finalTime','load','clLoad','dist','distance','ergoVal'].some(function(k){ return (parseFloat(sc[k])||0)>0; });
+  return a?Object.assign({},sc,{judgeOk:true}):sc;
+}
+/* Deux copies d'un même score : la plus forte gagne, puis la plus récente (comme l'admin). */
+function _scoreSur(a, b, h) { return _finiCompte(_plusFort(a, b), h) || {}; }
+function _plusFort(a, b) {
+  if (!a || !b) return a || b || {};
+  var p = parseInt(a._priority,10)||0, q = parseInt(b._priority,10)||0;
+  if (p !== q) return p > q ? a : b;
+  return (+b.ts||0) > (+a.ts||0) ? b : a;
+}
 function getScoreValue(sc, wod) {
   if(!sc || !sc.judgeOk) return null;
   var k=_hKind(wod), n=_hNum(sc,k);
@@ -236,7 +250,7 @@ function render() {
     Object.keys(lanes).forEach(ln => {
       var lane = lanes[ln];
       if(!lane || !lane.teamName) return;
-      var sc = SCORES[h.id + '_' + ln] || SCORES[String(h.id).replace(/\D/g,'') + '_' + ln] || (h.scores || {})[ln] || {};
+      var sc = _scoreSur(SCORES[h.id + '_' + ln] || SCORES[String(h.id).replace(/\D/g,'') + '_' + ln], (h.scores || {})[ln], h);
       entries.push({
         name: lane.teamName, sc: sc, fmt: String((h.wodInfo||{}).wodFormat||'').toLowerCase(),
         score: getScoreDisplay(sc, h.wodInfo || {}),

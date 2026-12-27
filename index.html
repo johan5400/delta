@@ -28045,6 +28045,8 @@ function publishClassementLite(){
       Object.keys(heats).forEach(function(hid){ liteHeats[hid]=_slimHeatForClass(heats[hid]); });
       // ★★ scores filtrés (seuls les champs utiles au classement) → gros gain de poids,
       //    et c'est désormais la SEULE source lue par les spectateurs (plus de double lecture).
+      // ★ deux copies d'un même score : la plus forte gagne, comme dans le classement de l'admin
+      Object.keys(heats).forEach(function(hid){ var hs=(heats[hid]&&heats[hid].scores)||{}; Object.keys(hs).forEach(function(ln){ if(hs[ln]&&typeof hs[ln]==='object') scores[hid+'_'+ln]=_hsPick(scores[hid+'_'+ln]||null,hs[ln]); }); });
       var liteScores=_stripUndef(_slimScoresMap(scores));
       // ★★ BANDE PASSANTE : champ "v" (version) lu SEUL par classement.html (quelques octets)
       //    pour décider s'il doit re-télécharger le gros nœud ou servir son cache localStorage.

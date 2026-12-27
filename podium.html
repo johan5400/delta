@@ -259,6 +259,12 @@ var HEATS={}, SCORES={};
 var MEDALS=['🥇','🥈','🥉'];
 
 /* ============ MOTEUR DE CALCUL (repris de classement.html) ============ */
+/* ★ Même règle que l'admin : heat terminé = son score compte, même si la case « validé » manque. */
+function _finiCompte(sc,h){
+  var st=String((h&&h.status)||''); if(!sc||sc.judgeOk||(st!=='done'&&st!=='timecap')) return sc;
+  var a=['reps','emomTotalReps','finalTime','load','clLoad','dist','distance','ergoVal'].some(function(k){ return (parseFloat(sc[k])||0)>0; });
+  return a?Object.assign({},sc,{judgeOk:true}):sc;
+}
 function mergeScore(a,b){
   if(!a&&!b)return {};
   if(!a)return b||{};
@@ -473,7 +479,7 @@ function rankWod(catName,wodName,zone){
       var lane=h.lanes[ln];
       if(!lane||!lane.teamName)return;
       if(!laneBelongsToCat(lane,h,catName))return; // ★ invité → sa catégorie
-      var sc=SCORES[hid+'_'+ln]||SCORES[hidNum+'_'+ln]||((h.scores||{})[ln])||{};
+      var sc=_finiCompte(mergeScore(SCORES[hid+'_'+ln]||SCORES[hidNum+'_'+ln]||null,(h.scores||{})[ln]||null),h)||{}   /* la plus forte des deux copies, comme l'admin */;
       entries.push({teamName:lane.teamName,heat:hid,lane:ln,sc:sc,wod:wod,h:h,val:scoreVal(sc,wod,h,hid)});
     });
   });

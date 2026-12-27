@@ -431,7 +431,7 @@ function scoreDetailHTML(sc, wod, teamName){
 function showScoreDetail(hid, ln){
   try{
     var h=HEATS[hid]||{}; var hidNum=String(hid).replace(/\D/g,'');
-    var sc=SCORES[hid+'_'+ln]||SCORES[hidNum+'_'+ln]||((h.scores||{})[ln])||{};
+    var sc=_scoreSur(hid,ln,h);
     var wod=h.wodInfo||{};
     var lane=(h.lanes||h.slots||{})[ln]||{};
     var team=lane.teamName||sc.teamName||'Équipe';
@@ -503,6 +503,18 @@ setInterval(function(){
 
 function p2(n){return String(n).padStart(2,'0');}
 
+/* ★ Un score existe en deux copies (scores/ et heats/…/scores). On garde la plus forte, comme l'admin :
+   avant, un vieux score « en cours » renvoyé après une coupure cachait ici le score validé. */
+/* ★ Même règle que l'admin : heat terminé = son score compte, même si la case « validé » manque. */
+function _finiCompte(sc,h){
+  var st=String((h&&h.status)||''); if(!sc||sc.judgeOk||(st!=='done'&&st!=='timecap')) return sc;
+  var a=['reps','emomTotalReps','finalTime','load','clLoad','dist','distance','ergoVal'].some(function(k){ return (parseFloat(sc[k])||0)>0; });
+  return a?Object.assign({},sc,{judgeOk:true}):sc;
+}
+function _scoreSur(hid,ln,h){
+  var n=parseInt(String(hid).replace(/\D/g,''),10)||0;
+  return _finiCompte(mergeScore(SCORES[hid+'_'+ln]||SCORES[n+'_'+ln]||null,((h&&h.scores)||{})[ln]||null),h)||{};
+}
 /* ── Fonction priorité scores partagée ── */
 function mergeScore(a,b){
   if(!a&&!b)return {};
@@ -900,7 +912,7 @@ function rankWod(catName,wodName,zone){
       var lane=h.lanes[ln];
       if(!lane||!lane.teamName)return;
       if(!laneBelongsToCat(lane,h,catName))return; // ★ invité → sa catégorie
-      var sc=SCORES[hid+'_'+ln]||SCORES[hidNum+'_'+ln]||((h.scores||{})[ln])||{};
+      var sc=_scoreSur(hid,ln,h);
       entries.push({teamName:lane.teamName,heat:hid,lane:ln,sc:sc,wod:wod,h:h,val:scoreVal(sc,wod,h,hid)});
     });
   });
@@ -1400,7 +1412,7 @@ function renderHeatBreakdown(catName,wodNames){
       Object.keys(lanes).forEach(function(ln){
         var lane=lanes[ln]; if(!lane||!lane.teamName) return;
         var hidNum=parseInt(String(hid).replace(/\D/g,''))||0;
-        var sc=SCORES[hid+'_'+ln]||SCORES[hidNum+'_'+ln]||((h.scores||{})[ln])||{};
+        var sc=_scoreSur(hid,ln,h);
         rows.push({teamName:lane.teamName,ln:ln,sc:sc,wod:wod,h:h,heat:hid});
       });
       rows.sort(function(a,b){
@@ -1559,7 +1571,7 @@ function renderFinalRanking(finalHeats){
       var lane=h.lanes[ln];
       if(!lane||!lane.teamName)return;
       var hidNum2=parseInt(String(hid).replace(/\D/g,''))||0;
-      var sc=SCORES[hid+'_'+ln]||SCORES[hidNum2+'_'+ln]||((h.scores||{})[ln])||{};
+      var sc=_scoreSur(hid,ln,h);
       rows.push({teamName:lane.teamName,ln:ln,sc:sc,wod:wodInfo,h:h,heat:hid,val:scoreVal(sc,wodInfo,h,hid)});
     });
     rows.sort(function(a,b){
@@ -1594,10 +1606,10 @@ function renderFinalRanking(finalHeats){
   return html;
 }
 
-function selectZone(zone){SEL_ZONE=String(zone||'all'); SEL_CAT=null; SEL_WOD='__total__'; SEL_VIEW='teams'; render();}
-function selectCat(name){SEL_CAT=name;SEL_WOD='__total__';SEL_VIEW='teams';render();}
-function selectWod(name){SEL_WOD=name;SEL_VIEW='wod';render();}
-function selectView(v){SEL_VIEW=v;SEL_WOD='__total__';render();}
+function selectZone(zone){window._choixPublic=1;SEL_ZONE=String(zone||'all'); SEL_CAT=null; SEL_WOD='__total__'; SEL_VIEW='teams'; render();}
+function selectCat(name){window._choixPublic=1;SEL_CAT=name;SEL_WOD='__total__';SEL_VIEW='teams';render();}
+function selectWod(name){window._choixPublic=1;SEL_WOD=name;SEL_VIEW='wod';render();}
+function selectView(v){window._choixPublic=1;SEL_VIEW=v;SEL_WOD='__total__';render();}
 
 /* ── Détection heat terminé → vue post-heat auto ── */
 var _prevStatuses={};
@@ -1610,7 +1622,9 @@ function checkHeatDone(heats){
     var prev=_prevStatuses[hid];
     var cur=h.status||'pending';
     // Heat qui vient de passer à done ou timecap
-    if((cur==='done'||cur==='timecap') && prev && prev!=='done' && prev!=='timecap'){
+    // ★ Uniquement si la personne n'a rien choisi : avant, chaque fin de heat (même d'une autre
+    //   catégorie) changeait la catégorie et la zone affichées sur son téléphone.
+    if((cur==='done'||cur==='timecap') && prev && prev!=='done' && prev!=='timecap' && !window._choixPublic){
       showPostHeat(hid, h);
     }
     _prevStatuses[hid]=cur;
@@ -1680,7 +1694,7 @@ function renderPostHeat(hid, h, catName, wodName){
   Object.keys(lanes).forEach(function(ln){
     var lane=lanes[ln];
     if(!lane||!lane.teamName) return;
-    var sc=SCORES[hid+'_'+ln]||((h.scores||{})[ln])||{};
+    var sc=_scoreSur(hid,ln,h);
     heatRows.push({teamName:lane.teamName,ln:ln,sc:sc,wod:wod,h:h,heat:hid,val:scoreVal(sc,wod,h,hid)});
   });
   heatRows.sort(function(a,b){
