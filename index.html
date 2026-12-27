@@ -4071,17 +4071,33 @@ function slotJoursLabel(slot,jours){
 }
 function fmtDate(d){return d?new Date(d+"T12:00:00").toLocaleDateString("fr-FR"):"—";}
 function getPres(benId,day){return(PRESENCE[benId]||{})[day]||null;}
+/* ★ ABSENT. Avant le premier heat du jour : la personne sort de la rotation et ses lignes sont redonnées.
+   Dès que le jour est lancé : la rotation ne bouge plus, la ligne se prend avec le QR Juge secours.
+   system/absBase/<jour> = absents pris en compte dans la rotation (partagé entre les PC). */
+window._absBase=(function(){ try{ return JSON.parse(localStorage.getItem('bc_absBase')||'{}')||{}; }catch(e){ return {}; } })();
+function _absRotation(id,jour){ return !!((window._absBase||{})[jour]||{})[String(id)]; }
+function _absListe(day){ var o={}; (BENEVOLES||[]).forEach(function(b){ if(getPres(b.id,day)==='absent') o[String(b.id)]=true; }); return o; }
+function _absFige(days){
+  var up={}; days.forEach(function(d){ window._absBase[d]=_absListe(d); up['system/absBase/'+d]=Object.keys(window._absBase[d]).length?window._absBase[d]:null; });
+  try{ localStorage.setItem('bc_absBase',JSON.stringify(window._absBase)); }catch(e){}
+  var db=_ovDb(); return db?db.ref().update(up):Promise.resolve();
+}
+function _absMaj(day,nom,absent){
+  var db=_ovDb(); if(!db) return;
+  db.ref('statuses').once('value').then(function(sn){
+    var st=sn.val()||{};
+    var lance=(HEATS_RESULT||[]).some(function(h){ var v=st['h'+h.globalNum]; v=(v&&v.status)||v; return (parseInt(h.catJour||h.jour||1,10)||1)===day&&/^(pre|live|timecap|done)$/.test(String(v||'')); });
+    if(lance){ if(absent) toast('🆘 '+nom+' absent : la rotation ne bouge pas. Une personne libre scanne le QR Juge secours et prend sa ligne.','#F59E0B',9000); return; }
+    return _absFige([day]).then(function(){ _afterJudgeOverrideChange(); if(nom) toast(absent?('✅ '+nom+' retiré de la rotation du jour '+day+', ses lignes sont redonnées'):('✅ '+nom+' remis dans la rotation du jour '+day),'#22C55E',6000); });
+  }).catch(function(){ toast('Absence non envoyée : vérifie le réseau','#EF5350',6000); });
+}
 function setPres(benId,day,val){
   if(!PRESENCE[benId])PRESENCE[benId]={};
   var cur=PRESENCE[benId][day];
   var nv=(cur===val)?null:val;
   PRESENCE[benId][day]=nv;
   reactiveUpdate();
-  // ★ Quand on passe un juge en ABSENT le jour J → proposer la réaffectation auto
-  if(nv==='absent'){
-    clearTimeout(window._reassignDeb);
-    window._reassignDeb=setTimeout(function(){ try{ openReassignPreview(day); }catch(e){} }, 500);
-  }
+  if(nv==='absent'||cur==='absent'){ var b=(BENEVOLES||[]).filter(function(x){ return String(x.id)===String(benId); })[0]||{}; _absMaj(parseInt(day,10)||1,b.prenom||'Ce bénévole',nv==='absent'); }
 }
 
 // ════════════════════════════════════════════════════════════
@@ -4209,9 +4225,11 @@ function applyReassign(day){
     updates['heats/'+c.hid+'/lanes/'+c.ln+'/assignedJuges']=[{id:String(c.toId),prenom:b.prenom||'',nom:b.nom||''}];
     updates['heats/'+c.hid+'/lanes/'+c.ln+'/jugeId']=String(c.toId);
     updates['heats/'+c.hid+'/lanes/'+c.ln+'/primaryJuge']=b.prenom||'';
+    var _o={id:String(c.toId),prenom:b.prenom||'',nom:b.nom||''}; window._JUDGE_OVERRIDES[_ovKey(c.hid.slice(1),c.ln)]=_o; updates['judgeOverrides/'+_ovKey(c.hid.slice(1),c.ln)]=_o;
   });
   db.ref().update(updates).then(function(){
     toast('✅ '+_lastReassign.changes.length+' lane(s) réaffectée(s)','#22C55E',4000);
+    _afterJudgeOverrideChange();
     var m=document.getElementById('reassign-modal'); if(m) m.remove();
   }).catch(function(){ toast('Échec écriture Firebase','#EF5350'); });
 }
@@ -9899,6 +9917,7 @@ function saveAccueilNotes(){
 function resetPresence(){
   var d=activeJourDay;
   BENEVOLES.forEach(function(b){if(PRESENCE[b.id])PRESENCE[b.id][d]=null;});
+  _absMaj(parseInt(d,10)||1,'',false);
   reactiveUpdate();toast("↺ Pointage Jour "+d+" réinitialisé","#E65100");
 }
 
@@ -12906,7 +12925,7 @@ function _fbSafeNums(o){
   if(o===null||o===undefined) return o;
   if(typeof o==='number') return isFinite(o) ? o : 0;
   if(typeof o!=='object') return o;
-  if(Array.isArray(o)){ var arr=[]; for(var i=0;i<o.length;i++) arr.push(_fbSafeNums(o[i])); return arr; }
+  if(Array.isArray(o)){ var arr=[]; for(var i=0;i<o.length;i++){ var x=_fbSafeNums(o[i]); arr.push(x===undefined?null:x); } return arr; }
   var out={};
   for(var k in o){ if(Object.prototype.hasOwnProperty.call(o,k)){ var v=_fbSafeNums(o[k]); if(v!==undefined) out[k]=v; } }
   return out;
@@ -12982,6 +13001,11 @@ function syncHeatsToFirebase(auto){
         return pick(ex) === pick(next);
       }
       var _skippedUnchanged = 0;
+      function _cleTri(v){ var n=function(x){ if(x===null||x===undefined||x==='') return undefined; if(typeof x!=='object') return x; var o={},q=0; Object.keys(x).sort().forEach(function(k){ var y=n(x[k]); if(y!==undefined){ o[k]=y; q++; } }); return q?o:undefined; }; return JSON.stringify(n(v))||''; }
+      if(_compIsLive){
+        var _decale=heats.some(function(h){ var ex=existingHeats['h'+(h.globalNum||1)]; return ex&&/^(live|timecap|done)$/.test(ex.status)&&(String(ex.wodId)!==String(h.wodId)||String(ex.catId)!==String(h.catId)||(ex.catHeatNum||1)!==(h.catHeatNum||1)); });
+        if(_decale){ toast('⛔ Non envoyé : cette modif décale des heats déjà passés','#D32F2F',8000); return; }
+      }
       var _heuresFigees = {};
 
       var updates = {};
@@ -13045,9 +13069,13 @@ function syncHeatsToFirebase(auto){
         // ★★ FIX CRASH : compétition en cours + heat structurellement inchangé → on NE le
         //   réécrit PAS (évite de renvoyer scores + structure pour rien). Hors compét, on
         //   publie normalement (setup avant l'événement : aucun score en jeu, aucun risque).
-        if(_compIsLive && _heatStructUnchanged(existing, hObj)){
-          _skippedUnchanged++;
-          return; // ce heat ne bouge pas : on le laisse tel quel dans Firebase
+        if(_compIsLive && existing){
+          if(isProtected) return;
+          Object.keys(hObj).forEach(function(k){
+            if(/^(status|scores|startTimestamp|curRound|roundPhase)$/.test(k)) return;
+            if(_cleTri(existing[k])!==_cleTri(hObj[k])) updates['heats/'+hid+'/'+k]=hObj[k];
+          });
+          return;
         }
         updates['heats/'+hid] = hObj;
       });
@@ -13650,13 +13678,12 @@ function _getAdminBackupDb(){
 // Signature stable du contenu synchronisé (pour détecter un vrai changement et
 // éviter le ping-pong). On ne hashe QUE wods+categories+benevoles.
 function _adminBackupSig(wods, cats, bens){
-  try{
-    return JSON.stringify({
-      w:(wods||[]).map(function(w){ return [w&&w.id, w&&w.nom, w&&w.zone, w&&w.ordreZone, w&&w.duree, w&&w.wodFormat, (w&&w.mouvements||w&&w.movements||[]).length]; }),
-      c:(cats||[]).map(function(c){ return [c&&c.id, c&&c.nom, c&&c.zone, c&&c.jour, c&&c.ordre, (c&&(c.teams||c.equipes)||[]).length]; }),
-      b:(bens||[]).map(function(b){ return [b&&b.id, b&&b.prenom, b&&b.role, b&&b.slot, b&&b.slotJ1, b&&b.slotJ2, b&&b.zoneAssign]; })
-    });
-  }catch(e){ return String(Date.now()); } // fallback : toujours "différent"
+  var volat={ligneInHeat:1,_customized:1};
+  var n=function(v){ if(v===null||v===undefined||v==='') return undefined;
+    if(typeof v!=='object') return v;
+    var o={},k=Object.keys(v).filter(function(x){ return !volat[x]; }).sort(),q=0;
+    k.forEach(function(x){ var y=n(v[x]); if(y!==undefined){ o[x]=y; q++; } }); return q?o:undefined; };
+  try{ return JSON.stringify([n(wods),n(cats),n(bens)]); }catch(e){ return String(Date.now()); }
 }
 
 // Abonnement au décalage d'horloge serveur (idempotent).
@@ -18409,7 +18436,7 @@ function buildJugeAssignment(){
       //   → buildJugeAssignment réaffecte automatiquement ses lanes aux juges dispos,
       //   en respectant les anti-conflits (1 juge = 1 lane, fenêtres horaires).
       //   Avant l'event, PRESENCE est vide → aucun effet sur la génération normale.
-      if(typeof getPres==='function' && getPres(b.id, jour)==='absent') return false;
+      if(_absRotation(b.id, jour)) return false;
       if(!b.jours) return true;
       if(b.jours==='12') return true;
       return String(b.jours)===String(jour);
@@ -18493,6 +18520,9 @@ function buildJugeAssignment(){
     }
     return true;
   }
+
+  // Disponibilité (matin, après-midi, absent) : toujours respectée, même quand il manque des juges.
+  function judgeEstDispo(ben, jour, windows){ return judgeSlotForDay(ben, jour)==='Journée' || judgeSlotCoversWindows(ben, jour, windows); }
 
   var zoneJugeOrder = {}; // { "jour|zone": [ben, ben, ...] }
   var zoneRotation = {}; // { "jour|zone": offsetIndex }
@@ -18788,7 +18818,7 @@ function buildJugeAssignment(){
     //   JAMAIS un juge-athlète qui COURT sur ce créneau (il est physiquement sur le floor).
     //   Mieux vaut une ligne en secours QR qu'un juge affiché présent alors qu'il concourt.
     if(dispoWod.length < wodLanes.length){
-      dispoWod = poolDay.filter(function(ben){ return !judgeIsRacing(String(ben.id), wodWindows); });
+      dispoWod = poolDay.filter(function(ben){ return !judgeIsRacing(String(ben.id), wodWindows) && judgeEstDispo(ben, jour, wodWindows); });
     }
 
     // Trier par CHARGE croissante (équité : les moins chargés jugent ce WOD), puis nom (stable).
@@ -19101,7 +19131,7 @@ function buildJugeAssignment(){
           // ★ JUGE-ATHLÈTE : jamais recomblé sur un heat qui chevauche sa COURSE (il concourt).
           //   freeOn ne regarde que les placements de judging ; la course vit dans judgeBusyMap.
           if(judgeIsRacing(String(b.id), [w])) return false;
-          if(typeof judgeAvailableForHeat==='function' && !judgeAvailableForHeat(b, heat, w)) {}
+          if(!judgeEstDispo(b, w.jour, [w])) return false;
           return freeOn(b.id, w);
         });
         if(!cands.length) return;                                  // vraiment personne → QR secours
@@ -19144,6 +19174,7 @@ function _ovEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/<
 function _ovKeyIsValid(k){ return /^H\d+__L\d+$/.test(String(k||'')); }
 function loadJudgeOverrides(){
   var db=_ovDb(); if(!db||_judgeOvListening) return; _judgeOvListening=true;
+  db.ref('system/absBase').on('value',function(s){ window._absBase=s.val()||{}; try{ localStorage.setItem('bc_absBase',JSON.stringify(window._absBase)); }catch(e){} });
   db.ref('judgeOverrides').on('value',function(s){
     var raw=s.val()||{};
     // ★ Purge auto des clés au vieux format (une seule fois, quand on en détecte).
@@ -19187,7 +19218,9 @@ function clearAllJudgeOverridesNoConfirm(){
 function _afterJudgeOverrideChange(){
   try{ if(document.getElementById('judge-planning-content') && typeof renderJudgePlanningTab==='function') renderJudgePlanningTab(); }catch(e){}
   try{ if(typeof syncJudgeAssignmentsNow==='function') syncJudgeAssignmentsNow(); }catch(e){}
+  try{ syncHeatsToFirebase(); }catch(e){}
 }
+(function b(n){ if(_ovDb()) return loadJudgeOverrides(); if(n<60) setTimeout(function(){ b(n+1); },500); })(0);
 
 // ★ GLISSER-DÉPOSER DIRECT SUR LE PLANNING JUGE (cases du tableau juges×heats).
 //   Tu prends une case (équipe + ligne) et tu la déposes sur un autre juge → réaffectation.
@@ -26921,6 +26954,7 @@ function resetLiveScoringMemory(){
 // ★ Publier remet TOUT à zéro, scores compris, sans question ni copie (demande de Johan, 27/12/2026).
 async function generateAndPublishAll(){
   // journée en cours — publication silencieuse
+  try{ _absFige([1,2]); }catch(e){}   // les absents connus à ce moment sortent de la rotation
   // ★ Remise à zéro du journal des erreurs : chaque "Générer & Publier" repart propre,
   //   le journal ne contient que les erreurs de la compétition en cours.
   try{ resetJournalSilent(); }catch(e){}
@@ -27219,7 +27253,7 @@ async function generateAndPublishAll(){
     });
   }catch(e){}
 
-  if(typeof _genAndPublishDone!=='undefined') _genAndPublishDone = true;
+  if(typeof _genAndPublishDone!=='undefined') _genAndPublishDone = false;
   try{ horairesEnvoieReglage(); _planPubLast=0; publishPlanningPublic(heats); }catch(e){}
 
   // ★ ENVOI IMMÉDIAT admin_backup (sync admin↔admin) — « Générer & Publier »
