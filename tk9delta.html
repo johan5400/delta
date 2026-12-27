@@ -1743,8 +1743,8 @@ function clTieBreakTK(aSc,bSc,wod){
   }
   return 0;
 }
-function scoreVal(sc,wod,hid){if(!sc)return null; var type=String(wod.wodFormat||wod.type||'amrap').toLowerCase(); var sf=String(wod.scoreFinale||wod.scoreType||'').toLowerCase(), jm=String(wod.judgeMode||'').toLowerCase(); if(type==='cleanladder') return parseFloat((sc.clLoad!=null?sc.clLoad:sc.load))||0; if(jm==='maxload'||sf==='load') return parseFloat(sc.load)||0; if(jm==='ergo'||sf==='dist'||sf==='cal') return parseFloat(sc.dist||sc.ergoVal||sc.distance)||0; if(type==='fortime'){var h=hid?(HD[hid]||{}):{}; var ft=inferFortimeFinalSeconds(h,sc,wod,serverNow()); if(ft>0&&sc.judgeOk)return -ft; return -(999999-(parseInt(sc.reps)||0));} return parseInt(sc.reps)||0;}
-function scoreLabel(sc,wod,hid){var type=String(wod.wodFormat||wod.type||'amrap').toLowerCase(); var sf=String(wod.scoreFinale||wod.scoreType||'').toLowerCase(), jm=String(wod.judgeMode||'').toLowerCase(); if(type==='cleanladder'){var _c=(sc.clLoad!=null?sc.clLoad:(sc.load||0))||0; return _c+' kg'+(sc.clOut?' · terminé':'');} if(jm==='maxload'||sf==='load') return (parseFloat(sc.load)||0)+' kg'; if(jm==='ergo'||sf==='dist'||sf==='cal') return (parseFloat(sc.dist||sc.ergoVal||sc.distance)||0)+(sf==='cal'?' cal':(' '+(sc.ergoUnit||'m'))); if(type==='fortime'){var h=hid?(HD[hid]||{}):{}; var ft=inferFortimeFinalSeconds(h,sc,wod,serverNow()); if(ft>0&&sc.judgeOk)return fmtS(ft);} return (parseInt(sc.reps)||0)+' reps';}
+function scoreVal(sc,wod,hid){if(!sc)return null; var type=String(wod.wodFormat||wod.type||'amrap').toLowerCase(); var sf=String(wod.scoreFinale||wod.scoreType||'').toLowerCase(), jm=String(wod.judgeMode||'').toLowerCase(); if(type==='cleanladder') return parseFloat((sc.clLoad!=null?sc.clLoad:sc.load))||0; if(type==='amrapsteph'&&wod.stephAddReps) return parseInt(sc.reps)||0; if(jm==='maxload'||sf==='load') return parseFloat(sc.load)||0; if(jm==='ergo'||sf==='dist'||sf==='cal') return parseFloat(sc.dist||sc.ergoVal||sc.distance)||0; if(type==='fortime'){var h=hid?(HD[hid]||{}):{}; var ft=inferFortimeFinalSeconds(h,sc,wod,serverNow()); if(ft>0&&sc.judgeOk)return -ft; return -(999999-(parseInt(sc.reps)||0));} return parseInt(sc.reps)||0;}
+function scoreLabel(sc,wod,hid){var type=String(wod.wodFormat||wod.type||'amrap').toLowerCase(); var sf=String(wod.scoreFinale||wod.scoreType||'').toLowerCase(), jm=String(wod.judgeMode||'').toLowerCase(); if(type==='cleanladder'){var _c=(sc.clLoad!=null?sc.clLoad:(sc.load||0))||0; return _c+' kg'+(sc.clOut?' · terminé':'');} if(type==='amrapsteph'&&wod.stephAddReps) return (parseInt(sc.reps)||0)+' reps'; if(jm==='maxload'||sf==='load') return (parseFloat(sc.load)||0)+' kg'; if(jm==='ergo'||sf==='dist'||sf==='cal') return (parseFloat(sc.dist||sc.ergoVal||sc.distance)||0)+(sf==='cal'?' cal':(' '+(sc.ergoUnit||'m'))); if(type==='fortime'){var h=hid?(HD[hid]||{}):{}; var ft=inferFortimeFinalSeconds(h,sc,wod,serverNow()); if(ft>0&&sc.judgeOk)return fmtS(ft);} return (parseInt(sc.reps)||0)+' reps';}
 
 
 /* ── Alerte Tiebreak TK ── */
@@ -2101,7 +2101,7 @@ function _liteChangements(){
     function voir(chemin,val){ var j=JSON.stringify(val); if(_lite.env[chemin]!==j){ up[chemin]=val; n++; } }
     if(fini || _lite.raz[hid] || _lite.env['heats/'+hid+'/status']) voir('heats/'+hid+'/status', fini||st==='live'||st==='timecap'?st:'pending');
     Object.keys(h.lanes).forEach(function(ln){
-      var k=hid+'_'+ln, sc=(SC||{})[k], ch='scores/'+k;
+      var k=hid+'_'+ln, sc=scoreObj(hid,ln), ch='scores/'+k; if(!Object.keys(sc).length) sc=null;
       if(!sc){ if(_lite.env[ch] && _lite.env[ch]!=='null') voir(ch,null); return; }
       if(fini||sc.judgeOk||sc.tkValidated||_lite.raz[hid]||_lite.env[ch]) voir(ch,_liteMince(sc));
     });
@@ -2140,16 +2140,16 @@ function _liteDemarrer(){
 function resetZoneDayHeats(zone){
   var ids=heatsForZone(zone);
   ids.forEach(function(hid){
-    var h=HD[hid]||{};
+    var h=HD[hid]||{}, _run=+h.startTimestamp||0;
     _lite.raz[hid]=1;
-    setStatus(hid,'pending',{startTimestamp:null,countdownTarget:null,curRound:null,roundPhase:null,autoClosed:null,autoClosedTs:null});
+    setStatus(hid,'pending',{startTimestamp:null,countdownTarget:null,curRound:null,roundPhase:null,autoClosed:null,autoClosedTs:null,premierDepart:null,resetRun:_run||h.resetRun||null});
     _wkTimer.clear(zoneState[zone].jtIv);
     zoneState[zone].jtIv=null;
     zoneState[zone].jtHid=null;
     Object.keys(h.lanes||{}).forEach(function(ln){
       var lane=h.lanes[ln];
       if(!lane||!lane.teamName) return;
-      var empty={reps:0,noReps:0,judgeOk:false,heat:parseInt(hid)||hid,lane:parseInt(ln)||ln,teamName:lane.teamName,ts:Date.now(),resetBy:'TKX'};
+      var empty={reps:0,noReps:0,judgeOk:false,heat:parseInt(hid)||hid,lane:parseInt(ln)||ln,teamName:lane.teamName,ts:Date.now(),resetBy:'TKX',resetRun:_run};
       dbRef('scores/'+hid+'_'+ln).set(empty);
       dbRef('heats/'+hid+'/scores/'+ln).set(empty);
     });
@@ -2304,6 +2304,9 @@ function startDay(day){
     },500);
     return;
   }
+  // Signaux de coupure d'une répétition ou d'un ancien lancement : effacés, sinon une zone n'attend plus l'autre.
+  // (seulement si la journée n'a pas encore commencé : en cours de journée ces signaux servent.)
+  if(!Object.keys(HD).some(function(k){ return _heatDay(k)===day&&HD[k]&&HD[k].status==='done'; })) try{ dbRef('system/coupureSync').once('value').then(function(s){ Object.keys(s.val()||{}).forEach(function(k){ if(k.indexOf('d'+day+'_')===0) dbRef('system/coupureSync/'+k).remove(); }); }).catch(function(){}); }catch(e){}
   AUTO=true;
   [1,2].forEach(function(z){
     _wkTimer.clear(zoneState[z].timerIv);
@@ -2709,6 +2712,12 @@ function applyUrgence(){
   // ★ Filet de sécurité : sauvegarde automatique de la base (sans confirmation).
   _tkAutoBackup('gel');
 }
+/* Reprise après un arrêt : le départ est décalé, mais c'est le MÊME passage. On garde l'heure du premier
+   départ, sinon un juge qui recharge sa page croyait à un nouveau heat et repartait de 0. */
+function _decaleDepart(hid,h,ms){
+  var d=parseInt(h.startTimestamp,10);
+  dbRef('heats/'+hid).update({premierDepart:+h.premierDepart||d,startTimestamp:d+ms});
+}
 function resumeUrgence(){
   // ★ déjà repris (double clic, 2 écrans TK, décompte en cours) : ne pas décaler le départ une 2e fois
   if(!urgence.active) return;
@@ -2720,7 +2729,7 @@ function resumeUrgence(){
     Object.keys(HD||{}).forEach(function(hid){
       var h = HD[hid]; if(!h) return;
       if(String(h.status||'')==='live' && h.startTimestamp){
-        dbRef('heats/'+hid+'/startTimestamp').set(parseInt(h.startTimestamp,10)+pausedMs);
+        _decaleDepart(hid,h,pausedMs);
       }
     });
   }
@@ -2789,7 +2798,7 @@ function resumeCountdown(cdSecs){
     if(shiftMs > 1500){
       Object.keys(HD||{}).forEach(function(hid){
         var h=HD[hid]; if(h && String(h.status||'')==='live' && h.startTimestamp)
-          dbRef('heats/'+hid+'/startTimestamp').set(parseInt(h.startTimestamp,10)+shiftMs);
+          _decaleDepart(hid,h,shiftMs);
       });
     }
     dbRef('system/urgence').set({active:false,ts:serverNow(),token:'foc2026zk'});
@@ -3231,7 +3240,7 @@ function launchHeatDirectAt(zone,hid,ts){
   ts = Math.round(ts / 1000) * 1000;
   _tkSessionActive=true; // ★ FIX AUTO-START : un heat est lancé → session active
   zoneState[zone].selected=hid;
-  setStatus(hid,'live',{startTimestamp:ts,countdownTarget:ts,curRound:1,roundPhase:'work',_src:'tkx'});
+  setStatus(hid,'live',{startTimestamp:ts,countdownTarget:ts,curRound:1,roundPhase:'work',premierDepart:null,_src:'tkx'});
   dbRef('system/interheat/'+zone).set({active:false,zone:zone,ts:ts});
   dbRef('system/countdown/z'+zone).set({active:false,zone:zone,ts:ts});
   dbRef('system/countdown').set({active:false,zone:zone,ts:ts});
@@ -3275,7 +3284,7 @@ function launchHeat(zone,hid){
     zoneState[zone].counting=false;
     zoneState[zone]._timerTs=0;
     zoneState[zone]._timerHid='';
-    setStatus(hid,'live',{startTimestamp:ts,countdownTarget:ts,curRound:1,roundPhase:'work',_src:'tkx'});
+    setStatus(hid,'live',{startTimestamp:ts,countdownTarget:ts,curRound:1,roundPhase:'work',premierDepart:null,_src:'tkx'});
     dbRef('system/countdown/z'+zone).update({active:false});
     dbRef('system/countdown').update({active:false});
     /* ★ SONS RETIRÉS : seul l'appel juge garde un son */
@@ -3402,7 +3411,7 @@ function launchBothZones(){
     if(urgence && urgence.active){ return; }  // ★ URGENCE : lancement sync annulé
     [1,2].forEach(function(z){
       var hid = z===1?h1id:h2id;
-      setStatus(hid,'live',{startTimestamp:ts_go,countdownTarget:ts_go,curRound:1,roundPhase:'work',_src:'tkx_sync'});
+      setStatus(hid,'live',{startTimestamp:ts_go,countdownTarget:ts_go,curRound:1,roundPhase:'work',premierDepart:null,_src:'tkx_sync'});
       dbRef('system/countdown/z'+z).update({active:false});
       zoneState[z].ihRem=null;
       var hh=HD[hid]||{};
@@ -3672,7 +3681,11 @@ function _zoneTransitionIdx(zone, wodName, day){
 }
 function _otherZoneHasTransition(otherZone, idx, day){
   if(idx<=0) return false;
-  return _zoneWodSequence(otherZone, day).length >= idx;
+  var seq=_zoneWodSequence(otherZone, day); if(seq.length<idx) return false;
+  // ★ N'attendre l'autre zone que si ELLE AUSSI a une coupure à ce rang : sinon elle enchaîne sans
+  //   jamais donner le signal, et cette zone restait « ATTENTE ZONE » pour toujours.
+  return Object.keys(HD).some(function(k){ var h=HD[k]||{}, w=h.wodInfo||{}; if(!zoneMatches(h,otherZone)||_heatDay(k)!==day||w.nom!==seq[idx-1]) return false;
+    var L=(typeof WD!=='undefined'&&WD[String(w.id!=null?w.id:h.wodId)])||{}; return (parseInt(L.coupureApres,10)||parseInt(w.coupureApres,10)||0)>0; });
 }
 function _heatDay(hid){
   var h=HD[hid]||{};
@@ -3857,7 +3870,7 @@ function zoneForceDone(zone){
   tkLog('FORCE','Heat '+hid+' Z'+zone+' forcé DONE','warn');
   zoneDone(zone);
 }
-function zoneReset(zone){var hid=currentHeat(zone)||zoneSelectedHeat(zone); if(!hid)return; var h=HD[hid]||{}; setStatus(hid,'pending',{startTimestamp:null,countdownTarget:null,curRound:null,roundPhase:null}); Object.keys(h.lanes||{}).forEach(function(ln){var lane=h.lanes[ln]; if(!lane||!lane.teamName)return; var empty={reps:0,noReps:0,judgeOk:false,heat:parseInt(hid)||hid,lane:parseInt(ln)||ln,teamName:lane.teamName,ts:Date.now(),resetBy:'TKX'}; dbRef('scores/'+hid+'_'+ln).set(empty); dbRef('heats/'+hid+'/scores/'+ln).set(empty);});}
+function zoneReset(zone){var hid=currentHeat(zone)||zoneSelectedHeat(zone); if(!hid)return; var h=HD[hid]||{}, _run=+h.startTimestamp||0; _lite.raz[hid]=1; setStatus(hid,'pending',{startTimestamp:null,countdownTarget:null,curRound:null,roundPhase:null,premierDepart:null,resetRun:_run||h.resetRun||null}); Object.keys(h.lanes||{}).forEach(function(ln){var lane=h.lanes[ln]; if(!lane||!lane.teamName)return; var empty={reps:0,noReps:0,judgeOk:false,heat:parseInt(hid)||hid,lane:parseInt(ln)||ln,teamName:lane.teamName,ts:Date.now(),resetBy:'TKX',resetRun:_run}; dbRef('scores/'+hid+'_'+ln).set(empty); dbRef('heats/'+hid+'/scores/'+ln).set(empty);});}
 function startInterheat(zone, seconds, type, label){
   // ★ Pendant le décompte du matin, aucun inter-heat (un reste de la veille lançait une zone en avance et bloquait l'autre).
   if(_mcdCountdownActive()) return;
@@ -4460,6 +4473,7 @@ function renderCatRank(zone,catName){
     var _type=String(wInfo.wodFormat||wInfo.type||'').toLowerCase();
     var isTime=_type==='fortime'||sf==='time';
     if(_type==='cleanladder') return parseFloat((sc.clLoad!=null?sc.clLoad:sc.load))||0;
+    if(_type==='amrapsteph'&&wInfo.stephAddReps) return parseInt(sc.reps||0,10)||0;
     if(jm==='maxload'||sf==='load') return parseFloat(sc.load)||0;
     if(jm==='ergo'||sf==='dist'||sf==='cal') return parseFloat(sc.dist||sc.ergoVal||sc.distance)||0;
     if(isTime) return parseInt(sc.finalTime||0,10)>0 ? -parseInt(sc.finalTime,10) : (parseInt(sc.reps||0,10)>0 ? -1000000+parseInt(sc.reps,10) : -2000000);
@@ -4909,7 +4923,8 @@ function tkOk(hid,ln){
   _tkValide(hid,ln,scoreObj(hid,ln),function(sc){
     sc.judgeOk=true; sc.tkValidated=true; delete sc.tkAutoValidated; sc._src='tkx';
     sc._priority=Math.max(100,parseInt(sc._priority||0,10)||0); sc.tkTs=Date.now(); sc.teamName=lane.teamName||sc.teamName||'';
-    var n=normalizeFortimeScore(hid,ln,sc,h,lane,serverNow()); return n.changed?n.sc:sc;
+    if(isFortimeWod(h.wodInfo)&&!((parseInt(sc.finalTime||0,10)||0)>0)) sc.timecap=true;   // pas fini : jamais de temps inventé
+    return sc;
   },true);
 }
 function refreshAll(){

@@ -3753,6 +3753,7 @@ function startJudge(){
   $('j-nr-count').textContent='0'; $('j-norep').style.display='none';
   var tb=$('btn-tb'); if(tb){tb.className='btn-tb';tb.innerHTML='🎯<br>TB';tb.style.display='none';}
   if(isReps) updateDisplay();
+  try{ _reprendLocal(); }catch(e){ console.warn('reprise locale:',e&&e.message); }
   refreshJudgeLockUI();
 
   clearInterval(timerIv);
@@ -5159,7 +5160,7 @@ function validate(ergoVal){
           if(_ci) _ci.placeholder='ex : 520';
         }
       })();
-      show('s-amrapsteph-cal');
+      show('s-amrapsteph-cal'); _bikeNote();
       setTimeout(function(){ try{ _ci&&_ci.focus(); }catch(e){} }, 120);
     }catch(e){ console.warn('amrapsteph cal modal:',e); }
     return;
@@ -5202,6 +5203,7 @@ function validate(ergoVal){
     }
   }
   done=true; clearInterval(timerIv); clearInterval(tbIv); dismissTB(); clearJudgePostHeatWindow(); refreshJudgeLockUI();
+  var _repsDernierTour=parseInt(emomRoundReps||0,10)||0;   // lu AVANT la remise à 0 ci-dessous (sinon la distance du dernier tour était jetée)
   // ★ FIX AFFICHAGE EMOM : flush du DERNIER round dans l'historique.
   //   Le chrono s'arrête sans transition après le dernier round, donc ses reps
   //   restaient dans emomRoundReps sans jamais devenir une puce. On le pousse ici.
@@ -5225,7 +5227,7 @@ function validate(ergoVal){
   //   tour serait perdue. Même règle : gardée seulement si les snatch du tour sont bouclés.
   if(_isEcCondWod() && _pendingDist!=null){
     var _tgtFin=_snatchTargetThisRound();
-    var _doneFin=(parseInt(emomRoundReps||0,10)||0);
+    var _doneFin=_repsDernierTour;
     if(_tgtFin>0 && _doneFin>=_tgtFin){ _ecValues.push(_pendingDist); }
     _pendingDist=null;
     try{ ecRefresh(); }catch(_e){}
@@ -5374,6 +5376,7 @@ function validate(ergoVal){
 function amrapStephSubmitCal(){
   var _raw=$('amrapsteph-cal-inp'); var v=parseFloat(String((_raw&&_raw.value)||'').replace(',','.'));
   if(!isFinite(v)||v<0){ if(_raw){ _raw.focus(); } toast('Saisis les calories de l\'echobike'); return; }
+  _bikeOubli();
   _ecValues=[v];                 // valeur UNIQUE (remplace, pas de cumul par tour)
   _amrapStephCalDone=true;
   try{ vib([60,40,120]); }catch(e){}
@@ -5415,7 +5418,7 @@ function forceAmrapStephCal(){
       if(_d) _d.innerHTML='Saisis la <b>distance en mètres</b> affichée sur l\'echobike en fin de WOD, puis valide. Une seule valeur.';
       if(_uL) _uL.textContent='MÈTRES'; if(_ci) _ci.placeholder='ex : 520';
     }
-    show('s-amrapsteph-cal');
+    show('s-amrapsteph-cal'); _bikeNote();
     setTimeout(function(){ try{ _ci&&_ci.focus(); }catch(e){} }, 120);
   }catch(e){ console.warn('forceAmrapStephCal:',e); }
 }
@@ -6346,8 +6349,11 @@ function _judgeRestoreThenStart(runTs){
   //   listener permanent) et on prend le plus pertinent, le PLAT primant car il porte le live.
   var _flatRef  = db.ref('scores/'+FB_HEAT_ID+'_'+FB_LANE);
   var _nestRef  = db.ref('heats/'+FB_HEAT_ID+'/scores/'+FB_LANE);
-  var _finish=function(flat, nested){
+  var _finish=function(flat, nested, premier){
     var restored=false;
+    // Heat arrêté puis repris : même passage, départ décalé → un score du premier départ reste valable.
+    premier=+premier||0; window._premierDepart=premier;
+    [flat,nested].forEach(function(s){ if(s&&premier&&(+s.runTs||0)>=premier&&(+s.runTs||0)<runTs) s.runTs=runTs; });
     try{
       var rec=_pickRestoreRecord(flat, nested, runTs);
       restored=_judgeRestoreFromScore(rec, runTs);
@@ -6364,8 +6370,9 @@ function _judgeRestoreThenStart(runTs){
   // Lecture parallèle des deux nœuds ; si l'un échoue, on repart sur l'autre (fail-open).
   Promise.all([
     _flatRef.once('value').then(function(s){return s.val();}).catch(function(){return null;}),
-    _nestRef.once('value').then(function(s){return s.val();}).catch(function(){return null;})
-  ]).then(function(vals){ _finish(vals[0], vals[1]); })
+    _nestRef.once('value').then(function(s){return s.val();}).catch(function(){return null;}),
+    db.ref('heats/'+FB_HEAT_ID+'/premierDepart').once('value').then(function(s){return s.val();}).catch(function(){return null;})
+  ]).then(function(vals){ _finish(vals[0], vals[1], vals[2]); })
    .catch(function(){ startJudgeReal(); });
 }
 
@@ -6991,8 +6998,18 @@ function _prioEnPlace(s){
   return p;
 }
 /* Envoi d'un score : n'écrase jamais plus fort que lui. Résultat : {ok, garde:score conservé}. */
+/* Heat recommencé depuis : ce score appartient à l'ancien passage, il ne doit pas revenir. */
+function _perime(resetRun,sc){ var r=+(sc&&sc.runTs)||0; return !!(r&&(+resetRun||0)>=r); }
+function _heatRecommence(h){
+  toast('🔁 Ce heat a été recommencé : ton ancien score est effacé, recompte','#FF8A00',7000);
+  if(String(FB_HEAT_ID)!==String(h)) return;
+  db.ref('heats/'+h).once('value').then(function(s){ var x=s.val()||{}; if(String(FB_HEAT_ID)!==String(h)) return;
+    _scoreValidated=false; done=false; totalReps=0; noReps=0; moveIdx=0; moveReps=0; currentRound=1; tbTs=0; _tbCaptured=[];
+    HEAT_STATUS=x.status||'pending'; HEAT_START_TS=x.startTimestamp||null; startTs=HEAT_START_TS||startTs;
+    if(HEAT_STATUS==='live'&&HEAT_START_TS) _judgeRestoreThenStart(HEAT_START_TS); else show('s-wait'); }).catch(function(){});
+}
 function _envoieScore(item){
-  var pr=parseInt(item.sc&&item.sc._priority,10)||0;
+  var pr=parseInt(item.sc&&item.sc._priority,10)||0, vieux=false;
   var garde=function(ref){ return ref.transaction(function(cur){
     if(_prioEnPlace(cur)>pr) return undefined;   // garder la valeur en place
     return item.sc;
@@ -7002,8 +7019,12 @@ function _envoieScore(item){
     var cur=s.val(); if(_prioEnPlace(cur)>pr) return {committed:false,snapshot:s};
     return ref.set(item.sc).then(function(){ return {committed:true,snapshot:s}; });
   }); };
-  return garde(db.ref('scores/'+item.path)).then(function(r){
-    if(!r.committed) return {ok:false,garde:(r.snapshot&&r.snapshot.val())||{}};
+  var hid=item.path.slice(0,item.path.lastIndexOf('_'));
+  return db.ref('heats/'+hid+'/resetRun').once('value').then(function(s){
+    if(_perime(s.val(),item.sc)){ vieux=true; return {committed:false}; }
+    return garde(db.ref('scores/'+item.path));
+  }).then(function(r){
+    if(!r.committed) return {ok:false,vieux:vieux,garde:(r.snapshot&&r.snapshot.val())||{}};
     // Le live (80) ne va QUE dans scores/ (encombrement) ; un score FINAL met aussi heats/ à jour.
     if(pr<90||!item.hpath) return {ok:true};
     return garde(db.ref('heats/'+item.hpath)).then(function(){ return {ok:true}; });
@@ -7042,6 +7063,7 @@ function _flushQueue(){
       if(r.ok){
         if(final&&ici) _setDoneConfirm(item.direct?'confirmed':'confirmed-synced');
         if(!item.direct) toast('📶 Score synchronisé ✓','#00E5A0');
+      } else if(final&&r.vieux){ _heatRecommence(item.path.slice(0,item.path.lastIndexOf('_')));
       } else if(final){
         var d=_scoreCourt(r.garde);
         if(ici) _setDoneConfirm('refused',d);
@@ -7091,9 +7113,10 @@ function saveSession(){
 }
 function _countKey(){ return 'foc-judge-count-'+(FB_HEAT_ID||'?')+'-'+(FB_LANE||'?'); }
 function saveCount(){
-  if(!REAL_MODE || !SC || done) return;
+  if(!REAL_MODE || !SC || done || window._cptPret!==_countKey()) return;   // pas avant la reprise : on écraserait la sauvegarde avec des zéros
   try{
     localStorage.setItem(_countKey(), JSON.stringify({
+      runTs:parseInt(HEAT_START_TS||startTs||0,10)||0, ml:mlAttempts, cl2:(typeof _isCL2==='function'&&_isCL2())?_cl2:null,
       moveIdx:moveIdx, moveReps:moveReps, totalReps:totalReps, noReps:noReps, currentRound:currentRound,
       emomRound:(typeof emomRound!=='undefined'?emomRound:1),
       emomRoundReps:(typeof emomRoundReps!=='undefined'?emomRoundReps:0),
@@ -7108,6 +7131,50 @@ function saveCount(){
     }));
   }catch(e){}
 }
+/* ★ REPRISE APRÈS RECHARGEMENT, en plein heat : ce que le serveur ne sait pas rendre (barres du Clean
+   Ladder, essais du Max Load, tour en cours d'un EMOM / Death By, distances du bike ou du ski).
+   Seulement pour le MÊME départ de heat, et si ce téléphone en sait au moins autant que le serveur. */
+function _reprendLocal(){
+  var c=null; try{ c=JSON.parse(localStorage.getItem(_countKey())||'null'); }catch(e){}
+  window._cptPret=_countKey();
+  var run=parseInt(HEAT_START_TS||startTs||0,10)||0;
+  var cr=c?(+c.runTs||0):0, pd=+window._premierDepart||0;
+  if(!c||!run||!(cr===run||(pd&&cr>=pd&&cr<run))||done) return;
+  var n=function(v){ v=parseFloat(v); return isFinite(v)&&v>=0?v:0; };
+  if(n(c.totalReps)<(totalReps||0)) return;
+  if(Array.isArray(c.ml)&&c.ml.length){ mlAttempts=c.ml.map(function(a){ return {kg:n(a&&a.kg),ok:!!(a&&a.ok)}; }); try{ renderAttempts(); }catch(e){} }
+  if(_isCL2()&&c.cl2&&c.cl2.barres&&c.cl2.nbStations===_cl2.nbStations&&c.cl2.nbBarres===_cl2.nbBarres){
+    ['station','barres','bonus','bonusOpen','cumul','pendingBarre','lastJudged','eliminated','dead'].forEach(function(k){ if(c.cl2[k]!==undefined) _cl2[k]=c.cl2[k]; });
+    _clOut=c.clOut===true; _clLoad=c.clLoad!=null?n(c.clLoad):null; try{ cl2Recompute(); cl2Render(); }catch(e){} }
+  totalReps=n(c.totalReps); noReps=n(c.noReps); moveReps=n(c.moveReps); currentRound=Math.max(1,n(c.currentRound));
+  moveIdx=Math.min(n(c.moveIdx),Math.max(0,((SC&&SC.moves)||[]).length-1));
+  if(SC.fmt==='emom'||SC.fmt==='interval'){ emomRound=Math.max(1,n(c.emomRound)); emomRoundReps=n(c.emomRoundReps); emomTotalReps=n(c.emomTotalReps); emomRoundHistory=(c.emomRoundHistory||[]).map(n); _dbOut=c.dbOut===true; }
+  if(Array.isArray(c.ecValues)&&c.ecValues.length>=((_ecValues||[]).length)) _ecValues=c.ecValues.map(n);
+  _pendingDist=c.pendingDist!=null?n(c.pendingDist):null;
+  try{ updateDisplay(); }catch(e){} try{ updateEmomDisplay(); }catch(e){} try{ ecRefresh(); }catch(e){}
+  try{ if(typeof pushScoreLive==='function') pushScoreLive(); }catch(e){}
+}
+setInterval(function(){ if(HEAT_STATUS==='live'&&_currentScreen==='s-judge') saveCount(); },2000);
+
+/* ★ SCORE DU BIKE PAS ENCORE SAISI : gardé sur le téléphone. Si la page se recharge à ce moment, on le redemande. */
+function _bikeNote(){ try{ localStorage.setItem('foc-judge-bike',JSON.stringify({h:FB_HEAT_ID,l:FB_LANE,team:(SC&&SC.team)||'',run:parseInt(HEAT_START_TS||startTs||0,10)||0,reps:totalReps||0,nr:noReps||0,add:!!(SC&&SC.stephAddReps),
+  u:/cal/i.test($('amrapsteph-cal-unit').textContent)?'cal':'m',p:FB_JUGE_PRENOM,n:FB_JUGE_NOM,tb:tbTs||0,tbs:_tbPushArr(),ts:Date.now()})); }catch(e){} }
+function _bikeOubli(){ try{ localStorage.removeItem('foc-judge-bike'); }catch(e){} var o=$('bike-reprise'); if(o) o.remove(); }
+function _bikeReprise(){
+  var b=null; try{ b=JSON.parse(localStorage.getItem('foc-judge-bike')||'null'); }catch(e){}
+  if(!b||!b.h||Date.now()-b.ts>10800000||_currentScreen==='s-amrapsteph-cal'||$('bike-reprise')) return;
+  var o=document.createElement('div'); o.id='bike-reprise'; o.style.cssText='position:fixed;inset:0;z-index:99999;background:#0B1020;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-family:var(--fc)';
+  o.innerHTML='<div style="font-size:54px">🚴</div><div style="font-size:24px;font-weight:900">Score du bike à saisir</div><div style="font-size:17px;font-weight:700">'+escH(b.team||'Équipe')+' · '+b.reps+' reps comptées</div><div style="font-size:15px;color:#C9D3E6">La page s’est rechargée avant la saisie. Entre '+(b.u==='cal'?'les calories':'la distance en mètres')+'.</div>'
+    +'<input id="bike-reprise-inp" type="number" min="0" inputmode="numeric" style="width:100%;max-width:320px;padding:16px;border-radius:14px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.08);color:#fff;font-size:36px;text-align:center">'
+    +'<button id="bike-reprise-ok" style="width:100%;max-width:320px;padding:18px;border:0;border-radius:14px;background:#00E5A0;color:#06281C;font-size:19px;font-weight:900">Valider</button><button id="bike-reprise-non" style="background:none;border:0;color:#C9D3E6;font-size:15px;padding:10px">Je n’ai pas le chiffre</button>';
+  document.body.appendChild(o);
+  $('bike-reprise-non').onclick=_bikeOubli;
+  $('bike-reprise-ok').onclick=function(){ var v=parseFloat(String($('bike-reprise-inp').value).replace(',','.')); if(!isFinite(v)||v<0){ $('bike-reprise-inp').focus(); return; }
+    var sc={reps:b.add?b.reps+v:v,dist:v,ergoVal:v,ecValues:[v],finalTime:0,load:0,noReps:b.nr,heat:b.h,lane:b.l,heatNum:parseInt(String(b.h).replace(/\D/g,''))||0,laneNum:parseInt(b.l)||0,teamName:b.team,judgePrenom:b.p,judgeName:(b.p||'')+' '+(b.n||''),judgeOk:true,tiebreak:b.tb||0,tiebreaks:b.tbs||[],runTs:b.run,_src:'judge',_priority:90,ts:Date.now()};
+    if(b.add){ sc.stephReps=b.reps; sc.stephCals=v; }
+    _enqueueScore(b.h+'_'+b.l,b.h+'/scores/'+b.l,sc,false); _bikeOubli(); if(_isOnline) _flushQueue(); else toast('📴 Hors ligne — score gardé, envoi au retour du réseau','#FF8A00',5000); };
+}
+window.addEventListener('load',function(){ setTimeout(_bikeReprise,1500); });
 function restoreCountIfNeeded(){
   // À rappeler une fois le heat chargé. Restaure le comptage si on retrouve un état récent
   //   pour CE heat + CETTE lane (même clé), datant de moins de 6h.

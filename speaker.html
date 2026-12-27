@@ -330,6 +330,8 @@ body{display:flex;flex-direction:column}
 var SPEAKER_KEY = 'foc2026speaker';
 
 // ── Sync horloge serveur (même offset que tk9delta) ──
+/* Deux copies d'un score : la plus forte gagne, puis la plus récente ; un heat remis à zéro efface tout. */
+function _scFort(a,b){ if(!a||!b||b.resetBy) return b||a||{}; var p=parseInt(a._priority,10)||(a.judgeOk?70:10), q=parseInt(b._priority,10)||(b.judgeOk?70:10); return p>q?Object.assign({},b,a):Object.assign({},a,b); }
 var _serverTimeOffset = 0;
 function serverNow(){ return Date.now() + _serverTimeOffset; }
 
@@ -1027,8 +1029,7 @@ function initSpeaker(){
           var ln=k.replace(hid+'_','');
           if(!zState[z].scores) zState[z].scores={};
           // Fusionner avec le score existant de la lane
-          var prev=zState[z].scores[ln]||{};
-          zState[z].scores[ln]=Object.assign({},prev,sc);
+          zState[z].scores[ln]=_scFort(zState[z].scores[ln],sc);
           checkScoreAlerts(z, zState[z].scores);   // ★ alertes (reprises du listener heats/scores supprimé)
           renderZone(z);
         }
@@ -1045,7 +1046,7 @@ function initSpeaker(){
           if(k.indexOf(hid+'_')===0){
             var ln=k.replace(hid+'_','');
             if(!zState[z].scores) zState[z].scores={};
-            zState[z].scores[ln]=Object.assign({},zState[z].scores[ln]||{},sc);
+            zState[z].scores[ln]=_scFort(zState[z].scores[ln],sc);
             checkScoreAlerts(z, zState[z].scores);   // ★ alertes
             renderZone(z);
           }

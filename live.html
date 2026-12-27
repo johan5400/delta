@@ -1155,13 +1155,14 @@ function scoreVal(sc,w){
   if(isT) return sc.finalTime>0?(1000000-sc.finalTime):(parseInt(sc.reps)||0);
   return parseInt(sc.reps)||0;
 }
+function _scFort(a,b){ if(!a||!b) return a||b||null; if(a.resetBy&&!b.resetBy&&(+a.ts||0)>(+b.ts||0)) return a; if(b.resetBy&&!a.resetBy&&(+b.ts||0)>(+a.ts||0)) return b; var p=parseInt(a._priority,10)||(a.judgeOk?70:10), q=parseInt(b._priority,10)||(b.judgeOk?70:10); return p!==q?(p>q?a:b):((+b.ts||0)>(+a.ts||0)?b:a); }
 function getSc(hid,h,ln){
   h=h||{};
   var SCO=SCORES||{};                               // ★ garde : SCORES peut être null transitoirement
   var hS=(HEATS&&HEATS[hid]&&HEATS[hid].scores)||h.scores||{};
   var lnS=String(ln), lnI=parseInt(ln)||0;
   // Chercher dans HEATS scores d'abord
-  var sc=hS[lnS]||hS[lnI]||hS[ln]||null;
+  var sc=_scFort(hS[lnS]||hS[lnI]||null, SCO[hid+'_'+lnS]||SCO[hid+'_'+lnI]||null);
   if(sc) return sc;
   // Chercher dans SCORES avec le hid exact (string)
   sc=SCO[hid+'_'+lnS]||SCO[hid+'_'+lnI]||null;
@@ -3886,7 +3887,8 @@ function buildWodClassement(h, catFilter){
       var sc=getSc(k,hh,ln); if(!(sc.judgeOk===true||sc.judgeOk===1))return;
       var sf2=String((ww.scoreType||ww.scoreFinale)||'').toLowerCase();
       var v;
-      if(ww.judgeMode==='maxload'||sf2==='load') v=parseFloat(sc.load)||0;
+      if(String(ww.wodFormat||'').toLowerCase()==='amrapsteph'&&ww.stephAddReps) v=parseInt(sc.reps,10)||0;
+      else if(ww.judgeMode==='maxload'||sf2==='load') v=parseFloat(sc.load)||0;
       else if(ww.judgeMode==='ergo'||sf2==='dist'||sf2==='cal') v=parseFloat(sc.ergoVal||sc.dist||sc.distance)||0;
       else if(String((ww.wodFormat)||'').toLowerCase()==='fortime'||sf2==='time'){
         // ★ Finisher (finalTime>0) devant ; timecap (reps seulement) derrière les finishers ;
@@ -4062,7 +4064,8 @@ function _genCumulativeRanks(heatKeys, catFilter){
       var sc=getSc(k,hh,ln); if(!(sc.judgeOk===true||sc.judgeOk===1))return;
       var sf2=String((ww.scoreType||ww.scoreFinale)||'').toLowerCase();
       var v;
-      if(ww.judgeMode==='maxload'||sf2==='load') v=parseFloat(sc.load)||0;
+      if(String(ww.wodFormat||'').toLowerCase()==='amrapsteph'&&ww.stephAddReps) v=parseInt(sc.reps,10)||0;
+      else if(ww.judgeMode==='maxload'||sf2==='load') v=parseFloat(sc.load)||0;
       else if(ww.judgeMode==='ergo'||sf2==='dist'||sf2==='cal') v=parseFloat(sc.ergoVal||sc.dist||sc.distance)||0;
       else if(String((ww.wodFormat)||'').toLowerCase()==='fortime'||sf2==='time'){
         if(sc.finalTime>0) v=-parseInt(sc.finalTime);
@@ -4481,7 +4484,7 @@ if(db){
     var ln=String(v.lane);
     if(!HEATS[hid]) HEATS[hid]={};
     if(!HEATS[hid].scores) HEATS[hid].scores={};
-    HEATS[hid].scores[ln]=v;
+    HEATS[hid].scores[ln]=_scFort(HEATS[hid].scores[ln],v);
   }
   clearTimeout(_d);_d=setTimeout(scheduleRender,120);
 }

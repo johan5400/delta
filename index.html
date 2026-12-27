@@ -27024,6 +27024,8 @@ async function generateAndPublishAll(){
     'system/interheat':null,
     'system/morningCountdown':null,
     'system/zoneSync':null,
+    'system/coupureSync':null,
+    'system/resumeCountdown':null,
     'system/tkAlert':null,
     'system/headJugeCall':null,
     'system/urgence':null,
@@ -27269,7 +27271,7 @@ function _anBool(v){return v===true||v===1||v==='true'||v==='1';}
 function _anCfPts(r){var g=[100,95,90,85,80,75,70,65,60,55,50,45,40,35,30,25,20,15,10,0];return (r>=1&&r<=g.length)?g[r-1]:0;}
 function _anScoreVal(sc,w){sc=sc||{};w=w||{};var sf=(w.scoreFinale||w.scoreType||'').toLowerCase();var jm=(w.judgeMode||'').toLowerCase();var isT=(w.wodFormat||'').toLowerCase()==='fortime'||sf==='time';if((w.wodFormat||'').toLowerCase()==='amrapsteph'&&w.stephAddReps)return parseInt(sc.reps||0,10)||0;if(jm==='maxload'||sf==='load')return parseFloat(sc.load)||0;if(jm==='ergo'||sf==='dist'||sf==='cal')return parseFloat(sc.dist||sc.ergoVal||sc.distance)||0;if(isT)return parseInt(sc.finalTime||0,10)>0 ? -parseInt(sc.finalTime,10) : (parseInt(sc.reps||0,10)>0 ? -1000000+parseInt(sc.reps,10) : -2000000);return parseInt(sc.reps||0,10)||0;}
 function _anFmtSc(sc,w){sc=sc||{};w=w||{};var sf=(w.scoreFinale||w.scoreType||'').toLowerCase();var jm=(w.judgeMode||'').toLowerCase();var isT=(w.wodFormat||'').toLowerCase()==='fortime'||sf==='time';if((w.wodFormat||'').toLowerCase()==='amrapsteph'&&w.stephAddReps){var _tot=parseInt(sc.reps||0,10)||0;var _cal=(sc.stephCals!=null)?(parseInt(sc.stephCals,10)||0):(parseFloat(sc.dist||sc.ergoVal||sc.distance)||0);var _rep=(sc.stephReps!=null)?(parseInt(sc.stephReps,10)||0):(_tot-_cal);if(_tot>0&&_cal>0)return _rep+' rep + '+_cal+' cal = '+_tot;return _tot+' pts';}if(jm==='maxload'||sf==='load')return (parseFloat(sc.load)||0)+' kg';if(jm==='ergo'||sf==='dist'||sf==='cal')return (parseFloat(sc.dist||sc.ergoVal||sc.distance)||0)+(sf==='cal'?' cal':(' '+(sc.ergoUnit||'m')));if(isT&&parseInt(sc.finalTime||0,10)>0)return _anFmtTime(sc.finalTime);if(parseInt(sc.reps||0,10)>0)return parseInt(sc.reps,10)+' reps';return '—';}
-function _anHasRaw(sc){sc=sc||{};return parseInt(sc.reps||0,10)>0||parseInt(sc.finalTime||0,10)>0||parseFloat(sc.load||0)>0||parseFloat(sc.dist||sc.distance||0)>0;}
+function _anHasRaw(sc){sc=sc||{};return parseInt(sc.reps||0,10)>0||parseInt(sc.finalTime||0,10)>0||parseFloat(sc.load||0)>0||parseFloat(sc.dist||sc.ergoVal||sc.distance||0)>0;}
 function _anEsc(s){return (typeof escHtml==='function')?escHtml(s):String(s==null?'':s);}
 
 async function buildAnalysisData(){
@@ -27291,12 +27293,16 @@ async function buildAnalysisData(){
     Object.keys(h.lanes||{}).forEach(function(ln){
       var lane=h.lanes[ln]; if(!lane||(!lane.teamName&&!lane.nom&&!lane.name&&!lane.teamNom)) return;
       var tname=lane.teamName||lane.nom||lane.name||lane.teamNom;
+      var key=(lane.isGuest&&lane.teamCatName?lane.teamCatName:cname)+'__z'+zone;
+      if(!cats[key]) cats[key]={key:key,name:lane.teamCatName,zone:zone,teams:{},wodOrder:[],_seen:{}};
+      if(!cats[key]._seen[wname]){cats[key]._seen[wname]=ord;cats[key].wodOrder.push(wname);}
       if(!cats[key].teams[tname]) cats[key].teams[tname]={name:tname,entries:[]};
       var hidNum=parseInt(String(hid).replace(/\D/g,''),10)||0;
-      var sc=(h.scores&&h.scores[ln])||(h.scores&&h.scores[String(ln)])||scores[hid+'_'+ln]||scores[hidNum+'_'+ln]||{};
+      var sc=_hsGetSc(hid,h,ln,scores)||{};
       cats[key].teams[tname].entries.push({sc:sc,wod:wname,wodInfo:h.wodInfo||{},heatStatus:h.status||'pending',judgeOk:_anBool(sc.judgeOk),hasRaw:_anHasRaw(sc)});
     });
   });
+  Object.keys(cats).forEach(function(k){ if(!Object.keys(cats[k].teams).length) delete cats[k]; });
   Object.keys(cats).forEach(function(key){
     var cat=cats[key];
     cat.wodOrder.sort(function(a,b){return cat._seen[a]-cat._seen[b];});
@@ -27670,7 +27676,7 @@ async function renderClassementTK(){
     }
     function hasRawScore(sc){
       sc=sc||{};
-      sc=sc||{}; return parseInt(sc.reps||0,10)>0||parseInt(sc.finalTime||0,10)>0||parseFloat(sc.load||0)>0||parseFloat(sc.dist||sc.distance||0)>0;
+      sc=sc||{}; return parseInt(sc.reps||0,10)>0||parseInt(sc.finalTime||0,10)>0||parseFloat(sc.load||0)>0||parseFloat(sc.dist||sc.ergoVal||sc.distance||0)>0;
     }
     function teamDisplayName(lane, ln){
       return (lane&& (lane.teamName||lane.nom||lane.name||lane.teamNom)) || ('Lane '+ln);
@@ -27700,7 +27706,7 @@ async function renderClassementTK(){
         var tname=teamDisplayName(lane, ln);
         if(!cats[catKey].teams[tname]) cats[catKey].teams[tname]={name:tname,entries:[]};
         var hidNum=parseInt(String(hid).replace(/\D/g,''),10)||0;
-        var sc=(h.scores&&h.scores[ln])||(h.scores&&h.scores[String(ln)])||scores[hid+'_'+ln]||scores[hidNum+'_'+ln]||scores[hid+'_'+parseInt(ln,10)]||{};
+        var sc=_hsGetSc(hid,h,ln,scores)||{};
         cats[catKey].teams[tname].entries.push({
           sc:sc,
           wod:wname,
@@ -28022,7 +28028,6 @@ function _slimHeatForClass(h){
     nh.lanes=L.map(_slimLane);
   }
   // scores imbriqués éventuels (certains heats portent h.scores) → filtrés aussi
-  if(h.scores) nh.scores=_slimScoresMap(h.scores);
   return _stripUndef(nh);   // ★ nettoie les undefined (sinon Firebase rejette l'écriture)
 }
 var _classLiteBusy=false, _classLiteLast=0, _classLitePending=null;
@@ -29102,9 +29107,9 @@ function renderClassementAdmin(heatsData, scoresData){
       if(!effCat.wods[wodId]) { effCat.wods[wodId]={id:wodId,nom:wodNom,info:wodInfo,fmt:wodFmt,ordre:(hj*100)+(parseInt(h.wodOrdreZone,10)||99)}; effCat.wodOrder.push(wodId); }
       if(!effCat.teams[tname]) effCat.teams[tname] = {name:tname, entries:[]};
       var hidNum = parseInt(String(hid).replace(/\D/g,''),10)||0;
-      var sc = (h.scores && (h.scores[ln]||h.scores[String(ln)])) || scoresData[hid+'_'+ln] || scoresData[hidNum+'_'+ln] || {};
+      var sc=_hsGetSc(hid,h,ln,scoresData)||{};
       var heatClosed = h.status==='done'||h.status==='timecap';
-      var hasRaw = parseInt(sc.reps||0,10)>0 || parseInt(sc.finalTime||0,10)>0 || parseFloat(sc.load||0)>0 || parseFloat(sc.dist||sc.distance||0)>0;
+      var hasRaw = parseInt(sc.reps||0,10)>0 || parseInt(sc.finalTime||0,10)>0 || parseFloat(sc.load||0)>0||parseFloat(sc.dist||sc.ergoVal||sc.distance||0)>0;
       effCat.teams[tname].entries.push({
         hid:hid, ln:ln,
         sc:sc, wod:wodId, wodNom:wodNom, wodInfo:wodInfo, wodFmt:wodFmt,
@@ -33507,7 +33512,7 @@ async function renderClassementModal(){
       return parseInt(sc.reps||0,10)||0;
     }
     function hasRawScore(sc){
-      sc=sc||{}; return parseInt(sc.reps||0,10)>0||parseInt(sc.finalTime||0,10)>0||parseFloat(sc.load||0)>0||parseFloat(sc.dist||sc.distance||0)>0;
+      sc=sc||{}; return parseInt(sc.reps||0,10)>0||parseInt(sc.finalTime||0,10)>0||parseFloat(sc.load||0)>0||parseFloat(sc.dist||sc.ergoVal||sc.distance||0)>0;
     }
 
     var cats={};
@@ -33530,7 +33535,7 @@ async function renderClassementModal(){
         var tname=lane.teamName;
         if(!cats[cid].teams[tname]) cats[cid].teams[tname]={name:tname,entries:[]};
         var hidNum=parseInt(String(hid).replace(/\D/g,''),10)||0;
-        var sc=(h.scores&&(h.scores[ln]||h.scores[String(ln)]))||scores[hid+'_'+ln]||scores[hidNum+'_'+ln]||{};
+        var sc=_hsGetSc(hid,h,ln,scores)||{};
         var heatClosed=h.status==='done'||h.status==='timecap';
         cats[cid].teams[tname].entries.push({
           sc:sc,wod:wid,wodNom:wname,wodOrdre:h.wodOrdreZone||99,

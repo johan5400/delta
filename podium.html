@@ -305,7 +305,7 @@ function inferFortimeSeconds(sc,wod,h,hid){
   if(!sc) return 0;
   var ft=parseInt(sc.finalTime||0,10)||0;
   if(ft>0) return ft;
-  if(!sc.judgeOk) return 0;
+  return 0;   // pas de temps donné par le juge = pas fini, jamais de temps inventé
   var heat=h||null;
   if(!heat&&hid&&HEATS[hid]) heat=HEATS[hid];
   if(!heat&&sc.heat!=null){
@@ -398,21 +398,28 @@ function scoreDisplay(sc,wod,h,hid){
   if(!sc||!sc.judgeOk)return '—';
   var type=wod.wodFormat||wod.type||'amrap';
   var out='—';
+  // ★ CLEAN LADDER v2 : cumul kg (barre bonus incluse) ; éliminé = cumul partiel marqué.
+  if(type==='cleanladder'){
+    var _clc=(sc.clLoad!=null?sc.clLoad:(sc.load||0))||0;
+    out=_clc+' kg'+(sc.clOut?' · 🛑 terminé':'');
+    return out;
+  }
+  // ★ AMRAP STEPH + additionner : afficher le total combiné (reps + cals) + détail.
   if(String(type).toLowerCase()==='amrapsteph' && wod.stephAddReps){
     var _tot=parseInt(sc.reps||0,10)||0;
     var _dc=(sc.stephReps!=null&&sc.stephCals!=null)?(' ('+(parseInt(sc.stephReps,10)||0)+'r+'+(parseInt(sc.stephCals,10)||0)+'c)'):'';
     return _tot+' reps'+_dc;
   }
-  if(wod.judgeMode==='maxload'||wod.scoreFinale==='load')out=(sc.load||0)+' kg';
-  else if(wod.judgeMode==='ergo')out=(sc.ergoVal||sc.dist||sc.distance||0)+(wod.scoreFinaleUnit||'m');
-  else if(wod.scoreFinale==='dist')out=(sc.dist||sc.distance||0)+' '+(wod.scoreFinaleUnit||'m');
+  var _sfL=String(wod.scoreType||wod.scoreFinale||'').toLowerCase();
+  if(wod.judgeMode==='maxload'||_sfL==='load')out=(sc.load||0)+' kg';
+  else if(wod.judgeMode==='ergo'||_sfL==='dist'||_sfL==='cal')out=(parseFloat(sc.ergoVal||sc.dist||sc.distance)||0)+(_sfL==='cal'?' cal':(' '+(wod.scoreFinaleUnit||'m')));
   else if(type==='fortime'||wod.scoreFinale==='time'){
     var ft=inferFortimeSeconds(sc,wod,h,hid);
     if(ft>0) out=fmt(ft);
     else if(sc.timecap||sc.status==='timecap'||(sc.reps>0&&!sc.finalTime)) out=(sc.reps||0)+' reps (TC)';
     else out='—';
   }
-  else out=(sc.reps||0)+' reps';
+  else out=(sc.reps||0)+' reps'+(sc.dbOut?' · HC':'');
   // ★ Affichage multi-TB
   var tbs=tbArrCl(sc);
   if(tbs.length>0){
@@ -706,7 +713,14 @@ function renderCats(){
 }
 
 /* ============ OUVRIR CÉRÉMONIE POUR UNE CATÉGORIE ============ */
-function openCeremony(cat){
+/* Relit les scores au moment d'ouvrir une catégorie : une correction de dernière minute est prise en compte. */
+function _podiumFrais(){
+  var lu=Promise.all([db.ref('heats').once('value'),db.ref('scores').once('value')]).then(function(r){
+    HEATS=r[0].val()||HEATS; var raw=r[1].val()||{}; SCORES={}; Object.keys(raw).forEach(function(k){ indexScore(k,raw[k]); }); });
+  return Promise.race([lu,new Promise(function(ok){ setTimeout(ok,2500); })]).catch(function(){});
+}
+function openCeremony(cat){ _podiumFrais().then(function(){ _ouvreCeremonie(cat); }); }
+function _ouvreCeremonie(cat){
   CUR_CAT=cat;
   CUR_RANK=totalRanking(cat,SEL_ZONE).teams || [];
   REVEAL=0;

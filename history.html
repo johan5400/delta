@@ -403,6 +403,7 @@ function _loadHistVersioned(){
   var btn = document.getElementById('history-refresh');
   if(btn){ btn.disabled = true; btn.textContent = '⏳...'; }
   _histDetach();
+  var c0 = _histReadCache(); if(_histCacheHasData(c0) && !Object.keys(HEATS||{}).length) _applyHistLite(c0.lite);   // d'abord ce que le téléphone a déjà
   db.ref('classementLite/v').once('value').then(function(vs){
     var v = vs.val();
     var c = _histReadCache();

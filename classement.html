@@ -728,7 +728,7 @@ function inferFortimeSeconds(sc,wod,h,hid){
   if(!sc) return 0;
   var ft=parseInt(sc.finalTime||0,10)||0;
   if(ft>0) return ft;
-  if(!sc.judgeOk) return 0;
+  return 0;   // pas de temps donné par le juge = pas fini, jamais de temps inventé
   var heat=h||null;
   if(!heat&&hid&&HEATS[hid]) heat=HEATS[hid];
   if(!heat&&sc.heat!=null){
@@ -1861,6 +1861,7 @@ function _clsCacheHasData(c){ return !!(c && c.lite && c.lite.heats && Object.ke
   window.__clsCache=function(){ var c=_clsReadCache(); if(_clsCacheHasData(c)&&!Object.keys(HEATS||{}).length) _applyLite(c.lite); };
   function _loadClassVersioned(){ _siOuvert(_chargeVersion); }
   function _chargeVersion(){
+    window.__clsCache();   // d'abord ce que le téléphone a déjà (réseau absent ou lent)
     // 1) Lire UNIQUEMENT la version (quelques octets).
     db.ref('classementLite/v').once('value',function(vs){
       var v=vs.val();

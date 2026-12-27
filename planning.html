@@ -459,6 +459,8 @@ function loadPlanning(){
   var ic=document.getElementById('refIc'); if(ic) ic.style.transform='rotate(360deg)';
   var cache=_readCache();
   var hasCache=_cacheHasData(cache);  // ★ cache valide SEULEMENT s'il contient des heats
+  // Sans réseau, Firebase attend sans fin : on montre d'abord les horaires gardés sur le téléphone.
+  if(hasCache&&!Object.keys(_allHeats||{}).length){ _allHeats=cache.h; _afterPlanningLoaded(ic); }
   // 1) On lit UNIQUEMENT la version (quelques octets), pas tout le planning
   db.ref('planning_public/v').once('value').then(function(snap){
     var v=snap.val();
