@@ -20,6 +20,8 @@ const CORE_FILES_TO_CACHE = [
   './planning.html',
   './superviseur.html',
   './bg-live.jpg',
+  './habillage.css',
+  './habillage.js',
   './boxcrew-log.js',
   './boxcrew-complogo.js',
   './firebase-app-compat.js',

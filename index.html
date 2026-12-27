@@ -494,6 +494,7 @@ window.ensureXlsx = function(timeoutMs){
   });
 };
 </script>
+<link rel="stylesheet" href="./habillage.css">
 </head>
 <body>
 
@@ -950,7 +951,7 @@ function checkPassword(){
     <div class="tab-gr g2"><span class="tab-gr-n">Vérifier</span><div class="tab-gr-b">
       <button class="tab" data-aide="Qui fait quoi : chaque bénévole, par créneau et par poste." onclick="show('planning',this)">📋 Planning</button>
       <button class="tab" data-aide="Pour chaque juge : ses passages, ses pauses et ses coupures." onclick="show('planning-juge',this)">🧑‍⚖️ Planning juge</button>
-      <button class="tab" data-aide="Choisir les heats que chaque head judge supervise." onclick="show('planning-hj',this)">🧑‍⚖️ Planning head judge</button>
+      <button class="tab" data-aide="Choisir les heats que chaque head judge supervise." onclick="show('planning-hj',this)">🧑‍⚖️ Head judge</button>
       <button class="tab" data-aide="Toute la journée d’un coup d’œil, zone par zone." onclick="show('synoptique',this)">🗓 Synoptique</button>
       <button class="tab" data-aide="Le plan du matériel au sol, heat par heat. S’ouvre en plein écran : « Réduire » pour revenir." onclick="show('build',this)">🏋️ Build</button>
     </div></div>
@@ -3137,7 +3138,7 @@ var GUIDE=[
  {t:'Adapter un WOD : catégories et tiebreak',go:'programme',opt:1,l:[
   ['Ouvre la fiche du WOD et clique ⟦⚙️ Adapter par catégorie⟧ en bas.','Une fenêtre liste tes catégories.'],
   ['Clique sur une catégorie, puis change les reps, le poids ou le nom d’un mouvement.','Seule cette catégorie change. Une case vide garde la valeur commune. Une pastille verte marque les catégories adaptées.'],
-  ['Pour un tiebreak, clique ⟦🎯⟧ sur la ligne du WOD, choisis la catégorie, puis ⟦🎯 Ajouter un tiebreak pour …⟧ et indique le mouvement et la rep. Finis par ⟦Terminé⟧.','Le téléphone du juge relève le temps à ce moment-là. Il ne sert qu’à départager deux scores égaux sur ce WOD.']]},
+  ['Pour un tiebreak, clique ⟦Tiebreak⟧ sur la ligne du WOD, choisis la catégorie, puis ⟦🎯 Ajouter un tiebreak pour …⟧ et indique le mouvement et la rep. Finis par ⟦Terminé⟧.','Le téléphone du juge relève le temps à ce moment-là. Il ne sert qu’à départager deux scores égaux sur ce WOD.']]},
  {t:'Créer les catégories et les équipes',go:'categories',l:[
   ['Clique sur l’onglet ⟪🏆 Catégories|categories⟫, tape le nom dans «Nom de la catégorie…», puis clique ⟦＋ Créer⟧.','La fenêtre « Nouvelle catégorie » s’ouvre, avec le nom déjà rempli.'],
   ['Règle «Nb de heats», «Nb de lignes», «Zone» et «Jour».','2 heats × 6 lignes = 12 places. La catégorie passera sur les WODs du même jour et de la même zone.'],
@@ -3151,7 +3152,7 @@ var GUIDE=[
   ['Clique sur l’onglet ⟪👥 Bénévoles|benevoles⟫, tape «Prénom…» et «Nom…», choisis le rôle, puis clique ⟦＋⟧.','La fenêtre « Nouveau bénévole » s’ouvre, déjà remplie.'],
   ['Onglet ⟦👤 Infos⟧ de la fenêtre : vérifie «🎽 Fonction» et «📍 Zone assignée». Coche «Participe aussi comme athlète» si c’est le cas.','Un juge athlète n’est pas placé pendant ses propres passages.'],
   ['Clique ⟦📅 Jour 1⟧, puis ⟦📅 Jour 2⟧, et règle sa présence.','Les juges sont placés tout seuls sur les lignes selon ces infos.'],
-  ['Clique ⟦💾 Enregistrer⟧.','La personne apparaît dans la liste de gauche. Pour la modifier : ⟦✏️⟧ à côté de son nom.']],
+  ['Clique ⟦💾 Enregistrer⟧.','La personne apparaît dans la liste de gauche. Pour la modifier : ⟦Modifier⟧ à côté de son nom.']],
   ok:'Dans ⟪🧑‍⚖️ Planning juge|planning-juge⟫, chaque ligne de chaque heat a un nom de juge.',
   w:'Ici aussi, ⟦📥 Importer (CSV / Excel)⟧ charge toute la liste.'},
  {t:'Vérifier les plans de zone',go:'build',opt:1,l:[
@@ -3180,7 +3181,7 @@ var GUIDE=[
   w:'Dans la fenêtre d’impression, tu peux choisir « Enregistrer en PDF » au lieu de l’imprimante.'}]},
 {id:'jour',n:'5',t:'Jour J',c:'#C2410C',s:'Chacun son écran.',e:[
  {t:'Organisateur : pointer et sauvegarder',go:'jourj',l:[
-  ['Clique sur ⟪🎯 Jour J|jourj⟫. Devant chaque nom, clique ⟦✓⟧ présent, ⟦⏰⟧ en retard ou ⟦✗⟧ absent.','Le compteur « Présents » avance, tu vois tout de suite qui manque.'],
+  ['Clique sur ⟪🎯 Jour J|jourj⟫. Devant chaque nom, clique ⟦✓ Présent⟧, ⟦⏰ Retard⟧ ou ⟦✗ Absent⟧.','Le compteur « Présents » avance, tu vois tout de suite qui manque.'],
   ['De temps en temps, clique ⟦💾 Sauvegarder la base⟧.','Un fichier avec tous les scores se télécharge. Garde-le.']]},
  {t:'Timekeeper (TK) : lancer la journée',r:'tk',url:'tk9delta.html',l:[
   ['Dans ⟪🏠 Accueil|accueil⟫, clique sur la tuile « ⏱ Time Keeper ».','Le tableau de bord du TK s’ouvre dans un nouvel onglet.'],
@@ -34052,5 +34053,6 @@ function printClassementPDF(){
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') cache(); });
 })();
 </script>
+<script src="./habillage.js"></script>
 </body>
 </html>
