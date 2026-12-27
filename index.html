@@ -1225,7 +1225,7 @@ function checkPassword(){
       <span style="font-size:18px">🌅</span>
       <div style="flex:1">
         <div style="font-size:10px;font-weight:800;color:var(--blue);text-transform:uppercase;letter-spacing:.5px">Départ Jour 1</div>
-        <input id="prog-start" type="time" value="09:00" oninput="computeProgramme()"
+        <input id="prog-start" type="time" value="08:00" oninput="departDepuisWods(1,this.value)" title="Même heure que « Début J1 » dans Config"
           style="background:none;border:none;outline:none;font-size:18px;font-weight:900;color:var(--ink);font-family:inherit;width:100%;padding:0">
       </div>
     </div>
@@ -1233,7 +1233,7 @@ function checkPassword(){
       <span style="font-size:18px">☀️</span>
       <div style="flex:1">
         <div style="font-size:10px;font-weight:800;color:var(--amber);text-transform:uppercase;letter-spacing:.5px">Départ Jour 2</div>
-        <input id="prog-start-j2" type="time" value="09:00" oninput="computeProgramme()"
+        <input id="prog-start-j2" type="time" value="08:00" oninput="departDepuisWods(2,this.value)" title="Même heure que « Début J2 » dans Config"
           style="background:none;border:none;outline:none;font-size:18px;font-weight:900;color:var(--amber);font-family:inherit;width:100%;padding:0">
       </div>
     </div>
@@ -3202,7 +3202,7 @@ var GUIDE=[
  {t:'Timekeeper (TK) : du Jour 1 au Jour 2',r:'tk',url:'tk9delta.html',l:[
   ['Le soir du Jour 1 : rien à faire.','Après le dernier heat, le TK affiche « J1 TERMINÉ ». Laisse-le ouvert ou ferme-le.'],
   ['Le matin du Jour 2, sur le TK, clique ⟦▶ LANCER LA JOURNÉE 2⟧.','Le compte à rebours démarre, puis tout s’enchaîne comme la veille. Les scores du Jour 1 restent.']],
-  w:'Entre les deux jours, ne clique ni sur ⟦🚀 Publier⟧ ni sur ⟦▶ LANCER LA JOURNÉE 1⟧ : ils effacent les scores. Si l’appli demande de taper EFFACER, clique Annuler.'},
+  w:'Entre les deux jours, ne clique ni sur ⟦🚀 Publier⟧ ni sur ⟦▶ LANCER LA JOURNÉE 1⟧ : ils effacent tous les scores, sans prévenir.'},
  {t:'Juge : d’un jour à l’autre',r:'juge',url:'entry.html',l:[
   ['Après ton dernier heat du Jour 1, l’écran affiche « TOUS À L’APÉRO ! ».','Ta journée est finie. Avant de fermer la page, vérifie que tu as du réseau, pour que ton dernier score parte.'],
   ['Le matin du Jour 2, rescanne ton QR personnel, puis appuie sur ⟦ACCÉDER AU JUDGING⟧ et ⟦🗑 PURGER & OUVRIR⟧.','Ton premier heat du Jour 2 s’affiche. C’est le même QR que la veille.']]},
@@ -4582,7 +4582,7 @@ function show(id,btn){
   if(id==="categories"){setTimeout(function(){renderCategories();},80);}
   if(id==="build"){setTimeout(function(){if(typeof renderBuild==="function")renderBuild();},80);}
   if(id==="benevoles"){setTimeout(function(){if(typeof renderBenView==="function")renderBenView();},60);}
-  if(id==="planning"){generateHeatsSilent();computeHorairesOnly();syncHeatsToFirebase();setPlanDay(activePlanDay);setTimeout(function(){if(typeof syncJudgeAssignmentsNow==='function')syncJudgeAssignmentsNow();},2000);setTimeout(renderPlanningCF,50);}
+  if(id==="planning"){generateHeatsSilent();computeHorairesOnly();syncHeatsToFirebase(true);setPlanDay(activePlanDay);setTimeout(function(){if(typeof syncJudgeAssignmentsNow==='function')syncJudgeAssignmentsNow();},2000);setTimeout(renderPlanningCF,50);}
   if(id==="planning-juge"){generateHeatsSilent();computeHorairesOnly();setTimeout(function(){if(typeof syncJudgeAssignmentsNow==='function')syncJudgeAssignmentsNow();},1200);setTimeout(renderJudgePlanningTab,60);setTimeout(function(){try{if(typeof loadJudgeOverrides==='function')loadJudgeOverrides();}catch(e){}},140);}
   if(id==="planning-hj"){try{generateHeatsSilent();computeHorairesOnly();}catch(e){}setTimeout(function(){if(typeof renderHeadJudgePlanningTab==='function')renderHeadJudgePlanningTab();},60);}
   if(id==="programme"){setTimeout(function(){renderProgWodsList();computeProgramme();},50);}
@@ -12914,7 +12914,9 @@ function _fbSafeNums(o){
 window._fbSafeNums=_fbSafeNums;
 
 // ── Sync auto heats → Firebase (debounce 3s) ──
-function syncHeatsToFirebase(){
+function syncHeatsToFirebase(auto){
+  // ★ auto = ouverture de l'admin ou d'un onglet : on recalcule ici, on n'envoie rien.
+  if(auto===true){ if(typeof computeHorairesOnly==='function') computeHorairesOnly(); return; }
   var db=getDb(); if(!db || typeof db.ref !== 'function') return;
   if(_genAndPublishDone) return; // genAndPublish a déjà tout publié — ne pas écraser
   // ★ FIX CRITIQUE : tant que le 1er chargement Firebase n'a pas eu lieu, les heats
@@ -12980,6 +12982,7 @@ function syncHeatsToFirebase(){
         return pick(ex) === pick(next);
       }
       var _skippedUnchanged = 0;
+      var _heuresFigees = {};
 
       var updates = {};
       var jugeMap = buildJugeAssignment();
@@ -13033,8 +13036,9 @@ function syncHeatsToFirebase(){
           status: status, wodInfo: fbBuildWodInfo(wod),
           lanes: mergedLanes,
           scores: (existing && existing.scores) ? existing.scores : {},
-          horaires: h.horaires||{}
+          horaires: horairesFiges(existing, h)
         };
+        _heuresFigees[hid]=hObj.horaires;
         if(existing && existing.startTimestamp) hObj.startTimestamp = existing.startTimestamp;
         if(existing && existing.curRound) hObj.curRound = existing.curRound;
         if(existing && existing.roundPhase) hObj.roundPhase = existing.roundPhase;
@@ -13080,7 +13084,7 @@ function syncHeatsToFirebase(){
       // ★★ Publier le nœud léger "planning_public" lu par la page planning (QR) — ~18 Ko
       //   au lieu des 225 Ko du nœud heats. Évite que les athlètes téléchargent toute la
       //   base (scores compris) juste pour voir leurs horaires. Voir publishPlanningPublic().
-      try{ if(typeof publishPlanningPublic==='function') publishPlanningPublic(heats); }catch(e){}
+      try{ if(typeof publishPlanningPublic==='function') publishPlanningPublic(heats.map(function(h){ var o=_heuresFigees['h'+(h.globalNum||1)]; return o?Object.assign({},h,{horaires:o}):h; })); }catch(e){}
 
       // judgeAssignments
       var jugeMap2 = (typeof buildJugeAssignment==='function') ? buildJugeAssignment() : {};
@@ -13877,7 +13881,7 @@ function sanitizeBundledTestState(){
   return removed;
 }
 function applyState(state){
-  if(state.ev){var ev=state.ev;if(ev.nom)document.getElementById("ev-nom").value=ev.nom;if(ev.date1)document.getElementById("ev-date1").value=ev.date1;if(ev.date2)document.getElementById("ev-date2").value=ev.date2;if(ev.lieu)document.getElementById("ev-lieu").value=ev.lieu;if(ev.resp)document.getElementById("ev-resp").value=ev.resp;if(ev.email)document.getElementById("ev-email").value=ev.email;if(ev.compStart)document.getElementById("comp-start").value=ev.compStart;if(ev.compEnd)document.getElementById("comp-end").value=ev.compEnd;var cs2el=document.getElementById("comp-start2");var ce2el=document.getElementById("comp-end2");var rd2el=(document.getElementById("rotation-dur2")||{});if(ev.compStart2&&cs2el)cs2el.value=ev.compStart2;if(ev.compEnd2&&ce2el)ce2el.value=ev.compEnd2;if(ev.rotDur2&&rd2el)rd2el.value=ev.rotDur2;var nj1el=document.getElementById("notes-j1");var nj2el=document.getElementById("notes-j2");if(ev.notesJ1&&nj1el)nj1el.value=ev.notesJ1;if(ev.notesJ2&&nj2el)nj2el.value=ev.notesJ2;setCompMode('normal',true);/* mode interne retiré de l'UI : on force 'normal' meme sur un ancien etat sauvegarde en interne */if(ev.internalRotation&&ev.internalRotation.data){window._INTERNAL_ROTATION_FROZEN=ev.internalRotation;}}
+  if(state.ev){var ev=state.ev;if(ev.nom)document.getElementById("ev-nom").value=ev.nom;if(ev.date1)document.getElementById("ev-date1").value=ev.date1;if(ev.date2)document.getElementById("ev-date2").value=ev.date2;if(ev.lieu)document.getElementById("ev-lieu").value=ev.lieu;if(ev.resp)document.getElementById("ev-resp").value=ev.resp;if(ev.email)document.getElementById("ev-email").value=ev.email;if(ev.compStart)document.getElementById("comp-start").value=ev.compStart;if(ev.compEnd)document.getElementById("comp-end").value=ev.compEnd;var cs2el=document.getElementById("comp-start2");var ce2el=document.getElementById("comp-end2");var rd2el=(document.getElementById("rotation-dur2")||{});if(ev.compStart2&&cs2el)cs2el.value=ev.compStart2;if(ev.compEnd2&&ce2el)ce2el.value=ev.compEnd2;if(ev.rotDur2&&rd2el)rd2el.value=ev.rotDur2;var nj1el=document.getElementById("notes-j1");var nj2el=document.getElementById("notes-j2");if(ev.notesJ1&&nj1el)nj1el.value=ev.notesJ1;if(ev.notesJ2&&nj2el)nj2el.value=ev.notesJ2;setCompMode('normal',true);/* mode interne retiré de l'UI : on force 'normal' meme sur un ancien etat sauvegarde en interne */if(ev.internalRotation&&ev.internalRotation.data){window._INTERNAL_ROTATION_FROZEN=ev.internalRotation;} if(window._horApplique) _horApplique();}
   if(state.stations&&state.stations.length)STATIONS=state.stations;
   // ★ FIX CRITIQUE (perte bénévoles) : ne JAMAIS écraser la liste par du vide.
   //   Le code d'origine faisait `if(state.benevoles)` sans tester la longueur — or un
@@ -20091,7 +20095,7 @@ function init(){
           }
         }
         if(typeof generateHeatsSilent==='function') generateHeatsSilent();
-        if(typeof syncHeatsToFirebase==='function') syncHeatsToFirebase();
+        if(typeof syncHeatsToFirebase==='function') syncHeatsToFirebase(true);
         // ★ FIX BÉNÉVOLES/JUGES : NE PLUS repousser automatiquement les bénévoles locaux
         //   vers Firebase au démarrage. Firebase (chef) fait autorité — repousser nos
         //   locaux écrasait/masquait la liste à jour de Steph. La synchro d'écriture ne
@@ -21634,11 +21638,21 @@ function wodZonesArray(wod){
   return [z===2?2:1];
 }
 
+/* ★ HEURE DE DÉPART : une seule source, Config « Début J1 » / « Début J2 ». Gardée en ligne dans
+   system/horaires, donc la même sur tous les PC et après un rechargement. Avant, le champ des WODs
+   n'était enregistré nulle part et revenait à 09:00 à chaque ouverture de l'admin. */
+function heureDepart(j){
+  var v=(document.getElementById(j===2?'comp-start2':'comp-start')||{}).value||(document.getElementById('comp-start')||{}).value||'08:00';
+  var p=document.getElementById(j===2?'prog-start-j2':'prog-start'); if(p&&p.value!==v) p.value=v;
+  return v;
+}
+function departDepuisWods(j,v){
+  if(!v) return; var c=document.getElementById(j===2?'comp-start2':'comp-start'); if(c) c.value=v;
+  computeProgramme(); reactiveUpdate(); horairesEnvoieReglage();
+}
 function computeProgramme() {
-  var startEl = document.getElementById('prog-start');
-  var startEl2 = document.getElementById('prog-start-j2');
-  var cursorJ1 = parseTimeToMin(startEl ? startEl.value : '09:00');
-  var cursorJ2 = parseTimeToMin(startEl2 ? startEl2.value : '09:00');
+  var cursorJ1 = parseTimeToMin(heureDepart(1));
+  var cursorJ2 = parseTimeToMin(heureDepart(2));
   var cursors = {
     1: {1:cursorJ1, 2:cursorJ1},
     2: {1:cursorJ2, 2:cursorJ2}
@@ -24080,8 +24094,8 @@ function copyMailAll(){ var f=_readMailFilters(); copyGroupEmails(f.slot, f.day)
 // Calcule les horaires sans toucher au DOM (pour la projection)
 function computeHorairesOnly(){
   if(!WODS.length || !HEATS_RESULT || !HEATS_RESULT.length) return;
-  var startJ1 = parseTimeToMin((document.getElementById('prog-start')||{value:'09:00'}).value || '09:00');
-  var startJ2 = parseTimeToMin((document.getElementById('prog-start-j2')||{value:'09:00'}).value || '09:00');
+  var startJ1 = parseTimeToMin(heureDepart(1));
+  var startJ2 = parseTimeToMin(heureDepart(2));
   var cursors = {
     1: {1:startJ1, 2:startJ1},
     2: {1:startJ2, 2:startJ2}
@@ -26904,22 +26918,8 @@ function resetLiveScoringMemory(){
     try{ if(document.getElementById('hs-list')) hsRenderList(); }catch(e){}
   }catch(e){}
 }
-// ★ Publier remet TOUS les scores à zéro (nouveau planning). S'il y en a déjà, on demande, et on garde une copie.
-async function _okEffacerScores(){
-  var d=(typeof LS_FB_DB!=='undefined' && LS_FB_DB) || window.db;
-  if(!d || typeof d.ref!=='function') return true; // pas encore connecté : le contrôle de connexion plus bas s'en charge
-  var sc=null;
-  try{ sc=await Promise.race([ d.ref('scores').once('value').then(function(s){ return s.val()||{}; }), new Promise(function(r){ setTimeout(function(){ r(null); },6000); }) ]); }catch(e){}
-  if(!sc) return confirm('Impossible de vérifier s’il y a déjà des scores en ligne.\n\nPublier efface tous les scores. Continuer ?');
-  var n=Object.keys(sc).filter(function(k){ var x=sc[k]||{}; return x.judgeOk||x.reps>0||x.finalTime>0||x.load>0||x.dist>0||x.ergoVal>0; }).length;
-  if(!n) return true;
-  var rep=prompt('⛔ IL Y A DÉJÀ '+n+' SCORE'+(n>1?'S':'')+' EN LIGNE.\n\nPublier refait le planning et EFFACE TOUS LES SCORES, Jour 1 compris.\n\nPendant la compétition, clique Annuler.\n\nPour tout effacer et publier, tape EFFACER :');
-  if(String(rep||'').trim().toUpperCase()!=='EFFACER') return false;
-  try{ _writeScoreSnapshot(d, Date.now(), sc, Object.keys(sc).length, -1, null); }catch(e){}
-  return true;
-}
+// ★ Publier remet TOUT à zéro, scores compris, sans question ni copie (demande de Johan, 27/12/2026).
 async function generateAndPublishAll(){
-  if(!(await _okEffacerScores())){ toast('✅ Rien n’a été publié ni effacé','#06D6A0',4000); return; }
   // journée en cours — publication silencieuse
   // ★ Remise à zéro du journal des erreurs : chaque "Générer & Publier" repart propre,
   //   le journal ne contient que les erreurs de la compétition en cours.
@@ -27218,6 +27218,7 @@ async function generateAndPublishAll(){
   }catch(e){}
 
   if(typeof _genAndPublishDone!=='undefined') _genAndPublishDone = true;
+  try{ horairesEnvoieReglage(); _planPubLast=0; publishPlanningPublic(heats); }catch(e){}
 
   // ★ ENVOI IMMÉDIAT admin_backup (sync admin↔admin) — « Générer & Publier »
   //   force la publication COMPLÈTE de admin_backup (wods+categories+benevoles)
@@ -31509,6 +31510,7 @@ function lsPushAllHeatsToFirebase() {
             if(ex.scores) updates[path].scores = ex.scores; // conserver scores juges
             if(ex.startTimestamp) updates[path].startTimestamp = ex.startTimestamp;
           }
+          updates[path].horaires = horairesFiges(ex, updates[path]);   // les heures ne partent que sur demande
         }
       }
     });
@@ -33339,8 +33341,7 @@ async function fbClear(){
       clearInterval(iv);
       setTimeout(function(){
         if(typeof generateHeatsSilent==='function') generateHeatsSilent();
-        if(typeof syncHeatsToFirebase==='function') syncHeatsToFirebase();
-        if(typeof syncBenevolesToFirebase==='function') syncBenevolesToFirebase();
+        if(typeof syncHeatsToFirebase==='function') syncHeatsToFirebase(true);
       }, 2000);
     }
     if(attempts>20){ clearInterval(iv); }
@@ -34051,6 +34052,24 @@ function printClassementPDF(){
   bar.addEventListener('focusin',function(e){ var b=e.target.closest('[data-aide]'); if(b&&b.matches(':focus-visible')) montre(b); });
   bar.addEventListener('focusout',cache);
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') cache(); });
+})();
+</script>
+<script>
+/* ★ HORAIRES DES ATHLÈTES : ils ne changent QUE sur « Générer & Publier ». Modifier un WOD, ouvrir l'admin
+   ou un onglet ne les touche plus. */
+var _horT=null;
+function _horBase(){ var d=(typeof LS_FB_DB!=='undefined'&&LS_FB_DB)||window.db||null; return d&&typeof d.ref==='function'?d:null; }
+function _horCle(o,wid){ o=o||{}; var k=String(wid==null?'':wid); return o[k]&&o[k].debut!=null?+o[k].debut:null; }
+/* Heures déjà en ligne pour ce heat et ce WOD ; à défaut (nouveau heat) celles calculées ici. */
+function horairesFiges(enLigne,h){ var l=h.horaires||{}; return enLigne&&_horCle(enLigne.horaires,h.wodId)!=null?enLigne.horaires:l; }
+function horairesEnvoieReglage(){ clearTimeout(_horT); _horT=setTimeout(function(){ var d=_horBase(); if(!d) return;
+  var v=function(i){ return (document.getElementById(i)||{}).value||''; };
+  d.ref('system/horaires').set({j1:v('comp-start'),f1:v('comp-end'),j2:v('comp-start2'),f2:v('comp-end2'),ts:Date.now()}).catch(function(){ toast('Heure de départ non enregistrée en ligne : vérifie le réseau','#D32F2F',5000); }); },700); }
+(function(){ ['comp-start','comp-end','comp-start2','comp-end2'].forEach(function(i){ var e=document.getElementById(i); if(e) e.addEventListener('input',function(){ computeProgramme(); horairesEnvoieReglage(); }); });
+  function applique(){ var o=window._horVal; if(!o) return; [['comp-start','j1'],['comp-end','f1'],['comp-start2','j2'],['comp-end2','f2']].forEach(function(p){ var e=document.getElementById(p[0]); if(e&&o[p[1]]&&e!==document.activeElement) e.value=o[p[1]]; }); }
+  window._horApplique=applique;
+  (function b(n){ var d=_horBase(); if(!d){ if(n<60) setTimeout(function(){ b(n+1); },500); return; }
+    d.ref('system/horaires').on('value',function(s){ window._horVal=s.val(); applique(); try{ computeProgramme(); computeHorairesOnly(); updateHeader(); }catch(e){} },function(){}); })(0);
 })();
 </script>
 <script src="./habillage.js"></script>
