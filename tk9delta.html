@@ -97,7 +97,7 @@ body::before{
 .hero{background:radial-gradient(circle at 85% 0%,rgba(255,255,255,.06),transparent 34%),linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01)),var(--panel2);border:1px solid rgba(255,255,255,.09);border-radius:24px;padding:20px}
 .hero-grid{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:14px;align-items:center}
 /* ── CENTRE DE CONTRÔLE TK : bandeau santé + radar (salle de contrôle, sobre) ── */
-.tk-health{margin:10px 14px 0 14px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.tk-health{margin:10px 14px 0 14px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .tk-health-item{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:14px;padding:9px 11px}
 .tk-health-l{font-family:var(--ff);font-size:12px;letter-spacing:1.4px;color:var(--muted)}
 .tk-health-v{margin-top:3px;font-family:var(--fm);font-size:19px;font-weight:700;line-height:1.1}
@@ -495,6 +495,11 @@ body::before{
     <div class="tk-health-v" style="color:#FF8A00">🎚️ Régler</div>
     <div class="tk-health-s">lumière, contraste</div>
   </button>
+  <button class="tk-health-item" id="vpub" onclick="pubClic()" aria-live="polite" style="font:inherit;color:inherit;text-align:left;cursor:pointer;border-color:rgba(6,214,160,.55)">
+    <div class="tk-health-l">PUBLIC ET ATHLÈTES</div>
+    <div class="tk-health-v" id="vpubV" style="color:#06D6A0">● Ouvert</div>
+    <div class="tk-health-s" id="vpubS">Appuie pour couper</div>
+  </button>
 </div>
 
 <!-- ★ CENTRE DE CONTRÔLE TK — RADAR d'alertes (lecture seule, 0 BP, repliable) -->
@@ -507,7 +512,7 @@ body::before{
   <div class="tk-radar-list" id="tkRadarList"></div>
 </div>
 
-<!-- ★ ACTIVITÉ & RÉSEAU : reps comptées, débit reçu, état de chaque juge (lecture seule, 0 donnée en plus) -->
+<!-- ★ ACTIVITÉ & RÉSEAU : fil de la journée, réseau de chaque écran, public, débit reçu, état de chaque juge -->
 <div class="tk-act" id="tkAct">
   <button class="tk-act-bar" onclick="tkActOuvre()" aria-expanded="false" aria-controls="tkActCorps" id="tkActBar">
     <span class="tk-radar-chev" id="tkActChev">▸</span><span class="tk-radar-title">📈 ACTIVITÉ</span>
@@ -517,8 +522,8 @@ body::before{
   <div class="tk-act-corps" id="tkActCorps">
     <div class="tk-act-c tk-act-fil"><div class="tk-act-h"><b>Le fil de la journée</b><span><i style="background:#7C87B4;height:4px;vertical-align:middle"></i>Prévu</span><span><i style="background:#EEF2FF"></i>Fait ou en cours</span><span><i style="border:1.5px solid #EEF2FF"></i>À venir, selon le retard actuel</span></div><canvas id="tkActFil" role="img" aria-label="Heats prévus et réels de la journée, par zone"></canvas></div>
     <div class="tk-act-g">
-      <div class="tk-act-c"><div class="tk-act-h"><b>Reps comptées par les juges</b><span><i style="background:var(--blue)"></i>Zone 2</span><span><i style="background:var(--fire2)"></i>Zone 1</span></div><canvas id="tkActReps" role="img" aria-label="Reps comptées par tranche de 5 secondes, sur 5 minutes"></canvas></div>
-      <div class="tk-act-c"><div class="tk-act-h"><b>Données reçues par ce PC</b><span><i style="background:var(--err)"></i>Coupure internet</span></div><canvas id="tkActNet" role="img" aria-label="Kilo-octets reçus par seconde, sur 5 minutes"></canvas></div>
+      <div class="tk-act-c"><div class="tk-act-h"><b>Réseau orga</b><span id="tkActEcr"></span></div><canvas id="tkActOrga" role="img" aria-label="Temps de réponse de chaque écran de l'organisation, sur 5 minutes"></canvas></div>
+      <div class="tk-act-c"><div class="tk-act-h"><b>Public</b><span><i style="background:#FF8040"></i>Clics sur Actualiser</span><span><i style="background:#4DA6FF"></i>Horaires</span></div><canvas id="tkActPub" role="img" aria-label="Clics et consultations du public par minute, sur 30 minutes"></canvas><div class="tk-act-frein" id="tkActFrein"></div></div>
     </div>
     <div class="tk-act-j" id="tkActJuges"></div>
     <div id="tkActBulle"></div>
@@ -531,8 +536,10 @@ body::before{
 .tk-act.ouvert #tkActMini{visibility:hidden}
 .tk-act-res{font:700 13px/1.2 var(--fb);color:var(--txt);white-space:nowrap}
 .tk-act-corps{display:none;padding:4px 14px 14px}.tk-act.ouvert .tk-act-corps{display:block}
-.tk-act-g{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px}
-.tk-act-fil{margin-bottom:14px}.tk-act-fil canvas{height:136px!important}.tk-act-c{min-width:0}.tk-act-c canvas{display:block;width:100%;height:96px}
+.tk-act-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+#tkActEcr{display:flex;flex-wrap:wrap;gap:2px 12px}#tkActEcr .k{color:#FFC2CC;font-weight:700}#tkActEcr .l{color:#FFD48A;font-weight:700}#tkActEcr .z{opacity:.6}
+.tk-act-frein{font-size:12px;color:var(--muted);margin-top:4px}.tk-act-frein.on{color:#FFD48A;font-weight:700}
+.tk-act-fil{margin-bottom:14px}.tk-act-c{min-width:0}.tk-act-c canvas{display:block;width:100%;height:112px}.tk-act-fil canvas{height:172px!important}
 .tk-act-h{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:6px}.tk-act-h b{color:var(--txt);font-size:14px;margin-right:auto}
 .tk-act-h i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
 .tk-act-j{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.tk-act-j:empty{display:none}
@@ -2476,31 +2483,38 @@ function judgesReadyForHeat(hid){
   });
   return {ok: total>0 && ready===total, total:total, ready:ready, missing:missing};
 }
+/* ★ SCORE FINAL DU JUGE = PRIORITAIRE sur ce que le TK valide tout seul.
+   Le TK écrit donc en transaction : si, à l'arrivée sur le serveur (même longtemps après une
+   coupure du PC), un score validé est déjà là, il est gardé et le TK n'écrit rien. */
+function _tkAuto(s){ return !!(s&&s.tkAutoValidated&&!s.tkValidated&&s._src==='tkx'&&(parseInt(s._priority,10)||0)<=100); }
+function _tkABrut(s){ return !!s && (parseInt(s.reps||0,10)>0 || parseInt(s.finalTime||0,10)>0 || parseFloat(s.load||0)>0 || parseFloat(s.dist||s.distance||0)>0); }
+/* fait(base) renvoie le score validé ; base = ce que le serveur a de plus frais, sinon ce que voit le TK. */
+function _tkValide(hid,ln,vu,fait,ecraseAuto){
+  var garde=function(cur){ return !!(cur&&cur.judgeOk)&&!(ecraseAuto&&_tkAuto(cur)); };
+  var sc=null;
+  return dbRef('scores/'+hid+'_'+ln).transaction(function(cur){
+    if(garde(cur)) return undefined;
+    sc=fait(Object.assign({},_tkABrut(cur)?cur:vu)); return sc;
+  }).then(function(r){
+    if(!r.committed){ tkLog('SCORE','Heat '+hid+' L'+ln+' : score déjà validé, gardé tel quel','ok'); return; }
+    return dbRef('heats/'+hid+'/scores/'+ln).transaction(function(cur){ return garde(cur)?undefined:sc; });
+  }).catch(function(e){ tkLog('SCORE','Heat '+hid+' L'+ln+' : validation non partie ('+((e&&e.message)||e)+')','warn'); });
+}
+function _tkMarqueAuto(hid,ln,lane){ return function(sc){
+  // Le TK reprend EXACTEMENT le score du juge : sans temps donné par le juge, l'équipe n'a pas fini (reps).
+  if(isFortimeWod((HD[hid]||{}).wodInfo)&&!((parseInt(sc.finalTime||0,10)||0)>0)) sc.timecap=true;
+  sc.judgeOk=true; sc.tkAutoValidated=true; delete sc.tkValidated;
+  sc._src='tkx'; sc._priority=85; sc.tkTs=Date.now(); sc.teamName=lane.teamName||sc.teamName||'';
+  return sc;
+}; }
 function autoValidateHeat(hid){
   var h=HD[hid]||{};
-  var wod=h.wodInfo||{};
   Object.keys(h.lanes||{}).forEach(function(ln){
     var lane=h.lanes[ln];
     if(!lane||!lane.teamName) return;
     var sc=scoreObj(hid,ln);
-    var hasRaw=(parseInt(sc.reps||0,10)>0 || parseInt(sc.finalTime||0,10)>0 || parseFloat(sc.load||0)>0 || parseFloat(sc.dist||sc.distance||0)>0);
-    var shouldValidate=hasRaw && !sc.judgeOk;
-    var normalized=normalizeFortimeScore(hid,ln,sc,h,lane,serverNow());
-    var changed=!!normalized.changed;
-    if(changed) sc=normalized.sc;
-    if(shouldValidate){
-      sc.judgeOk=true;
-      sc.tkAutoValidated=true;
-      sc._src='tkx';
-      sc._priority=Math.max(100,parseInt(sc._priority||0,10)||0);
-      sc.tkTs=Date.now();
-      sc.teamName=lane.teamName||sc.teamName||'';
-      changed=true;
-    }
-    if(changed){
-      dbRef('scores/'+hid+'_'+ln).set(sc);
-      dbRef('heats/'+hid+'/scores/'+ln).set(sc);
-    }
+    if(sc.judgeOk || !_tkABrut(sc)) return;
+    _tkValide(hid,ln,sc,_tkMarqueAuto(hid,ln,lane));
   });
 }
 function heatLaneSummary(hid){
@@ -3836,12 +3850,9 @@ function zoneForceDone(zone){
   Object.keys(h.lanes||{}).forEach(function(ln){
     var lane=h.lanes[ln]; if(!lane||!lane.teamName) return;
     var sc=scoreObj(hid,ln);
-    if(!sc.judgeOk){
-      sc.judgeOk=true; sc.tkValidated=true; sc._src='tkx'; sc._priority=100;
-      sc.teamName=lane.teamName; sc.ts=Date.now(); sc.forcedByTK=true;
-      dbRef('scores/'+hid+'_'+ln).set(sc);
-      dbRef('heats/'+hid+'/scores/'+ln).set(sc);
-    }
+    // Passer le heat en « terminé » n'est pas contrôler un score : même force que l'auto (85),
+    // pour que le score final d'un juge coupé puisse encore passer.
+    if(!sc.judgeOk) _tkValide(hid,ln,sc,function(b){ b=_tkMarqueAuto(hid,ln,lane)(b); b.ts=Date.now(); b.forcedByTK=true; return b; });
   });
   tkLog('FORCE','Heat '+hid+' Z'+zone+' forcé DONE','warn');
   zoneDone(zone);
@@ -4893,7 +4904,14 @@ function renderLanes(zone,hid,h){
   }).join('');
 }
 
-function tkOk(hid,ln){var h=HD[hid]||{}, lane=(h.lanes||{})[ln]||{}, sc=scoreObj(hid,ln); sc.judgeOk=true; sc.tkValidated=true; sc._src='tkx'; sc._priority=Math.max(100,parseInt(sc._priority||0,10)||0); sc.tkTs=Date.now(); sc.teamName=lane.teamName||sc.teamName||''; var norm=normalizeFortimeScore(hid,ln,sc,h,lane,serverNow()); if(norm.changed) sc=norm.sc; dbRef('scores/'+hid+'_'+ln).set(sc); dbRef('heats/'+hid+'/scores/'+ln).set(sc);}
+function tkOk(hid,ln){
+  var h=HD[hid]||{}, lane=(h.lanes||{})[ln]||{};
+  _tkValide(hid,ln,scoreObj(hid,ln),function(sc){
+    sc.judgeOk=true; sc.tkValidated=true; delete sc.tkAutoValidated; sc._src='tkx';
+    sc._priority=Math.max(100,parseInt(sc._priority||0,10)||0); sc.tkTs=Date.now(); sc.teamName=lane.teamName||sc.teamName||'';
+    var n=normalizeFortimeScore(hid,ln,sc,h,lane,serverNow()); return n.changed?n.sc:sc;
+  },true);
+}
 function refreshAll(){
   maybeRecoverTkSession();
   updateSyncBanner();
@@ -5469,6 +5487,24 @@ requestWakeLock();
   })();
 </script>
 <script>
+/* ★ COUPER LE PUBLIC ET LES ATHLÈTES : system/coupePublic {on:1,ts}. Le classement des téléphones se met en
+   pause (dernier état affiché), les horaires de passage restent lisibles. 2 appuis pour couper, 1 pour rouvrir. */
+var _pubC=null, _pubArme=0;
+function pubPeint(){ var e=document.getElementById('vpub'), v=document.getElementById('vpubV'), s=document.getElementById('vpubS'), on=!!(_pubC&&_pubC.on), ar=!on&&_pubArme>Date.now();
+  if(_pubArme&&!ar) _pubArme=0;
+  v.textContent=on?'✕ Coupé':ar?'Couper ?':'● Ouvert'; v.style.color=on?'#FF8DA0':ar?'#FFB020':'#06D6A0';
+  var m=on?Math.max(0,Math.floor((serverNow()-(+_pubC.ts||0))/60000)):0;
+  s.textContent=on?(m?'Depuis '+m+' min. ':'')+'Appuie pour rouvrir':ar?'Appuie encore pour couper':'Appuie pour couper';
+  e.style.borderColor=on?'#FF3B5C':ar?'#FFB020':'rgba(6,214,160,.55)'; e.style.background=on?'rgba(255,59,92,.20)':''; }
+function pubClic(){ var on=!!(_pubC&&_pubC.on), r=dbRef('system/coupePublic'); if(!r) return;
+  if(!on&&!(_pubArme>Date.now())){ _pubArme=Date.now()+5000; pubPeint(); return; }
+  _pubArme=0; var ko=function(){ toast('La commande n\'est pas partie : vérifie le réseau du TK','#FF4757',4000); };
+  if(!(window.tkActEnLigne&&tkActEnLigne())){ ko(); pubPeint(); return; }
+  (on?r.remove():r.set({on:1,ts:serverNow(),token:'foc2026zk'})).then(function(){ tkLog('PUBLIC',on?'Pages du public et des athlètes rouvertes':'Pages du public et des athlètes coupées',on?'ok':'warn'); }).catch(ko); }
+(function b(n){ var r=null; try{ r=db?db.ref('system/coupePublic'):null; }catch(e){} if(!r){ if(n<40) setTimeout(function(){ b(n+1); },500); return; }
+  r.on('value',function(s){ _pubC=s.val(); pubPeint(); }); setInterval(pubPeint,1000); })(0);
+</script>
+<script>
 var _imgM='normal', _imgT=null, _imgMoi=0;
 function _imgEl(i){ return document.getElementById(i); }
 function imgOuvre(v){ var p=_imgEl('img-pan'), on=v===undefined?!p.classList.contains('on'):v; p.classList.toggle('on',on); _imgEl('vimg').setAttribute('aria-expanded',on); }
@@ -5492,41 +5528,84 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
 })();
 </script>
 <script>
-/* ★ ACTIVITÉ & RÉSEAU — tout vient des scores DÉJÀ reçus par le TK : aucune lecture ni écriture Firebase.
-   · une rep comptée = hausse de « reps » envoyée par un juge ;
+/* ★ ACTIVITÉ & RÉSEAU
+   · réseau orga = system/pouls (envoyé par boxcrew-log.js) ; public = system/public ; le reste vient des scores déjà reçus ;
    · retard d'un juge = (arrivée − heure d'envoi) comparé à son meilleur envoi, donc l'heure du téléphone n'a pas d'importance. */
 (function(){
-  var PAS=5000, N=60, reps={1:{},2:{}}, ko={}, off={}, conn=null, base={}, ret={}, dernier={}, parL={}, drep={}, ZF=[], tot=0, ouvert=false;
+  var PAS=5000, N=60, conn=null, base={}, ret={}, dernier={}, parL={}, drep={}, ZF=[], ouvert=false;
   var $=function(i){ return document.getElementById(i); }, tr=function(t){ return Math.floor(t/PAS); };
-  window.tkActConn=function(v){ if(v===false&&conn!==true) return; conn=v; if(!v) off[tr(Date.now())]=1; };
+  window.tkActEnLigne=function(){ return conn===true; };
+  window.tkActConn=function(v){ if(v===false&&conn!==true) return; conn=v; };
   window.tkActScore=function(key,sc,avant){ try{
     if(!sc||sc._src==='tk'||sc._src==='tkx') return;
     var ts=+sc.ts||0; if(avant&&ts===(+avant.ts||0)) return;                 // relecture au démarrage
-    var now=Date.now(), hid=key.slice(0,key.lastIndexOf('_')), z=+heatZone(HD[hid]||{})===2?2:1;
+    var now=Date.now();
     var e=now-ts, jk=key+'|'+(sc.judgeName||'');
     if(base[jk]==null||e<base[jk]) base[jk]=e;
     ret[key]={ms:e-base[jk],t:now}; dernier[key]=now;
     var d=(+sc.reps||0)-(+(avant&&avant.reps)||0);
-    if(d>0){ var b=tr(now); reps[z][b]=(reps[z][b]||0)+d; var pl=parL[key]||(parL[key]={}); pl[b]=(pl[b]||0)+d; drep[key]=now; }
+    if(d>0){ var b=tr(now), pl=parL[key]||(parL[key]={}); pl[b]=(pl[b]||0)+d; drep[key]=now; }
   }catch(e){} };
-  function menage(){ var m=tr(Date.now())-N-2; [reps[1],reps[2],ko,off].concat(Object.keys(parL).map(function(k){return parL[k];})).forEach(function(o){ for(var k in o) if(+k<m) delete o[k]; }); }
+  function menage(){ var m=tr(Date.now())-N-2; [].concat(Object.keys(SER).map(function(r){return SER[r];}),Object.keys(parL).map(function(k){return parL[k];})).forEach(function(o){ for(var k in o) if(+k<m) delete o[k]; }); }
   function toile(id){ var c=$(id), w=c.clientWidth, h=c.clientHeight, r=window.devicePixelRatio||1; if(!w||!h) return null;
     if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){ c.width=Math.round(w*r); c.height=Math.round(h*r); }
     var x=c.getContext('2d'); x.setTransform(r,0,0,r,0,0); x.clearRect(0,0,w,h); return {x:x,w:w,h:h}; }
   function rond(m){ var p=[5,10,20,50,100,200,500,1000,2000,5000]; for(var i=0;i<p.length;i++) if(m<=p[i]) return p[i]; return Math.ceil(m/5000)*5000; }
-  function axe(T,max,u){ var x=T.x,H=T.h-18; x.font='11px Outfit,sans-serif'; x.fillStyle='#9AA6D4'; x.strokeStyle='rgba(255,255,255,.10)'; x.lineWidth=1;
-    [0,.5,1].forEach(function(f){ var y=Math.round(H-(H-10)*f)+.5; x.beginPath(); x.moveTo(34,y); x.lineTo(T.w,y); x.stroke(); x.textAlign='right'; x.fillText(String(max*f).replace('.',','),28,y+4); });
-    [[0,'il y a 5 min','left'],[.6,'2 min','center'],[1,'maintenant','right']].forEach(function(l){ x.textAlign=l[2]; x.fillText(l[1],34+(T.w-34)*l[0],T.h-3); }); }
-  function barre(x,l,y,w,h,r){ if(h<=0) return; r=Math.min(r,h,w/2); x.beginPath(); x.moveTo(l,y+h); x.lineTo(l,y+r); x.quadraticCurveTo(l,y,l+r,y); x.lineTo(l+w-r,y); x.quadraticCurveTo(l+w,y,l+w,y+r); x.lineTo(l+w,y+h); x.fill(); }
-  function grapheReps(id,mini){ var T=toile(id); if(!T) return; var b0=tr(Date.now())-N+1, m=0,i; for(i=0;i<N;i++) m=Math.max(m,(reps[1][b0+i]||0)+(reps[2][b0+i]||0));
-    var G=mini?0:34, H=mini?T.h:T.h-18, haut=mini?H:H-10, max=mini?Math.max(m,5):rond(Math.max(m,5)), p=(T.w-G)/N; if(!mini) axe(T,max);
-    for(i=0;i<N;i++){ var a=(reps[2][b0+i]||0)/max*haut, c=(reps[1][b0+i]||0)/max*haut, l=G+i*p+1, w=Math.max(1,p-2);
-      T.x.fillStyle='#4DA6FF'; barre(T.x,l,H-a,w,a,c>0?0:4); T.x.fillStyle='#FF8040'; barre(T.x,l,H-a-c,w,c>2&&a?c-2:c,4); } }
-  function grapheNet(){ var T=toile('tkActNet'); if(!T) return; var b0=tr(Date.now())-N+1, m=0,i,v=[]; for(i=0;i<N;i++){ v[i]=(ko[b0+i]||0)/1024/(PAS/1000); m=Math.max(m,v[i]); }
-    var max=rond(Math.max(m,5)), H=T.h-18, p=(T.w-34)/N, x=T.x; axe(T,max);
-    for(i=0;i<N;i++) if(off[b0+i]){ var f=i; while(f+1<N&&off[b0+f+1]) f++; x.fillStyle='rgba(255,59,92,.45)'; x.fillRect(34+i*p,10,(f-i+1)*p,H-10); i=f; }
-    x.beginPath(); for(i=0;i<N;i++){ var X=34+(i+.5)*p,Y=H-v[i]/max*(H-10); i?x.lineTo(X,Y):x.moveTo(X,Y); } x.strokeStyle='#EEF2FF'; x.lineWidth=2; x.lineJoin='round'; x.stroke();
-    x.fillStyle='#9AA6D4'; x.textAlign='left'; x.fillText('Ko/s',38,9); }
+  function axe(T,max,u,G,lab){ G=G||34; var x=T.x,H=T.h-18; x.font='11px Outfit,sans-serif'; x.fillStyle='#9AA6D4'; x.strokeStyle='rgba(255,255,255,.10)'; x.lineWidth=1;
+    [0,.5,1].forEach(function(f){ var y=Math.round(H-(H-10)*f)+.5; x.beginPath(); x.moveTo(G,y); x.lineTo(T.w,y); x.stroke(); x.textAlign='right'; x.fillText(String(max*f).replace('.',',')+(u&&f?u:''),G-6,y+4); });
+    (lab||[[0,'il y a 5 min','left'],[.6,'2 min','center'],[1,'maintenant','right']]).forEach(function(l){ x.textAlign=l[2]; x.fillText(l[1],G+(T.w-G)*l[0],T.h-3); }); }
+  /* ── RÉSEAU ORGA : chaque écran envoie un petit signal ; ms = temps de réponse, coupé = Firebase l'a perdu ou plus rien reçu ── */
+  var ROLES=[['tk','TK','#EEF2FF'],['live','Live','#35D6C4'],['speaker','Speaker','#FF8FD0'],['admin','Admin','#B79BFF'],['juge','Juges','#FFD23F']], LENT=1500;
+  var EC={}, SER={tk:{},live:{},speaker:{},admin:{},juge:{}}, ETAT={}, PUB={}, frein=0, freinTs=0, freinDep=0;
+  function etatEcran(e,now){ // n = nom affiché, c = coupé, l = lent, h = en veille
+    var att=e.r==='juge'?20000:10000, muet=now-e.vu, ms=Math.max(e.ms||0,muet>att+3000?muet-att:0);
+    if(e.h&&!e.off) return {c:muet>180000&&e.r!=='juge',h:1,ms:e.r==='juge'?0:e.ms||0,d:muet};
+    return {c:!!e.off||muet>att*3,ms:ms,l:ms>LENT,d:e.off?Math.max(muet,serverNow()-e.off):muet}; }
+  function releve(){ var now=Date.now(), b=tr(now); ETAT={};
+    ROLES.forEach(function(R){ var r=R[0], L=[], pire=null;
+      Object.keys(EC).forEach(function(k){ var e=EC[k]; if(e.r!==r) return; if(r==='juge'&&!e.n) return;
+        var s=etatEcran(e,now); if(s.c&&s.d>600000){ delete EC[k]; dbRef('system/pouls/'+k).remove().catch(function(){}); return; }
+        s.n=e.n?(e.n==='Juge'?'Juge':'Juge '+e.n):R[1]; L.push(s); });
+      if(r==='tk'&&conn===false) L=[{c:1,ms:0,d:0,n:'TK'}];
+      if(r!=='tk'&&r!=='juge'&&L.some(function(s){return !s.c;})) L=L.filter(function(s){return !s.c;});   // rouvert ailleurs
+      L.forEach(function(s){ if(!pire||(s.c?1e9:s.ms)>(pire.c?1e9:pire.ms)) pire=s; });
+      ETAT[r]={L:L,pire:pire}; if(!pire||conn===false&&r!=='tk') return;
+      var o=SER[r][b]||(SER[r][b]={ms:0}); o.ms=Math.max(o.ms,pire.ms); if(pire.c||pire.l) o.n=pire.n; if(pire.c) o.c=1; }); }
+  function seuil(T,y,t,coul,G){ var x=T.x; x.save(); x.strokeStyle=coul; x.lineWidth=1.5; x.setLineDash([6,4]); x.beginPath(); x.moveTo(G,y); x.lineTo(T.w,y); x.stroke(); x.restore();
+    x.font='700 11px Outfit,sans-serif'; var w=x.measureText(t).width; x.fillStyle='#1B2044'; x.fillRect(G+4,y-15,w+6,13); x.fillStyle=coul; x.textAlign='left'; x.fillText(t,G+7,y-4); }
+  function duree(ms){ var t=Math.max(0,Math.round(ms/1000)); return t<60?t+' s':Math.floor(t/60)+' min '+('0'+t%60).slice(-2); }
+  function listeEcrans(){ return ROLES.map(function(R){ var E=ETAT[R[0]]||{L:[]}, L=E.L, p=E.pire, pt='<i style="background:'+R[2]+'"></i>';
+      if(conn===false&&R[0]!=='tk') return '<span class="z">'+pt+R[1]+' ?</span>';
+      if(!p) return '<span class="z">'+pt+R[1]+(R[0]==='juge'?' aucun':' pas ouvert')+'</span>';
+      var ko=L.filter(function(s){return s.c;}), le=L.filter(function(s){return s.l&&!s.c;}), n=function(A){ return A.slice(0,2).map(function(s){return esc(s.n);}).join(', ')+(A.length>2?' +'+(A.length-2):''); };
+      if(ko.length) return '<span class="k">'+pt+'✕ '+n(ko)+' coupé depuis '+duree(ko[0].d)+'</span>';
+      if(le.length) return '<span class="l">'+pt+'⚠ '+n(le)+' lent, '+(le[0].ms/1000).toFixed(1).replace('.',',')+' s</span>';
+      return '<span>'+pt+R[1]+(R[0]==='juge'?' '+L.length:'')+' ✓</span>'; }).join(''); }
+  function grapheOrga(id,mini){ var T=toile(id); if(!T) return; var b0=tr(Date.now())-N+1, x=T.x, m=0;
+    ROLES.forEach(function(R){ for(var i=0;i<N;i++){ var o=SER[R[0]][b0+i]; if(o&&!o.c) m=Math.max(m,o.ms); } });
+    var max=[3,5,10,20,30].filter(function(v){return m/1000<=v;})[0]||60, G=mini?0:34, H=mini?T.h-1:T.h-18, haut=mini?3:4, p=(T.w-G)/N; if(!mini) axe(T,max,' s');
+    ROLES.forEach(function(R,q){ var d=q-2, pl=false; x.strokeStyle=R[2]; x.lineWidth=mini?1.5:2; x.lineJoin='round'; x.beginPath();
+      for(var i=0;i<N;i++){ var o=SER[R[0]][b0+i]; if(!o){ pl=false; continue; } var X=G+(i+.5)*p, Y=o.c?haut:H-1-Math.min(1,o.ms/1000/max)*(H-haut-6)-(mini?0:Math.max(0,d+2)*1.2); pl?x.lineTo(X,Y):x.moveTo(X,Y); pl=true; } x.stroke();
+      for(i=0;i<N;i++){ o=SER[R[0]][b0+i]; if(!o||!o.c) continue; var f=i; while(f+1<N&&(SER[R[0]][b0+f+1]||{}).c) f++; x.fillStyle='rgba(255,59,92,.10)'; x.fillRect(G+i*p,haut,(f-i+1)*p,H-haut); x.fillStyle='#FF3B5C'; x.fillRect(G+i*p,haut-2,(f-i+1)*p,4);
+        if(!mini){ x.font='700 12px Outfit,sans-serif'; x.fillStyle='#FFC2CC'; var t='✕ '+(o.n||R[1]), w=x.measureText(t).width; x.textAlign='left'; x.fillText(t,Math.min(G+i*p+4,T.w-w-2),haut+30+q*14%42); } i=f; } });
+    if(!mini){ seuil(T,H-1-LENT/1000/max*(H-haut-6),'Lent à partir de 1,5 s','#FFB020',G); seuil(T,haut,'','#FF3B5C',G); var tc='Coupé : 30 s sans réponse (juge : 1 min)'; x.font='700 11px Outfit,sans-serif'; x.fillStyle='#1B2044'; x.fillRect(G+4,haut+3,x.measureText(tc).width+6,13); x.fillStyle='#FF8DA0'; x.textAlign='left'; x.fillText(tc,G+7,haut+13); } }
+  /* ── PUBLIC : actualisations par minute (30 min), et frein du seul bouton du classement ── */
+  function graphePub(){ var T=toile('tkActPub'); if(!T) return; var k0=Math.floor(serverNow()/60000)-29, x=T.x, m=0; for(var i=0;i<30;i++){ var o=PUB[k0+i]||{}; m=Math.max(m,+o.m||0,+o.p||0); }
+    var max=Math.max(150,rond(m)), H=T.h-18, p=(T.w-34)/29.5; axe(T,max,'',34,[[0,'il y a 30 min','left'],[.5,'15 min','center'],[1,'maintenant','right']]);
+    [['p','#4DA6FF'],['m','#FF8040']].forEach(function(c){ x.beginPath(); for(var i=0;i<30;i++){ var X=34+i*p, Y=H-(+(PUB[k0+i]||{})[c[0]]||0)/max*(H-10); i?x.lineTo(X,Y):x.moveTo(X,Y); } x.strokeStyle=c[1]; x.lineWidth=2; x.lineJoin='round'; x.stroke(); x.lineTo(34+29*p,H); x.lineTo(34,H); x.closePath(); x.globalAlpha=.14; x.fillStyle=c[1]; x.fill(); x.globalAlpha=1; });
+    var yf=function(v){ return H-v/max*(H-10); }; seuil(T,yf(CLICS_FORT),'Frein à '+CLICS_FORT+' clics/min','#FFB020',34); if(max>=CLICS_TROP) seuil(T,yf(CLICS_TROP),'Frein fort à '+CLICS_TROP,'#FF3B5C',34); }
+  var CLICS_FORT=100, CLICS_TROP=250, CLICS_OK=60;   // clics par minute sur « Actualiser »
+  function regleFrein(){ if(conn!==true) return; var k=Math.floor(serverNow()/60000), c=Math.max(+(PUB[k]||{}).m||0,+(PUB[k-1]||{}).m||0), t=Date.now(), s=c>CLICS_TROP?45:c>CLICS_FORT?20:0;
+    if(s>frein||(frein&&!s&&c<CLICS_OK&&t-freinDep>180000)){ if(s) freinDep=t; frein=s; freinTs=0; tkLog('PUBLIC',s?'Trop de clics ('+c+'/min) : bouton Actualiser du classement freiné à '+s+' s':'Frein du classement retiré',s?'warn':'ok'); if(!s){ dbRef('system/frein').remove().catch(function(){}); } }
+    if(frein&&t-freinTs>90000){ freinTs=t; dbRef('system/frein').set({s:frein,ts:serverNow(),token:'foc2026zk'}).catch(function(){}); } }
+  function branchePouls(n){ if(!db){ if(n<40) setTimeout(function(){ branchePouls(n+1); },500); return; }
+    var P=dbRef('system/pouls'), v=function(s){ var o=s.val(); if(!o||!SER[o.r]) return; var a=EC[s.key]; o.vu=Date.now(); if(!a&&serverNow()-(+o.t||0)>60000) o.vu=Date.now()-Math.max(0,serverNow()-(+o.t||0)); if(a&&o.off&&!a.off) o.vu=a.vu; EC[s.key]=o; };
+    P.on('child_added',v); P.on('child_changed',v); P.on('child_removed',function(s){ delete EC[s.key]; });
+    var Q=dbRef('system/public').orderByKey(), vieux=String(Math.floor(Date.now()/60000)-180);
+    Q.limitToLast(31).on('value',function(s){ PUB=s.val()||{}; });
+    Q.endAt(vieux).once('value').then(function(s){ var o=s.val(), d={}; if(!o) return; Object.keys(o).forEach(function(k){ if(+k<=+vieux) d[k]=null; }); if(Object.keys(d).length) return dbRef('system/public').update(d); }).catch(function(){});
+    dbRef('system/frein').once('value').then(function(s){ var o=s.val(); if(o&&o.s&&serverNow()-o.ts<240000){ frein=+o.s; freinDep=Date.now(); } }).catch(function(){}); }
+  branchePouls(0);
   /* Fil de la journée : prévu = horaires du planning ; réel = startTimestamp ; à venir = prévu + retard du dernier départ de la zone. */
   function jourZone(z){ var now=serverNow(), L=[], ret=0, vu=false;
     Object.keys(HD).forEach(function(hid){ var h=HD[hid]; if(!h||heatDay(h)!==ACTIVE_DAY||String(heatZone(h))!==String(z)) return; var p=parseHeatClockToTs(h); if(!p) return;
@@ -5540,18 +5619,22 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
   window.tkFil=jourZone;
   function hm(t){ var d=new Date(t); return d.getHours()+'h'+('0'+d.getMinutes()).slice(-2); }
   function ecart(m){ return m>0?'+'+m+' min':m<0?'−'+Math.abs(m)+' min':'à l’heure'; }
-  function grapheFil(){ var T=toile('tkActFil'); if(!T) return; ZF=[]; var x=T.x, J={1:jourZone(1),2:jourZone(2)}, a=1/0, b=0, now=serverNow();
+  function grapheFil(){ var T=toile('tkActFil'); if(!T) return; ZF=[]; var YZ={}; var x=T.x, J={1:jourZone(1),2:jourZone(2)}, a=1/0, b=0, now=serverNow();
     [1,2].forEach(function(z){ J[z].L.forEach(function(e){ a=Math.min(a,e.p,e.r||1/0); b=Math.max(b,e.p+e.d,(e.r||e.f||0)+e.d); }); });
     x.font='12px Outfit,sans-serif'; if(!b){ x.fillStyle='#9AA6D4'; x.fillText('Aucun horaire pour ce jour : lance le calcul du programme dans l’admin.',4,30); return; }
-    var G=70,D=T.w-128, X=function(t){ return G+(t-a)/(b-a)*(D-G); }, pas=[15,30,60,120].filter(function(m){ return (b-a)/60000/m<=12; })[0]||240, bas=T.h-18;
-    var t0=new Date(a); t0.setMinutes(0,0,0); for(var t=+t0;t<=b;t+=pas*60000){ if(t<a) continue; var l=Math.round(X(t))+.5; x.strokeStyle='rgba(255,255,255,.10)'; x.beginPath(); x.moveTo(l,2); x.lineTo(l,bas); x.stroke(); x.fillStyle='#9AA6D4'; x.textAlign='center'; x.fillText(hm(t),l,T.h-3); }
-    var ZZ=[2,1].filter(function(z){return J[z].L.length;}); ZZ.forEach(function(z,i){ var y=(ZZ.length>1?8:36)+i*60, c=z===2?'#4DA6FF':'#FF8040', o=J[z]; x.textAlign='left'; x.font='18px "Bebas Neue",sans-serif'; x.fillStyle=c; x.fillText('ZONE '+z,2,y+28); x.font='12px Outfit,sans-serif';
+    var G=70,D=T.w-128, X=function(t){ return G+(t-a)/(b-a)*(D-G); }, pas=[15,30,60,120].filter(function(m){ return (b-a)/60000/m<=Math.min(12,(D-G)/46); })[0]||240, bas=T.h-18;
+    var t0=new Date(a); t0.setMinutes(0,0,0); for(var t=+t0;t<=b;t+=pas*60000){ if(t<a) continue; var l=Math.round(X(t))+.5; x.strokeStyle='rgba(255,255,255,.10)'; x.beginPath(); x.moveTo(l,20); x.lineTo(l,bas); x.stroke(); x.fillStyle='#9AA6D4'; x.textAlign='center'; x.fillText(hm(t),l,T.h-3); }
+    var ZZ=[2,1].filter(function(z){return J[z].L.length;}); ZZ.forEach(function(z,i){ var y=(ZZ.length>1?26:52)+i*66; YZ[z]=y; var c=z===2?'#4DA6FF':'#FF8040', o=J[z]; x.textAlign='left'; x.font='18px "Bebas Neue",sans-serif'; x.fillStyle=c; x.fillText('ZONE '+z,2,y+28); x.font='12px Outfit,sans-serif';
       o.L.forEach(function(e){ var w=Math.max(2,X(e.p+e.d)-X(e.p)-1.5); x.fillStyle='#7C87B4'; x.fillRect(X(e.p),y,w,4);
-        var q=e.r||e.f; if(q){ var l=X(q); if(e.r){ x.globalAlpha=e.st==='done'?.55:1; x.fillStyle=c; x.fillRect(l,y+9,w,30); x.globalAlpha=1; } else { x.strokeStyle=c; x.lineWidth=1.5; x.strokeRect(l+.75,y+9.75,Math.max(1,w-1.5),28.5); x.lineWidth=1; }
+        var q=e.r||e.f; if(q){ var l=X(q); if(e.r){ var vif=e.st==='live'||e.st==='timecap', pw=vif?Math.max(0,Math.min(w,(now-e.r)/e.d*w)):w; x.globalAlpha=vif?.3:.55; x.fillStyle=c; x.fillRect(l,y+9,w,30); x.globalAlpha=1; if(vif) x.fillRect(l,y+9,pw,30); } else { x.strokeStyle=c; x.lineWidth=1.5; x.strokeRect(l+.75,y+9.75,Math.max(1,w-1.5),28.5); x.lineWidth=1; }
           if(w>17){ x.fillStyle=e.r?'#0B1020':'#EEF2FF'; x.textAlign='center'; x.fillText(e.n,l+w/2,y+28); }
           ZF.push({x0:l,x1:l+w,y0:y,y1:y+40,e:e,z:z}); } });
       if(o.L.length){ x.textAlign='left'; x.fillStyle='#EEF2FF'; x.font='700 14px Outfit,sans-serif'; x.fillText('Fin '+hm(o.fin),D+14,y+18); x.font='12px Outfit,sans-serif'; x.fillStyle=o.vu&&o.ret>3?'#FFD48A':'#9AA6D4'; x.fillText(o.vu?(o.ret>3?'⚠ ':'')+ecart(o.ret):'pas commencé',D+14,y+36); } });
-    if(now>=a&&now<=b){ var n=X(now); x.strokeStyle='#fff'; x.lineWidth=2; x.beginPath(); x.moveTo(n,0); x.lineTo(n,bas); x.stroke(); x.lineWidth=1; } }
+    if(now>=a&&now<=b){ var n=X(now), tag=function(t,cx,yy,fond,enc,gros){ x.font='700 '+(gros?14:12)+'px Outfit,sans-serif'; var w=x.measureText(t).width+12, l=Math.max(G,Math.min(cx-w/2,T.w-w)); x.fillStyle=fond; x.beginPath(); x.roundRect?x.roundRect(l,yy,w,gros?20:17,5):x.rect(l,yy,w,gros?20:17); x.fill(); x.fillStyle=enc; x.textAlign='center'; x.fillText(t,l+w/2,yy+(gros?15:13)); };
+      x.strokeStyle='#fff'; x.lineWidth=2; x.beginPath(); x.moveTo(n,18); x.lineTo(n,bas); x.stroke(); x.lineWidth=1;
+      var D0=new Date(now), dd=function(v){ return ('0'+v).slice(-2); }; tag(dd(D0.getHours())+':'+dd(D0.getMinutes())+':'+dd(D0.getSeconds()),n,0,'#fff','#0B1020',true);
+      ZZ.forEach(function(z){ var L=J[z].L, v=L.filter(function(e){return e.r&&(e.st==='live'||e.st==='timecap');}).pop(), ih=(zoneState[z]&&zoneState[z].ihRem)||0, c=z===2?'#4DA6FF':'#FF8040', yy=YZ[z]+42, ch=($('z'+z+'Timer')||{}).textContent||'';
+        if(v) tag('Heat '+v.n+' · '+ch.trim(),n,yy,c,'#0B1020'); else if(ih>0){ var s=L.filter(function(e){return e.st==='pending'||e.st==='pre';})[0]; if(s) tag('Heat '+s.n+' dans '+Math.floor(ih/60)+':'+dd(Math.floor(ih%60)),n,yy,'#33406E','#EEF2FF'); } }); } }
   /* Cadence : reps par 5 s sur 2 minutes. « À l’arrêt » seulement si la moitié des autres lignes avancent encore. */
   function trait(k,coul){ var b0=tr(Date.now())-24, v=[], m=3; for(var i=0;i<24;i++){ v[i]=(parL[k]&&parL[k][b0+i])||0; m=Math.max(m,v[i]); }
     return '<svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="'+coul+'" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="'+v.map(function(q,i){ return (i/23*100).toFixed(1)+','+(18.5-q/m*17).toFixed(1); }).join(' ')+'"/></svg>'; }
@@ -5576,19 +5659,23 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
     document.querySelectorAll('.tk-cad').forEach(function(e){ var v=CAD[e.dataset.k]||''; if(e._v!==v){ e._v=v; e.innerHTML=v; } });
     if(ouvert) $('tkActJuges').innerHTML=html; return {pb:pb,tt:tt}; }
   var geste=null;
-  function bulle(){ var b=$('tkActBulle'); if(!geste){ b.style.display='none'; return; } var c=$(geste.id), R=c.getBoundingClientRect(), P=$('tkAct').getBoundingClientRect(); if(geste.id==='tkActFil'){ var gx=geste.x-R.left, gy=geste.y-R.top, f=ZF.filter(function(q){ return gx>=q.x0-1&&gx<=q.x1+1&&gy>=q.y0&&gy<=q.y1; })[0]; if(!f){ b.style.display='none'; return; } var e=f.e; b.textContent='Heat '+e.n+' '+e.cat+(e.wod?', '+e.wod:'')+' : prévu '+hm(e.p)+(e.r?', parti à '+hm(e.r):', vers '+hm(e.f)); b.style.display='block'; b.style.left=Math.max(4,Math.min(geste.x-P.left+12,P.width-b.offsetWidth-8))+'px'; b.style.top=(R.top-P.top+f.y1+4)+'px'; return; } var i=Math.floor((geste.x-R.left-34)/((R.width-34)/N));
+  function bulle(){ var b=$('tkActBulle'); if(!geste){ b.style.display='none'; return; } var c=$(geste.id), R=c.getBoundingClientRect(), P=$('tkAct').getBoundingClientRect(); if(geste.id==='tkActPub'){ var pi=Math.round((geste.x-R.left-34)/((R.width-34)/29.5)); if(pi<0||pi>29){ b.style.display='none'; return; } var pk=Math.floor(serverNow()/60000)-29+pi, po=PUB[pk]||{}; b.textContent=hm(pk*60000)+' : classement '+(+po.c||0)+' (dont '+(+po.m||0)+' clics), horaires '+(+po.p||0); b.style.display='block'; b.style.left=Math.max(4,Math.min(geste.x-P.left+12,P.width-b.offsetWidth-8))+'px'; b.style.top=(R.top-P.top+8)+'px'; return; } if(geste.id==='tkActFil'){ var gx=geste.x-R.left, gy=geste.y-R.top, f=ZF.filter(function(q){ return gx>=q.x0-1&&gx<=q.x1+1&&gy>=q.y0&&gy<=q.y1; })[0]; if(!f){ b.style.display='none'; return; } var e=f.e; b.textContent='Heat '+e.n+' '+e.cat+(e.wod?', '+e.wod:'')+' : prévu '+hm(e.p)+(e.r?', parti à '+hm(e.r):', vers '+hm(e.f)); b.style.display='block'; b.style.left=Math.max(4,Math.min(geste.x-P.left+12,P.width-b.offsetWidth-8))+'px'; b.style.top=(R.top-P.top+f.y1+4)+'px'; return; } var i=Math.floor((geste.x-R.left-34)/((R.width-34)/N));
     if(i<0||i>=N){ b.style.display='none'; return; } var k=tr(Date.now())-N+1+i, d=new Date(k*PAS), h=d.toLocaleTimeString('fr-FR');
-    b.textContent=h+' : '+(geste.id==='tkActReps'?'zone 2, '+(reps[2][k]||0)+' reps ; zone 1, '+(reps[1][k]||0)+' reps':((ko[k]||0)/1024/(PAS/1000)).toFixed(1).replace('.',',')+' Ko/s'+(off[k]?', coupure internet':''));
+    b.textContent=h+' : '+(geste.id==='tkActOrga'?ROLES.map(function(q){ var o=SER[q[0]][k]; return o?(o.n&&(o.c||o.ms>LENT)?o.n:q[1])+' '+(o.c?'coupé':(o.ms/1000).toFixed(2).replace('.',',')+' s'):''; }).filter(Boolean).join(' · ')||'rien reçu':'');
     b.style.display='block'; b.style.left=Math.max(4,Math.min(geste.x-P.left+12,P.width-b.offsetWidth-8))+'px'; b.style.top=(R.top-P.top+8)+'px'; }
-  ['tkActReps','tkActNet','tkActFil'].forEach(function(id){ $(id).addEventListener('pointermove',function(e){ geste={id:id,x:e.clientX,y:e.clientY}; bulle(); }); $(id).addEventListener('pointerleave',function(){ geste=null; bulle(); }); });
-  function dessine(){ try{ var now=Date.now(), b=tr(now), T=(window._traf&&window._traf.total)||0; ko[b]=(ko[b]||0)+Math.max(0,T-tot); tot=T; if(conn===false) off[b]=1; menage();
-    if(document.hidden) return; var j=juges(), m=0; for(var i=1;i<=12;i++) m+=(reps[1][b-i]||0)+(reps[2][b-i]||0);
-    var r=$('tkActRes'); r.textContent=conn===false?'✕ Internet coupé sur ce PC':(j.pb?'⚠ '+j.pb+' juge'+(j.pb>1?'s':'')+' à vérifier · ':'')+m+' reps sur la dernière minute';
-    r.style.color=conn===false?'#FF8DA0':j.pb?'#FFD48A':'';
-    if(ouvert){ grapheFil(); grapheReps('tkActReps'); grapheNet(); bulle(); } else grapheReps('tkActMini',true);
+  ['tkActOrga','tkActPub','tkActFil'].forEach(function(id){ $(id).addEventListener('pointermove',function(e){ geste={id:id,x:e.clientX,y:e.clientY}; bulle(); }); $(id).addEventListener('pointerleave',function(){ geste=null; bulle(); }); });
+  function dessine(){ try{ menage();
+    releve(); regleFrein();
+    if(document.hidden) return; var j=juges(), r=$('tkActRes'), mal=ROLES.filter(function(R){ var p=(ETAT[R[0]]||{}).pire; return p&&(p.c||p.l&&R[0]!=='juge'); }).map(function(R){ var p=ETAT[R[0]].pire; return p.n+(p.c?' coupé':' lent'); }), k=Math.floor(serverNow()/60000)-1, pu=PUB[k]||{};
+    r.textContent=conn===false?'✕ Internet coupé sur ce PC':(mal.length?'⚠ '+mal.join(', ')+' · ':'')+(j.pb?'⚠ '+j.pb+' juge'+(j.pb>1?'s':'')+' à vérifier · ':'')+(mal.length||j.pb?'':'Réseau OK · ')+(_pubC&&_pubC.on?'✕ PUBLIC COUPÉ':'public '+((+pu.c||0)+(+pu.p||0))+'/min'+(frein?', frein actif':''));
+    r.style.color=conn===false?'#FF8DA0':(j.pb||mal.length||(_pubC&&_pubC.on))?'#FFD48A':'';
+    if(ouvert){ var h=listeEcrans(), z=$('tkActEcr'); if(z._v!==h){ z._v=h; z.innerHTML=h; } grapheOrga('tkActOrga'); graphePub(); bulle();
+      var fr=$('tkActFrein'); var cp=_pubC&&_pubC.on; fr.className='tk-act-frein'+(frein||cp?' on':''); fr.textContent=cp?'✕ Public et athlètes coupés depuis le TK. Les horaires restent lisibles.':frein?'⚠ Trop de clics : 1 clic toutes les '+frein+' s sur Actualiser. Horaires jamais freinés.':'Bouton Actualiser libre. Horaires jamais freinés.'; } else grapheOrga('tkActMini',true);
   }catch(e){ if(window.BClog) BClog.warn('Activité TK',e.message); } }
   window.tkActOuvre=function(v){ ouvert=v===undefined?!ouvert:v; $('tkAct').classList.toggle('ouvert',ouvert); $('tkActBar').setAttribute('aria-expanded',ouvert); $('tkActChev').textContent=ouvert?'▾':'▸'; try{ localStorage.setItem('tkAct',ouvert?'1':''); }catch(e){} dessine(); };
   var p=''; try{ p=localStorage.getItem('tkAct'); }catch(e){} tkActOuvre(p==='1'); setInterval(dessine,1000);
+  /* Curseur du fil : redessiné pile au changement de seconde */
+  var _sec=0; setInterval(function(){ if(!ouvert||document.hidden) return; var s=Math.floor(serverNow()/1000)+$('z1Timer').textContent+$('z2Timer').textContent; if(s===_sec) return; _sec=s; try{ grapheFil(); if(geste&&geste.id==='tkActFil') bulle(); }catch(e){} },100);
 })();
 </script>
 </body>

@@ -268,7 +268,7 @@ td.mine-cell{
   </div>
   <div id="next-wod-banner" style="display:none;padding:5px 12px;border-radius:8px;background:rgba(77,166,255,.15);border:1px solid rgba(77,166,255,.3);font-size:11px;font-weight:800;color:#4DA6FF;letter-spacing:.5px"></div>
   <button id="chef-btn" onclick="toggleChefMode()" style="margin-left:auto;padding:9px 16px;border-radius:9px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.15);color:var(--ink2);font-size:12px;font-weight:800;cursor:pointer;letter-spacing:.5px;transition:.2s">🔓 Mode Chef</button>
-  <button id="refresh-btn" onclick="refreshClassement()" style="padding:9px 16px;border-radius:9px;background:linear-gradient(135deg,var(--fire,#FF6B35),var(--ember,#E8421A));border:none;color:#fff;font-size:12px;font-weight:800;cursor:pointer;letter-spacing:.5px;transition:.2s;white-space:nowrap">🔄 Actualiser</button>
+  <button id="refresh-btn" onclick="clicActualiser()" style="padding:9px 16px;border-radius:9px;background:linear-gradient(135deg,var(--fire,#FF6B35),var(--ember,#E8421A));border:none;color:#fff;font-size:12px;font-weight:800;cursor:pointer;letter-spacing:.5px;transition:.2s;white-space:nowrap">🔄 Actualiser</button>
   <div class="clock">
     <div class="lbl">Mise a jour</div>
     <div class="val" id="top-clock">--:--:--</div>
@@ -454,7 +454,7 @@ db.ref('.info/connected').on('value',function(snap){
 });
 
 // Afficher le WOD suivant pendant l'interheat
-db.ref('system/interheat').on('value',function(snap){
+var _ihEcoute=function(snap){
   var zones=snap.val()||{};
   var banner=document.getElementById('next-wod-banner');
   if(!banner) return;
@@ -472,7 +472,29 @@ db.ref('system/interheat').on('value',function(snap){
   } else {
     banner.style.display='none';
   }
-});
+};
+
+/* ★ COUPURE COMMANDÉE PAR LE TK (system/coupePublic) : plus aucune lecture, on garde le dernier
+   classement affiché. Seul ce petit signal reste écouté, pour rouvrir tout seul. */
+var _coupe=null, _coupeAtt=[];                       // null = pas encore su (2,5 s maximum, puis ouvert)
+function _siOuvert(fn){ if(_coupe===false) fn(); else if(_coupe===null) _coupeAtt.push(fn); }
+function _coupeEtat(on){
+  if(_coupe===on) return; var avant=_coupe; _coupe=on;
+  var e=document.getElementById('pause-tk');
+  if(on){
+    if(!e){ e=document.createElement('div'); e.id='pause-tk'; e.setAttribute('role','status'); e.style.cssText='position:sticky;top:0;z-index:9998;background:#FFB020;color:#1E1200;font-weight:800;font-size:15px;line-height:1.35;text-align:center;padding:11px 14px'; e.textContent='⏸ Classement en pause. Il revient tout seul dans un moment.'; document.body.insertBefore(e,document.body.firstChild); }
+    e.style.display='block'; _coupeAtt=[]; db.ref('system/interheat').off();
+    if(avant===null&&window.__clsCache) window.__clsCache();
+    document.querySelectorAll('.empty,.loading').forEach(function(x){ if(/Connexion Firebase/.test(x.textContent)) x.textContent='Classement en pause'; });   // page ouverte pendant la coupure : dernier classement gardé sur le téléphone
+  } else {
+    if(e) e.style.display='none'; db.ref('system/interheat').on('value',_ihEcoute);
+    var L=_coupeAtt; _coupeAtt=[]; L.forEach(function(f){ f(); });
+    if(avant) setTimeout(function(){ if(_coupe===false&&window.__clsHeats){ window.__clsHeats.resync(); if(window.__clsScores) window.__clsScores.resync(); } },Math.random()*15000);   // pas tous les téléphones d'un coup
+  }
+  var i=document.getElementById('refresh-info'), b=document.getElementById('refresh-btn'); if(i) i.style.display=on?'none':''; if(b) b.style.display=on?'none':'';
+}
+db.ref('system/coupePublic').on('value',function(s){ var o=s.val(); _coupeEtat(!!(o&&o.on)); },function(){ _coupeEtat(false); });
+setTimeout(function(){ if(_coupe===null) _coupeEtat(false); },2500);
 
 setInterval(function(){
   var d=new Date();
@@ -514,8 +536,10 @@ function updateStamp(){var d=new Date(); LAST_UPDATE=p2(d.getHours())+':'+p2(d.g
 var _lastRefresh=0, _refreshing=false;
 function refreshClassement(){
   var now=Date.now();
+  if(_coupe) return;
   if(_refreshing || now-_lastRefresh<3000){ return; }
   _refreshing=true; _lastRefresh=now;
+  if(window.BCpublic) BCpublic('c');
   var btn=document.getElementById('refresh-btn');
   if(btn){ btn.style.opacity='.6'; btn.textContent='⏳ ...'; }
   var done=0;
@@ -524,6 +548,7 @@ function refreshClassement(){
     if(done>=2){
       _refreshing=false;
       if(btn){ btn.style.opacity='1'; btn.textContent='🔄 Actualiser'; }
+      _peintFrein();
     }
   }
   try{ if(window.__clsScores && window.__clsScores.resync){ window.__clsScores.resync(); } }catch(e){}
@@ -557,6 +582,26 @@ document.addEventListener('visibilitychange',function(){
 });
 // Après un clic manuel sur Actualiser, on remet le compteur à zéro (évite double maj).
 (function(){ var _orig=refreshClassement; window.refreshClassement=function(){ _autoLeft=_AUTO_SEC; return _orig.apply(this,arguments); }; })();
+
+/* ★ FREIN DU BOUTON : ne concerne QUE ce bouton. La mise à jour automatique (1 fois par minute)
+   continue, et la page des horaires de passage n'est jamais freinée.
+   · une personne qui clique plus de 5 fois en 1 minute attend 20 s ;
+   · si tout le public clique trop, le TK écrit system/frein {s:secondes,ts} (ignoré après 4 min). */
+var _clics=[], _freinFin=0, _freinPub=null;
+if(db) db.ref('system/frein').on('value',function(s){ _freinPub=s.val(); },function(){});
+function _peintFrein(){
+  var b=document.getElementById('refresh-btn'), r=Math.ceil((_freinFin-Date.now())/1000); if(!b||_refreshing) return;
+  if(r>0){ b.textContent='🔄 Dans '+r+' s'; b.style.opacity='.6'; } else if(_freinFin){ _freinFin=0; b.textContent='🔄 Actualiser'; b.style.opacity='1'; }
+}
+setInterval(_peintFrein,500);
+function clicActualiser(){
+  var t=Date.now(); if(t<_freinFin||_refreshing||t-_lastRefresh<3000) return;
+  if(window.BCpublic) BCpublic('m');
+  _clics=_clics.filter(function(x){ return t-x<60000; }); _clics.push(t);
+  var s=_clics.length>5?20:0, f=_freinPub; if(f&&f.s>0&&Math.abs(now()-(+f.ts||0))<240000) s=Math.max(s,Math.min(60,+f.s));
+  refreshClassement(); if(s){ _freinFin=t+s*1000; }
+}
+if(window.BCpublic) BCpublic('c');
 
 var CHEF_MODE = false; // activé par mot de passe admin
 
@@ -614,7 +659,7 @@ function editScore(hid,ln,teamName,wod){
     var ms=String(newVal).match(/(\d+)m(\d+)s?/);
     if(ms) t=parseInt(ms[1])*60+parseInt(ms[2]);
     else t=parseInt(newVal)||0;
-    newSc.finalTime=t;
+    newSc.finalTime=t; newSc.timecap=!t;
     newSc.judgeOk=true;
   } else {
     newVal=prompt(msg+'Reps actuels : '+(sc.reps||0)+'\nNouveaux reps :',sc.reps||0);
@@ -1799,7 +1844,9 @@ function _clsCacheHasData(c){ return !!(c && c.lite && c.lite.heats && Object.ke
       else startHeatsFallback();
     });
   }
-  function _loadClassVersioned(){
+  window.__clsCache=function(){ var c=_clsReadCache(); if(_clsCacheHasData(c)&&!Object.keys(HEATS||{}).length) _applyLite(c.lite); };
+  function _loadClassVersioned(){ _siOuvert(_chargeVersion); }
+  function _chargeVersion(){
     // 1) Lire UNIQUEMENT la version (quelques octets).
     db.ref('classementLite/v').once('value',function(vs){
       var v=vs.val();
@@ -1882,7 +1929,8 @@ function _clsCacheHasData(c){ return !!(c && c.lite && c.lite.heats && Object.ke
   function _detachScores(){ try{ ref.off(); }catch(e){} }
   // Lecture COMPLÈTE du nœud "scores" (repli : uniquement si le nœud léger n'a pas
   // fourni les scores — vieille compét, admin pas à jour, ou échec de lecture lite).
-  function loadFull(){
+  function loadFull(){ _siOuvert(_toutLire); }
+  function _toutLire(){
     ref.once('value',function(snap){
       var raw=snap.val()||{};
       SCORES={};

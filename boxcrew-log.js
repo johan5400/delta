@@ -157,5 +157,34 @@
     if(document.readyState==='complete'){ setTimeout(_logLoad, 300); }
     else window.addEventListener('load', function(){ setTimeout(_logLoad, 300); });
 
+    // ── 4) Pouls des écrans de l'orga (lu UNIQUEMENT par le TK, courbe « Réseau orga ») ──
+    //    system/pouls/<écran> : ~60 octets toutes les 10 s (juges : 20 s). ms = temps de réponse du
+    //    dernier envoi. Coupure : Firebase écrit « off » tout seul. Page fermée : la ligne est effacée.
+    var ROLE={TK:'tk',LIVE:'live',SPEAKER:'speaker',ADMIN:'admin',JUGE:'juge'}[PAGE];
+    try{ if(window.top!==window) ROLE=null; }catch(e){ ROLE=null; }   // aperçu dans une autre page : pas un écran
+    if(ROLE) (function pouls(n){
+      var db=_db(); if(!db){ if(n<40) setTimeout(function(){ pouls(n+1); },500); return; }
+      var id; try{ id=sessionStorage.getItem('bcPouls'); if(!id){ id=Math.random().toString(36).slice(2,8); sessionStorage.setItem('bcPouls',id); } }catch(e){ id=Math.random().toString(36).slice(2,8); }
+      var ref=db.ref('system/pouls/'+ROLE+'_'+id), relie=false, ferme=false, envoi=0, ms=0, TS=firebase.database.ServerValue.TIMESTAMP;
+      function bat(){
+        if(!relie||ferme||envoi&&Date.now()-envoi<30000) return;
+        var t=envoi=Date.now(), nom=''; try{ nom=ROLE==='juge'?String(window.FB_JUGE_PRENOM||''):''; }catch(e){}
+        ref.set({r:ROLE,n:nom.slice(0,24),ms:ms,h:document.hidden?1:0,t:TS}).then(function(){ if(envoi!==t) return; envoi=0; ms=Date.now()-t; },function(){ if(envoi===t) envoi=0; });
+      }
+      db.ref('.info/connected').on('value',function(s){ relie=!!s.val(); envoi=0; if(!relie) return; ref.onDisconnect().update({off:TS}).catch(function(){}); bat(); });
+      setInterval(bat,ROLE==='juge'?20000:10000);
+      document.addEventListener('visibilitychange',function(){ envoi=0; bat(); });
+      window.addEventListener('pageshow',function(){ ferme=false; });
+      window.addEventListener('pagehide',function(){ ferme=true; try{ ref.remove().catch(function(){}); ref.onDisconnect().cancel(); }catch(e){} });
+    })(0);
+
+    // ── 5) Compteur public : actualisations par minute (c = classement, m = dont clics, p = horaires) ──
+    var _pub={}, _pubTm=null, _dec=0;
+    if(PAGE==='CLASSEMENT'||PAGE==='PLANNING') (function dec(n){ var db=_db(); if(!db){ if(n<40) setTimeout(function(){ dec(n+1); },500); return; } db.ref('.info/serverTimeOffset').on('value',function(s){ _dec=s.val()||0; }); })(0);
+    window.BCpublic=function(k){ try{ _pub[k]=(_pub[k]||0)+1; if(_pubTm) return;
+      _pubTm=setTimeout(function(){ _pubTm=null; var db=_db(), o={}; if(!db) return; Object.keys(_pub).forEach(function(q){ o[q]=firebase.database.ServerValue.increment(_pub[q]); }); _pub={};
+        db.ref('system/public/'+Math.floor((Date.now()+_dec)/60000)).update(o).catch(function(){}); },1000+Math.random()*3000); }catch(e){} };
+    if(PAGE==='PLANNING') BCpublic('p');
+
   }catch(outer){ /* le logger ne doit jamais casser la page */ }
 })();

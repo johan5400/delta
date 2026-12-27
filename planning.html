@@ -448,7 +448,14 @@ function _loadFromPlanningPublic(ic, cb){
     _loadHeatsFull(ic, cb);
   });
 }
+/* ★ COUPURE COMMANDÉE PAR LE TK : les horaires de passage ne sont JAMAIS bloqués. Pendant la coupure, le
+   téléphone montre ceux qu'il a déjà et ne vérifie s'ils ont changé qu'une fois par minute (quelques octets). */
+var _coupe=false, _verif=0;
+try{ db.ref('system/coupePublic').on('value',function(s){ var o=s.val(); _coupe=!!(o&&o.on); },function(){}); }catch(e){}
 function loadPlanning(){
+  if(_coupe&&Date.now()-_verif<60000&&Object.keys(_allHeats||{}).length){ _afterPlanningLoaded(document.getElementById('refIc')); return; }
+  _verif=Date.now();
+  if(window.BCpublic) BCpublic('p');   // compté seulement : jamais freiné
   var ic=document.getElementById('refIc'); if(ic) ic.style.transform='rotate(360deg)';
   var cache=_readCache();
   var hasCache=_cacheHasData(cache);  // ★ cache valide SEULEMENT s'il contient des heats

@@ -492,6 +492,8 @@ body.brief-mode #s-judge{display:none!important}
 .done-confirm[data-state="confirmed"]{background:rgba(0,229,160,.14);color:#00E5A0;border-color:rgba(0,229,160,.4)}
 /* waiting = en file offline (orange) */
 .done-confirm[data-state="waiting"]{background:rgba(255,138,0,.16);color:#FFC061;border-color:rgba(255,138,0,.5)}
+/* refused = le TK ou l'organisation a déjà fixé ce score (rouge) */
+.done-confirm[data-state="refused"]{background:rgba(255,59,92,.18);color:#FFB3C0;border-color:rgba(255,59,92,.6)}
 .btn-again{padding:14px 30px;background:linear-gradient(135deg,var(--fire),var(--ember));border:none;border-radius:14px;color:#fff;font-family:var(--ff);font-size:20px;letter-spacing:3px;cursor:pointer;margin-top:4px;box-shadow:0 4px 20px rgba(255,87,34,.35)}
 /* Carte consigne — passe visuelle : le MESSAGE (body) devient le héros, le titre un
    eyebrow discret. Un liseré orange à gauche ancre "c'est une consigne" sans crier. */
@@ -5321,6 +5323,7 @@ function validate(ergoVal){
     } else if(fmt2==='fortime'){
       payload.finalTime=getJudgeFortimeFinalSeconds();
       payload.reps=totalReps;
+      if(!payload.finalTime) payload.timecap=true;   // pas fini : classée aux reps, aucun écran n'invente un temps
     } else {
       payload.reps=totalReps;
     }
@@ -5457,8 +5460,11 @@ function equipeVu(){
       var flag={vuEquipe:true, vuEquipeTs:Date.now()};
       // ★ .catch : hors-ligne, update() rejette — sans catch c'est une "unhandledrejection".
       //   Ce ne sont que des drapeaux (vu équipe), leur perte est sans conséquence.
-      db.ref('heats/'+FB_HEAT_ID+'/scores/'+FB_LANE).update(flag).catch(function(){});
-      db.ref('scores/'+FB_HEAT_ID+'_'+FB_LANE).update(flag).catch(function(){});
+      var _hv=FB_HEAT_ID, _lv=FB_LANE;
+      _apresScore(_hv+'_'+_lv,function(){
+        db.ref('heats/'+_hv+'/scores/'+_lv).update(flag).catch(function(){});
+        db.ref('scores/'+_hv+'_'+_lv).update(flag).catch(function(){});
+      });
     }
   }catch(e){}
   clearTimeout(window._vuAutoTm);
@@ -6866,6 +6872,7 @@ function signalPresence(){
   //   qui faisait redescendre un child_changed sur le GROS nœud heats à tous les écrans
   //   (speaker, superviseur, classement), toutes les 3 min et par juge. Doublon inutile.
   // ★ .catch : présence/batterie hors-ligne → update() rejette ; on ignore (métadonnée).
+  if(_offlineQueue.some(function(it){ return it.path===FB_HEAT_ID+'_'+FB_LANE; })) return; // un score part : il porte déjà ces infos
   db.ref('scores/'+FB_HEAT_ID+'_'+FB_LANE).update(payload).catch(function(){});
 }
 // ★ Rafraîchir la présence (et donc la batterie) toutes les 3 minutes
@@ -6932,19 +6939,19 @@ function _updateQueueBadge(){
 }
 
 function _saveOfflineQueue(){
-  try{ localStorage.setItem(_LS_KEY, JSON.stringify(_offlineQueue)); }catch(e){}
+  try{ localStorage.setItem(_LS_KEY, JSON.stringify(_offlineQueue.map(function(x){ return {path:x.path,hpath:x.hpath,sc:x.sc}; }))); }catch(e){}
 }
 /* ★ Mise en file robuste : dédoublonne par 'path' (dernier état = vérité pour le
    live) SANS écraser les autres lanes/heats en attente, persiste en localStorage,
    et ne rétrograde jamais un score final validé (_priority 90) déjà en file par une
    simple MAJ live. Remplace l'ancien `_offlineQueue=[{...}]` qui purgeait toute la file. */
-function _enqueueScore(path,hpath,sc){
+function _enqueueScore(path,hpath,sc,direct){
   var existing=null, others=[];
   _offlineQueue.forEach(function(it){ if(it&&it.path===path) existing=it; else others.push(it); });
   if(existing && existing.sc && (existing.sc._priority||0)>=90 && (sc._priority||0)<90){
     return; // un score final est déjà en attente pour cette lane : on le garde
   }
-  others.push({path:path,hpath:hpath,sc:sc});
+  others.push({path:path,hpath:hpath,sc:sc,direct:!!direct});
   _offlineQueue=others;
   _saveOfflineQueue();
   try{ _updateQueueBadge(); }catch(e){} // ★ MAJ compteur "⏳ N"
@@ -6974,34 +6981,81 @@ if(typeof window!=='undefined'){
   _loadOfflineQueue();
 }
 
+/* ★ Force du score DÉJÀ en place. Une validation AUTOMATIQUE du TK (fin de heat) ne vaut
+   que 85 : le score final du juge (90) passe devant, même arrivé après une coupure.
+   « TK OK » (100) et une correction de l'admin (200) restent protégés. */
+function _prioEnPlace(s){
+  if(!s||typeof s!=='object') return 0;
+  var p=parseInt(s._priority,10)||0;
+  if(s.tkAutoValidated&&!s.tkValidated&&s._src==='tkx'&&p<=100) return 85;
+  return p;
+}
+/* Envoi d'un score : n'écrase jamais plus fort que lui. Résultat : {ok, garde:score conservé}. */
+function _envoieScore(item){
+  var pr=parseInt(item.sc&&item.sc._priority,10)||0;
+  var garde=function(ref){ return ref.transaction(function(cur){
+    if(_prioEnPlace(cur)>pr) return undefined;   // garder la valeur en place
+    return item.sc;
+  }); };
+  // 2e essai (la transaction n'a pas répondu) : on relit le serveur puis on écrit directement.
+  if(item._essai) garde=function(ref){ return ref.get().then(function(s){
+    var cur=s.val(); if(_prioEnPlace(cur)>pr) return {committed:false,snapshot:s};
+    return ref.set(item.sc).then(function(){ return {committed:true,snapshot:s}; });
+  }); };
+  return garde(db.ref('scores/'+item.path)).then(function(r){
+    if(!r.committed) return {ok:false,garde:(r.snapshot&&r.snapshot.val())||{}};
+    // Le live (80) ne va QUE dans scores/ (encombrement) ; un score FINAL met aussi heats/ à jour.
+    if(pr<90||!item.hpath) return {ok:true};
+    return garde(db.ref('heats/'+item.hpath)).then(function(){ return {ok:true}; });
+  });
+}
+function _scoreCourt(s){
+  if(!s) return '';
+  if((parseInt(s.finalTime,10)||0)>0) return fmtT(parseInt(s.finalTime,10));
+  if((parseFloat(s.load)||0)>0) return s.load+' kg';
+  if((parseInt(s.reps,10)||0)>0) return parseInt(s.reps,10)+' reps';
+  return '';
+}
+/* ★ Un score reste dans la file (et sur le téléphone) TANT QUE le serveur n'a pas répondu :
+   fermer la page au mauvais moment ne le perd plus. */
+var _envois=[], _flushTm=null;
+/* Petites infos (batterie, « vu par l'équipe ») : jamais en même temps que le score, elles passent après. */
+function _apresScore(path,fn,n){
+  if(!_offlineQueue.some(function(it){ return it.path===path; })) return fn();
+  if((n||0)<120) setTimeout(function(){ _apresScore(path,fn,(n||0)+1); },1000);
+}
 function _flushQueue(){
   if(!db||!_offlineQueue.length) return;
-  var q=_offlineQueue.slice(); _offlineQueue=[];
-  localStorage.removeItem(_LS_KEY);
-  try{ _updateQueueBadge(); }catch(e){} // ★ file vidée (optimiste) → MAJ "⏳ N"
-  q.forEach(function(item){
-    // ★ FIX #3 (coupure FOC 2026) : au rejeu de la file, ne jamais rétrograder.
-    //   Une validation (90/100) peut avoir été écrite par un autre appareil
-    //   pendant qu'on était hors ligne ; un live (80) rejoué ne doit pas l'écraser.
-    //   On n'écrit item.sc que si sa priorité >= celle déjà en place.
-    var _pr=parseInt(item.sc&&item.sc._priority,10)||0;
-    var _guardedReplay=function(ref){
-      return ref.transaction(function(cur){
-        if(cur && (parseInt(cur._priority,10)||0) > _pr) return undefined; // garder la valeur en place
-        return item.sc;
-      });
-    };
-    _guardedReplay(db.ref('scores/'+item.path))
-      .then(function(){
-        // ★ CONFIRMATION RÉELLE : si c'était un score FINAL (priorité >=90) qui vient
-        //   d'être envoyé avec succès, et que le juge est encore sur l'écran "validé",
-        //   on passe le message en VERT "envoyé et confirmé". Purement visuel.
-        try{ if(_pr>=90) _setDoneConfirm('confirmed-synced'); }catch(e){}
-      })
-      .catch(function(){ _offlineQueue.push(item); _saveOfflineQueue(); try{ _updateQueueBadge(); }catch(e){} });
-    // ★ ENCOMBREMENT : on ne rejoue plus dans heats/<hid>/scores (double-write supprimé — cf. pushScoreLive).
+  _offlineQueue.slice().forEach(function(item){
+    if(_envois.indexOf(item)>=0) return;           // déjà en route
+    _envois.push(item);
+    var fini=function(){ _envois=_envois.filter(function(x){ return x!==item; }); };
+    // Firebase peut laisser une transaction sans réponse si on écrit au même endroit au même
+    // moment : sans réponse en 8 s alors que le réseau est là, on repasse par l'autre chemin.
+    var clos=false, garde8=setInterval(function(){ if(_isOnline){ clearInterval(garde8); item._essai=1; rate(); } },8000);
+    _envoieScore(item).then(function(r){
+      if(clos) return; clos=true; clearInterval(garde8);
+      fini();
+      _offlineQueue=_offlineQueue.filter(function(x){ return x!==item; });
+      _saveOfflineQueue(); _updateQueueBadge();
+      var final=(parseInt(item.sc._priority,10)||0)>=90, ici=item.path===FB_HEAT_ID+'_'+FB_LANE;
+      if(r.ok){
+        if(final&&ici) _setDoneConfirm(item.direct?'confirmed':'confirmed-synced');
+        if(!item.direct) toast('📶 Score synchronisé ✓','#00E5A0');
+      } else if(final){
+        var d=_scoreCourt(r.garde);
+        if(ici) _setDoneConfirm('refused',d);
+        toast('✕ Score de '+(item.sc.teamName||'cette équipe')+' non pris en compte : déjà validé par l\'organisation'+(d?' ('+d+')':''),'#FF3B5C',7000);
+      }
+    },function(){ rate(); });
+    function rate(){
+      if(clos) return; clos=true; clearInterval(garde8);
+      fini();                                       // réseau tombé pendant l'envoi : on garde et on réessaie
+      item.direct=false; _saveOfflineQueue(); _updateQueueBadge();
+      if((parseInt(item.sc._priority,10)||0)>=90&&item.path===FB_HEAT_ID+'_'+FB_LANE) _setDoneConfirm('waiting');
+      clearTimeout(_flushTm); _flushTm=setTimeout(function(){ if(_isOnline) _flushQueue(); },item._essai===1?200:4000);
+    }
   });
-  if(q.length) toast('📶 '+q.length+' rep(s) synchronisé(s) ✓','#00E5A0');
 }
 
 /* ── Détection doublon de juge sur la même lane ── */
@@ -7279,9 +7333,10 @@ function _pushScoreLiveNow(){
      'pending'          → envoi en cours (neutre)       — juste avant le .set()
      'confirmed'        → serveur a accusé réception     — sur le .then() du .set() direct
      'confirmed-synced' → envoyé depuis la file offline  — quand _flushQueue réussit
-     'waiting'          → en file offline (réseau coupé) — branche hors-ligne */
+     'waiting'          → en file offline (réseau coupé) — branche hors-ligne
+     'refused'          → le serveur garde un score plus fort (TK à la main, admin) */
 var _doneConfirmState=null;
-function _setDoneConfirm(state){
+function _setDoneConfirm(state,detail){
   try{
     _doneConfirmState=state;
     var box=document.getElementById('done-confirm-line');
@@ -7292,7 +7347,8 @@ function _setDoneConfirm(state){
       'pending':         {d:'pending',   i:'⏳', t:'Envoi en cours…'},
       'confirmed':       {d:'confirmed', i:'✓',  t:'Score confirmé par le serveur'},
       'confirmed-synced':{d:'confirmed', i:'✓',  t:'Score envoyé et confirmé'},
-      'waiting':         {d:'waiting',   i:'⏳', t:'Score en attente de réseau — reste sur place, il partira tout seul'}
+      'waiting':         {d:'waiting',   i:'⏳', t:'Score en attente de réseau — reste sur place, il partira tout seul'},
+      'refused':         {d:'refused',   i:'✕',  t:'Score non pris en compte : l\'organisation a déjà validé celui de cette équipe'+(detail?' ('+detail+')':'')+'. Préviens le head judge.'}
     };
     var m=map[state]||map.pending;
     box.setAttribute('data-state', m.d);
@@ -7333,52 +7389,28 @@ function pushScoreFinal(scorePayload){
   });
   var path=FB_HEAT_ID+'_'+FB_LANE;
   var hpath=FB_HEAT_ID+'/scores/'+FB_LANE;
-  // ★ FIX hors-ligne réel : si Firebase est coupé, on met le score final en file
-  //   IMMÉDIATEMENT (avant d'essayer d'écrire). Hors ligne, .set() ne « rejette »
-  //   pas tout de suite → sans ça, un onglet fermé pendant la coupure perdait le
-  //   score final. Il repartira seul au retour de la connexion (via _flushQueue).
+  // ★ Toujours en file d'abord : le score est gardé sur le téléphone jusqu'à la réponse du
+  //   serveur, en ligne comme hors ligne. _flushQueue l'envoie (et le renverra s'il le faut).
+  _enqueueScore(path,hpath,sc,_isOnline);
   if(!_isOnline){
-    _enqueueScore(path,hpath,sc);
     toast('📴 Hors ligne — score final sauvegardé, envoi au retour du réseau','#FF8A00',5000);
     try{ _setDoneConfirm('waiting'); }catch(e){} // ★ ne pas mentir : score en attente de réseau
     vib([100, 50, 200]);
     return;
   }
-  // ★ CONFIRMATION : par défaut "envoi en cours" tant que le serveur n'a pas répondu.
+  // ★ CONFIRMATION : « envoi en cours » tant que le serveur n'a pas répondu.
   try{ _setDoneConfirm('pending'); }catch(e){}
-  var _finalQueued=false;
-  var _finalConfirmed=false;
-  var push=function(){
-    var p1=db.ref('scores/'+path).set(sc);
-    var p2=db.ref('heats/'+hpath).set(sc);
-    // ★ CONFIRMATION RÉELLE : le .then() du .set() = accusé de réception serveur.
-    //   On n'affirme "confirmé" qu'ici (une seule fois, pas de rétrogradation).
-    //   N'altère PAS l'envoi : handler purement additif.
-    if(p1&&p1.then) p1.then(function(){
-      if(!_finalConfirmed && !_finalQueued){ _finalConfirmed=true; try{ _setDoneConfirm('confirmed'); }catch(e){} }
-    }, function(){}); // ★ handler de rejet sur le .then() : évite une "unhandledrejection"
-                      //   quand l'écriture finale échoue (réseau instable) — le re-enqueue
-                      //   reste géré par le p1.catch ci-dessous, inchangé.
-    if(p1&&p1.catch) p1.catch(function(){
-      if(!_finalQueued){
-        _finalQueued=true;
-        _enqueueScore(path,hpath,sc);
-        toast('⚠️ Score final en attente de sync','#FF8A00',5000);
-        try{ if(!_finalConfirmed) _setDoneConfirm('waiting'); }catch(e){} // bascule honnête vers "en attente"
-      }
-    });
-    if(p2&&p2.catch) p2.catch(function(){});
-  };
-  // Bloquer bouton retour pendant 1.2s pour garantir les 3 pushes
+  // Bloquer une fois le bouton retour pendant l'envoi
   history.pushState(null,'',location.href);
   window.addEventListener('popstate',function _block(){
     history.pushState(null,'',location.href);
     window.removeEventListener('popstate',_block);
   });
-  push();
-  setTimeout(push, 300);
-  setTimeout(push, 1000);
-  setTimeout(_flushQueue, 1200);
+  _flushQueue();
+  // Réseau mort sans que le téléphone le sache encore : au bout de 6 s, on dit « en attente ».
+  setTimeout(function(){
+    if(_doneConfirmState==='pending' && _offlineQueue.some(function(it){ return it.path===path; })) _setDoneConfirm('waiting');
+  },6000);
   vib([100, 50, 200]);
 }
 
