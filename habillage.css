@@ -49,13 +49,18 @@ html,body,#app{background:#EEF2F8!important}
 #prog-wods-list>div>div:first-child>div:has(>span+span){flex:1 1 100%!important;flex-wrap:wrap!important;justify-content:flex-start!important;gap:4px 12px!important}
 }
 
-/* Taille 90 % et tout centré. Build garde sa taille : son éditeur calcule la souris au pixel près. */
-@media screen and (min-width:701px){.header,.sheet:not(#build),.modal{zoom:.9}
-.header .tabs{justify-content:safe center}
+/* Tout l'écran est utilisé : contenu et barre d'onglets sur toute la largeur, taille normale. */
+@media screen{.content{max-width:none!important}
+.cfg-wrap,.cat-dash-wrap,.ben-dash-wrap,#qrcodes>div,#guide #guide-items{max-width:none!important}
+#printcenter .pc-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))!important}#qrcodes>div:not(.bande){padding-left:0!important;padding-right:0!important}
+#guide #guide-items{padding-left:28px;padding-right:28px}#guide-items .g-top h2{max-width:none}
 .sheet:not(#build){margin-left:auto!important;margin-right:auto!important}
-#sponsors,#qrcodes,#analyse{max-width:1538px}.header .header-top{max-width:1592px;margin-left:auto!important;margin-right:auto!important}}
+.header .header-top,.header .tabs{max-width:none!important}
+.header .tabs .tab-gr{flex:1 0 auto}.header .tabs .tab-gr.g0{flex:.35 0 auto}
+.header .tabs .tab-gr .tab-gr-b{justify-content:space-around}.header .tabs .tab-gr .tab-gr-b .tab{flex:1 0 auto;justify-content:center;text-align:center}}
 /* Barre d'onglets : tout doit rester visible. Écran étroit : sans les petites images. Guide toujours collé à droite. */
 .header .tabs .tab i.em{font-style:normal}
 .header .tabs .tab-gr.g0.fin{position:sticky;right:0;z-index:3;margin-right:0!important}
-@media(max-width:1480px){.header .tabs .tab i.em{display:none}}
-@media(max-width:1190px){.header .tabs .tab-gr.g0.fin{box-shadow:-10px 0 12px -4px #0F1A2E!important}}
+@media(max-width:1645px){.header .tabs .tab i.em{display:none}}
+@media(max-width:1330px){.header .tabs .tab-gr .tab-gr-b .tab.tab.tab{padding-left:3px!important;padding-right:3px!important;font-size:12px!important}.tabs{gap:2px!important}}
+@media(max-width:1270px){.header .tabs .tab-gr.g0.fin{box-shadow:-10px 0 12px -4px #0F1A2E!important}}
