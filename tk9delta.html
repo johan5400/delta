@@ -507,6 +507,42 @@ body::before{
   <div class="tk-radar-list" id="tkRadarList"></div>
 </div>
 
+<!-- ★ ACTIVITÉ & RÉSEAU : reps comptées, débit reçu, état de chaque juge (lecture seule, 0 donnée en plus) -->
+<div class="tk-act" id="tkAct">
+  <button class="tk-act-bar" onclick="tkActOuvre()" aria-expanded="false" aria-controls="tkActCorps" id="tkActBar">
+    <span class="tk-radar-chev" id="tkActChev">▸</span><span class="tk-radar-title">📈 ACTIVITÉ</span>
+    <canvas id="tkActMini" aria-hidden="true"></canvas>
+    <span class="tk-act-res" id="tkActRes">En attente</span>
+  </button>
+  <div class="tk-act-corps" id="tkActCorps">
+    <div class="tk-act-c tk-act-fil"><div class="tk-act-h"><b>Le fil de la journée</b><span><i style="background:#7C87B4;height:4px;vertical-align:middle"></i>Prévu</span><span><i style="background:#EEF2FF"></i>Fait ou en cours</span><span><i style="border:1.5px solid #EEF2FF"></i>À venir, selon le retard actuel</span></div><canvas id="tkActFil" role="img" aria-label="Heats prévus et réels de la journée, par zone"></canvas></div>
+    <div class="tk-act-g">
+      <div class="tk-act-c"><div class="tk-act-h"><b>Reps comptées par les juges</b><span><i style="background:var(--blue)"></i>Zone 2</span><span><i style="background:var(--fire2)"></i>Zone 1</span></div><canvas id="tkActReps" role="img" aria-label="Reps comptées par tranche de 5 secondes, sur 5 minutes"></canvas></div>
+      <div class="tk-act-c"><div class="tk-act-h"><b>Données reçues par ce PC</b><span><i style="background:var(--err)"></i>Coupure internet</span></div><canvas id="tkActNet" role="img" aria-label="Kilo-octets reçus par seconde, sur 5 minutes"></canvas></div>
+    </div>
+    <div class="tk-act-j" id="tkActJuges"></div>
+    <div id="tkActBulle"></div>
+  </div>
+</div>
+<style>
+.tk-act{margin:10px 14px 0;border:1px solid var(--line2);border-radius:14px;background:#1B2044;position:relative}
+.tk-act-bar{width:100%;display:flex;align-items:center;gap:9px;padding:9px 13px;cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:left}
+#tkActMini{flex:1;min-width:0;height:22px;margin:0 12px}
+.tk-act.ouvert #tkActMini{visibility:hidden}
+.tk-act-res{font:700 13px/1.2 var(--fb);color:var(--txt);white-space:nowrap}
+.tk-act-corps{display:none;padding:4px 14px 14px}.tk-act.ouvert .tk-act-corps{display:block}
+.tk-act-g{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px}
+.tk-act-fil{margin-bottom:14px}.tk-act-fil canvas{height:136px!important}.tk-act-c{min-width:0}.tk-act-c canvas{display:block;width:100%;height:96px}
+.tk-act-h{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:6px}.tk-act-h b{color:var(--txt);font-size:14px;margin-right:auto}
+.tk-act-h i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.tk-act-j{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.tk-act-j:empty{display:none}
+.tk-act-p{border-radius:9px;padding:6px 10px;font-size:12px}.tk-act-p b{color:var(--txt);margin-right:4px}
+.tk-act-p.w{background:rgba(255,176,32,.16);color:#FFD48A}.tk-act-p.e{background:rgba(255,59,92,.24);color:#FFC2CC}
+.tk-cad{font-size:12px;font-weight:700;margin-top:3px}.tk-cad svg{display:block;width:100%;height:22px;margin-top:3px}
+#tkActBulle{position:absolute;display:none;pointer-events:none;z-index:5;background:#0B1020;border:1px solid var(--line2);border-radius:8px;padding:6px 9px;font-size:12px;white-space:nowrap}
+@media(max-width:900px){.tk-act-g{grid-template-columns:minmax(0,1fr)}#tkActMini{display:none}.tk-act-res{margin-left:auto;white-space:normal;text-align:right}}
+</style>
+
 <div class="banner" id="urgenceBanner">
   <div class="banner-row">
     <div>
@@ -1075,6 +1111,9 @@ function zoneEtaMeta(zone){
 //   en partant de MAINTENANT → se cale automatiquement sur l'heure de départ RÉELLE
 //   et sur le retard/avance accumulé (heat en cours = son temps restant réel).
 function zoneDayEndTs(zone){
+  // ★ FIN DE JOURNÉE : planning + retard réel de la zone. L'ancien calcul (gardé en secours, sans horaires)
+  //   ajoutait la grande coupure après CHAQUE heat et non après le WOD : « +150 min » en étant à l'heure.
+  try{ var _f=window.tkFil&&tkFil(zone); if(_f&&_f.L.length) return _f.L.some(function(e){return e.st!=='done';})?_f.fin:null; }catch(e){}
   var hids=Object.keys(HD).filter(function(hid){
     var h=HD[hid];
     return h && heatDay(h)===ACTIVE_DAY && heatZone(h)===String(zone);
@@ -1161,6 +1200,7 @@ function updateDayOverview(){
       var plannedEnd=plannedEnds.length ? Math.max.apply(null, plannedEnds) : null;
       if(plannedEnd && dayEndTs){
         var deltaMin=Math.round((dayEndTs-plannedEnd)/60000);
+        try{ var _fr=[1,2].map(function(z){return tkFil(z);}).filter(function(f){return f.vu&&f.L.some(function(e){return e.st!=='done';});}); if(_fr.length) deltaMin=Math.max.apply(null,_fr.map(function(f){return f.ret;})); }catch(e){}
         // ★ Anti-aberration : un delta > 6 h (en valeur absolue) est un artefact de date
         //   (horaires théoriques comparés à l'heure courante sans la bonne date) → « En attente »
         //   plutôt qu'un « Retard +715 min » absurde.
@@ -1525,6 +1565,7 @@ function renderTkHealth(){
       var plannedEnd=plannedEnds.length?Math.max.apply(null,plannedEnds):null;
       if(plannedEnd){
         var dmin=Math.round((endTs-plannedEnd)/60000);
+        try{ var _fz=tkFil(z); if(_fz.vu) dmin=_fz.ret; }catch(e){}
         // ★ Anti-aberration : un retard > 6 h (valeur absolue) = artefact de date (horaires
         //   théoriques comparés à l'heure courante sans la bonne date) → « — » et non « +715 min ».
         if(Math.abs(dmin)>TK_DELAY_ABERRANT_MIN){
@@ -1728,7 +1769,7 @@ function tickClock(){var d=new Date(); g('clock').textContent=p2(d.getHours())+'
 setInterval(function(){tickClock(); updateDayOverview();},1000); tickClock();
 
 if(db){
-  dbRef('.info/connected').on('value',function(s){g('connState').textContent=s.val()?'Firebase connecté':'Hors ligne'; g('connState').className='chip'+(s.val()?' ok':'');})
+  dbRef('.info/connected').on('value',function(s){g('connState').textContent=s.val()?'Firebase connecté':'Hors ligne'; g('connState').className='chip'+(s.val()?' ok':''); if(window.tkActConn) tkActConn(!!s.val());})
   // Récupérer le jour actif après rechargement
   dbRef('system/activeDay').once('value',function(snap){
     var d=snap.val();
@@ -1809,6 +1850,7 @@ if(db){
       if(window._trafTick)window._trafTick(snap);
       var key=snap.key, sc=snap.val();
       var psc=SC[key]||{};
+      if(window.tkActScore) tkActScore(key,sc,SC[key]);
       if(sc){
         SC[key]=sc;
         // Détecter un nouveau tiebreak validé (même logique qu'avant, par enfant)
@@ -4840,7 +4882,8 @@ function renderLanes(zone,hid,h){
       +'<div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:32px">'        +(_rk===0?'<div style="font-size:18px">🥇</div>':_rk===1?'<div style="font-size:18px">🥈</div>':_rk===2?'<div style="font-size:18px">🥉</div>':'<div style="font-family:var(--ff);font-size:20px;color:var(--muted)">'+(_rk+1)+'</div>')        +'<div class="lnum" style="font-size:18px">'+r.ln+'</div>'      +'</div>'      // Bloc central
       +'<div style="min-width:0;flex:1">'        // Nom + statut
         +'<div class="ltop">'          +'<div class="lteam">'+esc(r.team)+(r.isGuest?'<span style="font-size:9px;color:'+(r.guestCatColor||'#888')+';font-weight:800;background:'+(r.guestCatColor||'#888')+'18;border:1px solid '+(r.guestCatColor||'#888')+'33;border-radius:999px;padding:2px 7px;white-space:nowrap;margin-left:6px;vertical-align:middle">Invitée · '+esc(r.guestCatName||'')+'</span>':'')+'</div>'          +'<div class="lstatus '+(r.ok?'ok':r.judge?'live':'alert')+'">'+(r.ok?'✓ validé':r.judge?'⏱ live':'⚠ sans juge')+'</div>'        +'</div>'        // Juge
-        +(r.judge?'<div class="lmeta">⚖ '+esc(r.judge)+_battBadge(r)+'</div>':'<div class="lmeta" style="color:var(--err)">Juge non connecté</div>')        // Mouvement actif
+        +(r.judge?'<div class="lmeta">⚖ '+esc(r.judge)+_battBadge(r)+'</div>':'<div class="lmeta" style="color:var(--err)">Juge non connecté</div>')
+        +'<div class="tk-cad" data-k="'+esc(hid+'_'+r.ln)+'">'+(window.tkCad?tkCad(hid+'_'+r.ln):'')+'</div>'        // Mouvement actif
         +(r.moveLine?'<div class="lmove" style="font-size:12px;margin-top:3px">▶ '+esc(r.moveLine)+'</div>':'')        // Barre progression mouvement courant
         +(r.movePct>0          ?'<div style="margin-top:4px;height:4px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden">'            +'<div style="width:'+r.movePct+'%;height:100%;background:linear-gradient(90deg,var(--fire),var(--fire2));border-radius:3px;transition:width .3s"></div></div>'          :'')        // Barre progression globale WOD (% reps totales)
         +(globalPct>0&&!r.ok          ?'<div style="margin-top:3px;display:flex;align-items:center;gap:5px">'            +'<div style="flex:1;height:3px;background:rgba(255,255,255,.04);border-radius:2px;overflow:hidden">'              +'<div style="width:'+globalPct+'%;height:100%;background:rgba(78,159,255,.5);border-radius:2px;transition:width .4s"></div></div>'            +'<span style="font-family:var(--fm);font-size:9px;color:var(--muted)">'+globalPct+'%</span>'          +'</div>'          :'')        // Chips mouvements
@@ -5446,6 +5489,106 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
     r.on('value',function(s){ var v=s.val(); if(!v||Date.now()-_imgMoi<1200) return;
       ['l','c','s'].forEach(function(k){ if(isFinite(v[k])) _imgEl('ic-'+k).value=v[k]; }); _imgM=v.m||'normal'; _imgAffiche(); });
   })(0);
+})();
+</script>
+<script>
+/* ★ ACTIVITÉ & RÉSEAU — tout vient des scores DÉJÀ reçus par le TK : aucune lecture ni écriture Firebase.
+   · une rep comptée = hausse de « reps » envoyée par un juge ;
+   · retard d'un juge = (arrivée − heure d'envoi) comparé à son meilleur envoi, donc l'heure du téléphone n'a pas d'importance. */
+(function(){
+  var PAS=5000, N=60, reps={1:{},2:{}}, ko={}, off={}, conn=null, base={}, ret={}, dernier={}, parL={}, drep={}, ZF=[], tot=0, ouvert=false;
+  var $=function(i){ return document.getElementById(i); }, tr=function(t){ return Math.floor(t/PAS); };
+  window.tkActConn=function(v){ if(v===false&&conn!==true) return; conn=v; if(!v) off[tr(Date.now())]=1; };
+  window.tkActScore=function(key,sc,avant){ try{
+    if(!sc||sc._src==='tk'||sc._src==='tkx') return;
+    var ts=+sc.ts||0; if(avant&&ts===(+avant.ts||0)) return;                 // relecture au démarrage
+    var now=Date.now(), hid=key.slice(0,key.lastIndexOf('_')), z=+heatZone(HD[hid]||{})===2?2:1;
+    var e=now-ts, jk=key+'|'+(sc.judgeName||'');
+    if(base[jk]==null||e<base[jk]) base[jk]=e;
+    ret[key]={ms:e-base[jk],t:now}; dernier[key]=now;
+    var d=(+sc.reps||0)-(+(avant&&avant.reps)||0);
+    if(d>0){ var b=tr(now); reps[z][b]=(reps[z][b]||0)+d; var pl=parL[key]||(parL[key]={}); pl[b]=(pl[b]||0)+d; drep[key]=now; }
+  }catch(e){} };
+  function menage(){ var m=tr(Date.now())-N-2; [reps[1],reps[2],ko,off].concat(Object.keys(parL).map(function(k){return parL[k];})).forEach(function(o){ for(var k in o) if(+k<m) delete o[k]; }); }
+  function toile(id){ var c=$(id), w=c.clientWidth, h=c.clientHeight, r=window.devicePixelRatio||1; if(!w||!h) return null;
+    if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){ c.width=Math.round(w*r); c.height=Math.round(h*r); }
+    var x=c.getContext('2d'); x.setTransform(r,0,0,r,0,0); x.clearRect(0,0,w,h); return {x:x,w:w,h:h}; }
+  function rond(m){ var p=[5,10,20,50,100,200,500,1000,2000,5000]; for(var i=0;i<p.length;i++) if(m<=p[i]) return p[i]; return Math.ceil(m/5000)*5000; }
+  function axe(T,max,u){ var x=T.x,H=T.h-18; x.font='11px Outfit,sans-serif'; x.fillStyle='#9AA6D4'; x.strokeStyle='rgba(255,255,255,.10)'; x.lineWidth=1;
+    [0,.5,1].forEach(function(f){ var y=Math.round(H-(H-10)*f)+.5; x.beginPath(); x.moveTo(34,y); x.lineTo(T.w,y); x.stroke(); x.textAlign='right'; x.fillText(String(max*f).replace('.',','),28,y+4); });
+    [[0,'il y a 5 min','left'],[.6,'2 min','center'],[1,'maintenant','right']].forEach(function(l){ x.textAlign=l[2]; x.fillText(l[1],34+(T.w-34)*l[0],T.h-3); }); }
+  function barre(x,l,y,w,h,r){ if(h<=0) return; r=Math.min(r,h,w/2); x.beginPath(); x.moveTo(l,y+h); x.lineTo(l,y+r); x.quadraticCurveTo(l,y,l+r,y); x.lineTo(l+w-r,y); x.quadraticCurveTo(l+w,y,l+w,y+r); x.lineTo(l+w,y+h); x.fill(); }
+  function grapheReps(id,mini){ var T=toile(id); if(!T) return; var b0=tr(Date.now())-N+1, m=0,i; for(i=0;i<N;i++) m=Math.max(m,(reps[1][b0+i]||0)+(reps[2][b0+i]||0));
+    var G=mini?0:34, H=mini?T.h:T.h-18, haut=mini?H:H-10, max=mini?Math.max(m,5):rond(Math.max(m,5)), p=(T.w-G)/N; if(!mini) axe(T,max);
+    for(i=0;i<N;i++){ var a=(reps[2][b0+i]||0)/max*haut, c=(reps[1][b0+i]||0)/max*haut, l=G+i*p+1, w=Math.max(1,p-2);
+      T.x.fillStyle='#4DA6FF'; barre(T.x,l,H-a,w,a,c>0?0:4); T.x.fillStyle='#FF8040'; barre(T.x,l,H-a-c,w,c>2&&a?c-2:c,4); } }
+  function grapheNet(){ var T=toile('tkActNet'); if(!T) return; var b0=tr(Date.now())-N+1, m=0,i,v=[]; for(i=0;i<N;i++){ v[i]=(ko[b0+i]||0)/1024/(PAS/1000); m=Math.max(m,v[i]); }
+    var max=rond(Math.max(m,5)), H=T.h-18, p=(T.w-34)/N, x=T.x; axe(T,max);
+    for(i=0;i<N;i++) if(off[b0+i]){ var f=i; while(f+1<N&&off[b0+f+1]) f++; x.fillStyle='rgba(255,59,92,.45)'; x.fillRect(34+i*p,10,(f-i+1)*p,H-10); i=f; }
+    x.beginPath(); for(i=0;i<N;i++){ var X=34+(i+.5)*p,Y=H-v[i]/max*(H-10); i?x.lineTo(X,Y):x.moveTo(X,Y); } x.strokeStyle='#EEF2FF'; x.lineWidth=2; x.lineJoin='round'; x.stroke();
+    x.fillStyle='#9AA6D4'; x.textAlign='left'; x.fillText('Ko/s',38,9); }
+  /* Fil de la journée : prévu = horaires du planning ; réel = startTimestamp ; à venir = prévu + retard du dernier départ de la zone. */
+  function jourZone(z){ var now=serverNow(), L=[], ret=0, vu=false;
+    Object.keys(HD).forEach(function(hid){ var h=HD[hid]; if(!h||heatDay(h)!==ACTIVE_DAY||String(heatZone(h))!==String(z)) return; var p=parseHeatClockToTs(h); if(!p) return;
+      var st=heatStatus(h), w=h.wodInfo||{}, d=Math.min(21600,wodCapSec(w)||600)*1000, r=+h.startTimestamp||0; if(!r||st==='pending'||st==='pre'||Math.abs(r-p)>TK_DELAY_ABERRANT_MIN*60000) r=0;
+      L.push({hid:hid,p:p,d:d,r:r,st:st,n:h.globalNum||heatNum(hid),cat:h.catName||'',wod:String(w.nom||h.wodNom||'').trim()}); });
+    L.sort(function(a,b){ return a.p-b.p; });
+    L.forEach(function(e){ if(e.r){ ret=e.r-e.p; vu=true; } });
+    var pro=L.filter(function(e){ return e.st==='pending'||e.st==='pre'; })[0]; if(vu&&pro) ret=Math.max(ret,Math.min(now-pro.p,TK_DELAY_ABERRANT_MIN*60000));
+    L.forEach(function(e){ e.f=e.r?0:(e.st==='pending'||e.st==='pre')?e.p+ret:0; });
+    var der=L[L.length-1]; return {L:L,ret:Math.round(ret/60000),vu:vu,fin:der?(der.r||der.f||der.p)+der.d:0}; }
+  window.tkFil=jourZone;
+  function hm(t){ var d=new Date(t); return d.getHours()+'h'+('0'+d.getMinutes()).slice(-2); }
+  function ecart(m){ return m>0?'+'+m+' min':m<0?'−'+Math.abs(m)+' min':'à l’heure'; }
+  function grapheFil(){ var T=toile('tkActFil'); if(!T) return; ZF=[]; var x=T.x, J={1:jourZone(1),2:jourZone(2)}, a=1/0, b=0, now=serverNow();
+    [1,2].forEach(function(z){ J[z].L.forEach(function(e){ a=Math.min(a,e.p,e.r||1/0); b=Math.max(b,e.p+e.d,(e.r||e.f||0)+e.d); }); });
+    x.font='12px Outfit,sans-serif'; if(!b){ x.fillStyle='#9AA6D4'; x.fillText('Aucun horaire pour ce jour : lance le calcul du programme dans l’admin.',4,30); return; }
+    var G=70,D=T.w-128, X=function(t){ return G+(t-a)/(b-a)*(D-G); }, pas=[15,30,60,120].filter(function(m){ return (b-a)/60000/m<=12; })[0]||240, bas=T.h-18;
+    var t0=new Date(a); t0.setMinutes(0,0,0); for(var t=+t0;t<=b;t+=pas*60000){ if(t<a) continue; var l=Math.round(X(t))+.5; x.strokeStyle='rgba(255,255,255,.10)'; x.beginPath(); x.moveTo(l,2); x.lineTo(l,bas); x.stroke(); x.fillStyle='#9AA6D4'; x.textAlign='center'; x.fillText(hm(t),l,T.h-3); }
+    var ZZ=[2,1].filter(function(z){return J[z].L.length;}); ZZ.forEach(function(z,i){ var y=(ZZ.length>1?8:36)+i*60, c=z===2?'#4DA6FF':'#FF8040', o=J[z]; x.textAlign='left'; x.font='18px "Bebas Neue",sans-serif'; x.fillStyle=c; x.fillText('ZONE '+z,2,y+28); x.font='12px Outfit,sans-serif';
+      o.L.forEach(function(e){ var w=Math.max(2,X(e.p+e.d)-X(e.p)-1.5); x.fillStyle='#7C87B4'; x.fillRect(X(e.p),y,w,4);
+        var q=e.r||e.f; if(q){ var l=X(q); if(e.r){ x.globalAlpha=e.st==='done'?.55:1; x.fillStyle=c; x.fillRect(l,y+9,w,30); x.globalAlpha=1; } else { x.strokeStyle=c; x.lineWidth=1.5; x.strokeRect(l+.75,y+9.75,Math.max(1,w-1.5),28.5); x.lineWidth=1; }
+          if(w>17){ x.fillStyle=e.r?'#0B1020':'#EEF2FF'; x.textAlign='center'; x.fillText(e.n,l+w/2,y+28); }
+          ZF.push({x0:l,x1:l+w,y0:y,y1:y+40,e:e,z:z}); } });
+      if(o.L.length){ x.textAlign='left'; x.fillStyle='#EEF2FF'; x.font='700 14px Outfit,sans-serif'; x.fillText('Fin '+hm(o.fin),D+14,y+18); x.font='12px Outfit,sans-serif'; x.fillStyle=o.vu&&o.ret>3?'#FFD48A':'#9AA6D4'; x.fillText(o.vu?(o.ret>3?'⚠ ':'')+ecart(o.ret):'pas commencé',D+14,y+36); } });
+    if(now>=a&&now<=b){ var n=X(now); x.strokeStyle='#fff'; x.lineWidth=2; x.beginPath(); x.moveTo(n,0); x.lineTo(n,bas); x.stroke(); x.lineWidth=1; } }
+  /* Cadence : reps par 5 s sur 2 minutes. « À l’arrêt » seulement si la moitié des autres lignes avancent encore. */
+  function trait(k,coul){ var b0=tr(Date.now())-24, v=[], m=3; for(var i=0;i<24;i++){ v[i]=(parL[k]&&parL[k][b0+i])||0; m=Math.max(m,v[i]); }
+    return '<svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="'+coul+'" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="'+v.map(function(q,i){ return (i/23*100).toFixed(1)+','+(18.5-q/m*17).toFixed(1); }).join(' ')+'"/></svg>'; }
+  var CAD={}; window.tkCad=function(k){ return CAD[k]||''; };
+  function juges(){ var pb=0,tt=0,html='',now=Date.now(); CAD={};
+    [2,1].forEach(function(z){ var hid=currentHeat(z)||nextHeat(z), h=hid&&HD[hid], st=h?heatStatus(h):'', enCours=st==='live'||st==='timecap', L=(h&&h.lanes)||{};
+      if(!h) return;
+      Object.keys(L).sort(function(a,b){return a-b;}).forEach(function(ln){ var la=L[ln]; if(!la||!la.teamName||la.teamAbsent) return; tt++;
+        var k=hid+'_'+ln, sc=tkLaneScore(hid,ln)||{}, nom=sc.judgePrenom||'', c='',t, vu=dernier[k]||(+sc.ts||0), age=vu?now-vu:0, r=ret[k];
+        if(!nom){ c=enCours?'e':'n'; t=enCours?'✕ Aucun juge connecté':'○ Pas encore connecté'; }
+        else if(sc.judgeOk) t='✓ Score validé';
+        else if(r&&r.ms>5000&&now-r.t<60000){ c='w'; t='⚠ Réseau lent, +'+Math.round(r.ms/1000)+' s'; }
+        else if(enCours&&age>TK_SILENT_MS){ c=age>TK_SILENT_CRIT_MS?'e':'w'; t=(c==='e'?'✕':'⚠')+' Muet depuis '+tkFmtAgo(age); }
+        else if(enCours&&drep[k]&&now-drep[k]>60000&&(function(){ var A=Object.keys(L).filter(function(q){return q!==ln&&L[q]&&L[q].teamName&&!L[q].teamAbsent&&!(tkLaneScore(hid,q)||{}).judgeOk;}); return A.length&&A.filter(function(q){return now-(drep[hid+'_'+q]||0)<30000;}).length*2>=A.length; })()){ c='w'; t='⚠ Aucune rep depuis '+tkFmtAgo(now-drep[k]); }
+        else t='● Reçu il y a '+tkFmtAgo(age);
+        if(c==='w'||c==='e') pb++;
+        var bat=(sc.judgeBatt!=null&&sc.judgeBattTs&&now-sc.judgeBattTs<900000)?+sc.judgeBatt:null, faible=bat!=null&&bat<=20&&!sc.judgeOk;
+        if(faible){ if(!c){ c='w'; pb++; t='⚠ Batterie faible'; } }
+        var al=c==='w'||c==='e', coul=c==='e'?'#FFC2CC':'#FFD48A';
+        CAD[k]=(al&&nom&&!faible?'<div style="color:'+coul+'">'+t+'</div>':'')+(enCours&&nom&&!sc.judgeOk?trait(k,al?coul:z===2?'#4DA6FF':'#FF8040'):'');
+        if(al) html+='<span class="tk-act-p '+c+'"><b>Zone '+z+' L'+esc(ln)+(nom?' '+esc(nom):'')+'</b> '+t+(faible?' '+Math.round(bat)+'%':'')+'</span>'; }); });
+    document.querySelectorAll('.tk-cad').forEach(function(e){ var v=CAD[e.dataset.k]||''; if(e._v!==v){ e._v=v; e.innerHTML=v; } });
+    if(ouvert) $('tkActJuges').innerHTML=html; return {pb:pb,tt:tt}; }
+  var geste=null;
+  function bulle(){ var b=$('tkActBulle'); if(!geste){ b.style.display='none'; return; } var c=$(geste.id), R=c.getBoundingClientRect(), P=$('tkAct').getBoundingClientRect(); if(geste.id==='tkActFil'){ var gx=geste.x-R.left, gy=geste.y-R.top, f=ZF.filter(function(q){ return gx>=q.x0-1&&gx<=q.x1+1&&gy>=q.y0&&gy<=q.y1; })[0]; if(!f){ b.style.display='none'; return; } var e=f.e; b.textContent='Heat '+e.n+' '+e.cat+(e.wod?', '+e.wod:'')+' : prévu '+hm(e.p)+(e.r?', parti à '+hm(e.r):', vers '+hm(e.f)); b.style.display='block'; b.style.left=Math.max(4,Math.min(geste.x-P.left+12,P.width-b.offsetWidth-8))+'px'; b.style.top=(R.top-P.top+f.y1+4)+'px'; return; } var i=Math.floor((geste.x-R.left-34)/((R.width-34)/N));
+    if(i<0||i>=N){ b.style.display='none'; return; } var k=tr(Date.now())-N+1+i, d=new Date(k*PAS), h=d.toLocaleTimeString('fr-FR');
+    b.textContent=h+' : '+(geste.id==='tkActReps'?'zone 2, '+(reps[2][k]||0)+' reps ; zone 1, '+(reps[1][k]||0)+' reps':((ko[k]||0)/1024/(PAS/1000)).toFixed(1).replace('.',',')+' Ko/s'+(off[k]?', coupure internet':''));
+    b.style.display='block'; b.style.left=Math.max(4,Math.min(geste.x-P.left+12,P.width-b.offsetWidth-8))+'px'; b.style.top=(R.top-P.top+8)+'px'; }
+  ['tkActReps','tkActNet','tkActFil'].forEach(function(id){ $(id).addEventListener('pointermove',function(e){ geste={id:id,x:e.clientX,y:e.clientY}; bulle(); }); $(id).addEventListener('pointerleave',function(){ geste=null; bulle(); }); });
+  function dessine(){ try{ var now=Date.now(), b=tr(now), T=(window._traf&&window._traf.total)||0; ko[b]=(ko[b]||0)+Math.max(0,T-tot); tot=T; if(conn===false) off[b]=1; menage();
+    if(document.hidden) return; var j=juges(), m=0; for(var i=1;i<=12;i++) m+=(reps[1][b-i]||0)+(reps[2][b-i]||0);
+    var r=$('tkActRes'); r.textContent=conn===false?'✕ Internet coupé sur ce PC':(j.pb?'⚠ '+j.pb+' juge'+(j.pb>1?'s':'')+' à vérifier · ':'')+m+' reps sur la dernière minute';
+    r.style.color=conn===false?'#FF8DA0':j.pb?'#FFD48A':'';
+    if(ouvert){ grapheFil(); grapheReps('tkActReps'); grapheNet(); bulle(); } else grapheReps('tkActMini',true);
+  }catch(e){ if(window.BClog) BClog.warn('Activité TK',e.message); } }
+  window.tkActOuvre=function(v){ ouvert=v===undefined?!ouvert:v; $('tkAct').classList.toggle('ouvert',ouvert); $('tkActBar').setAttribute('aria-expanded',ouvert); $('tkActChev').textContent=ouvert?'▾':'▸'; try{ localStorage.setItem('tkAct',ouvert?'1':''); }catch(e){} dessine(); };
+  var p=''; try{ p=localStorage.getItem('tkAct'); }catch(e){} tkActOuvre(p==='1'); setInterval(dessine,1000);
 })();
 </script>
 </body>
