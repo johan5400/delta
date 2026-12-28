@@ -3117,7 +3117,12 @@ function checkPassword(){
 .g-a{font-weight:600}.g-r{color:#33363A}
 #guide-items .g-ok,#guide-items .g-w{margin:0;padding:12px 16px;border-top:2.5px solid #000;background:#fff!important}#guide-items .g-w{background:#F3E7CB!important}
 #guide button:focus-visible,#guide input:focus-visible,#guide select:focus-visible{outline:3px solid #8A6518;outline-offset:2px}
-@media(max-width:700px){#guide-items{padding:4px 12px 30px}.g-card li{grid-template-columns:26px minmax(0,1fr);gap:4px 12px;padding:12px}.g-card li::before{grid-row:1/3}.g-r{grid-column:2}#guide-items .g-nav{position:static}#guide-items .g-nav button{padding:11px 10px}#guide-items .g-sec>header h3{font-size:36px}}
+#guide-items .g-vues{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:0 0 20px}
+#guide-items .g-vues button{border:2.5px solid #000!important;background:#fff!important;color:#000!important;border-radius:0;padding:9px 18px 6px;font:400 25px/1 Bebas,Impact,sans-serif;cursor:pointer;min-height:48px}
+#guide-items .g-vues button[aria-pressed=true]{background:#C4983A!important}
+#guide-items .g-vues .g-pr{margin-left:auto;background:#000!important;color:#fff!important;font:600 16px Barlow,Arial,sans-serif;padding:8px 16px}
+.g-j b{font-weight:600;background:#000;color:#fff;padding:0 6px;white-space:nowrap}.g-jp{margin:0;padding:12px 16px}
+@media(max-width:700px){#guide-items .g-vues button{flex:1 1 45%;font-size:21px;padding:9px 8px 6px}#guide-items .g-vues .g-pr{flex-basis:100%;margin:0}#guide-items{padding:4px 12px 30px}.g-card li{grid-template-columns:26px minmax(0,1fr);gap:4px 12px;padding:12px}.g-card li::before{grid-row:1/3}.g-r{grid-column:2}#guide-items .g-nav{position:static}#guide-items .g-nav button{padding:11px 10px}#guide-items .g-sec>header h3{font-size:36px}}
 </style>
 <div id="guide-items"></div>
 <script src="guide-data.js"></script>
@@ -3199,23 +3204,32 @@ function guidePapierHtml(quoi){
     +'<div class="leg"'+(fiche?' hidden':'')+'><span><span class="g-bt">Bouton</span> à toucher</span><span><span class="g-in">Case</span> à remplir</span>'+(fiche?'':'<span><span class="g-tab">Onglet</span> en haut de l’admin</span>')+'</div>'+corps+'</body></html>';
 }
 function printGuide(quoi){ printHtmlInHiddenFrame(guidePapierHtml(quoi||'tout')); }
+var _gVue='tout';
+// les 4 fiches se lisent ici, à l'écran ; l'impression sort celle qui est affichée
+function guideVue(v){ _gVue=GUIDE_PAPIER[v]?v:'tout'; renderGuide(); window.scrollTo(0,0); }
 function renderGuide(){
-  var el=document.getElementById('guide-items'); if(!el) return; var d=_gLu();
-  var h='<div class="g-top"><div><h2>Guide de la compétition, clic par clic</h2><p>À gauche, ce que tu fais. À droite, ce que ça déclenche.</p></div>'
-    +'<div class="g-av"><span id="g-compte"></span><div class="g-rail"><i id="g-barre"></i></div></div></div>'
-    +'<div class="g-imp"><label for="g-quoi">Version papier</label><select id="g-quoi">'+Object.keys(GUIDE_PAPIER).map(function(k){ return '<option value="'+k+'">'+GUIDE_PAPIER[k]+'</option>'; }).join('')+'</select><button type="button" onclick="printGuide(document.getElementById(\'g-quoi\').value)">🖨️ Imprimer / PDF</button><span>Pour un PDF, choisis « Enregistrer au format PDF » dans la fenêtre d’impression.</span></div>'
-    +'<div class="g-leg"><span><span class="g-bt">Bouton</span> à cliquer</span><span><span class="g-in">Case</span> à remplir</span><span><span class="g-tab">Onglet</span> clique dessus ici pour l’ouvrir</span></div>'
-    +'<div class="g-nav">'+GUIDE.map(function(p){ return '<button type="button" onclick="guideVa(\''+p.id+'\')">'+p.t+'</button>'; }).join('')+'</div>';
-  GUIDE.forEach(function(p){
-    h+='<section id="g-sec-'+p.id+'" class="g-sec" style="--c:'+p.c+'"><header><b>'+p.n+'</b><h3>'+p.t+'</h3><span>'+p.s+'</span></header>';
-    p.e.forEach(function(e,i){ var k=p.id+i;
-      h+='<article id="g-'+k+'" class="g-card'+(d[k]?' fait':'')+'"><div class="g-h"><h4>'+escHtml(e.t)+(e.opt?' <em>facultatif</em>':'')+'</h4>'
-        +(e.go?'<button type="button" class="g-go" onclick="guideOuvre(\''+e.go+'\')">Ouvrir l’onglet</button>':'')
-        +(e.url?'<button type="button" class="g-go" onclick="window.open(\''+e.url+'\',\'_blank\')">Ouvrir la page</button>':'')
-        +(p.id==='pepin'?'':'<label><input type="checkbox" '+(d[k]?'checked ':'')+'onchange="guideCoche(\''+k+'\',this.checked)"> Fait</label>')+'</div><ol>'
-        +e.l.map(function(x){ return '<li><div class="g-a">'+_gTxt(x[0])+'</div><div class="g-r">'+_gTxt(x[1])+'</div></li>'; }).join('')+'</ol>'
-        +(e.ok?'<div class="g-ok"><b>C’est bon quand :</b> '+_gTxt(e.ok)+'</div>':'')+(e.w?'<div class="g-w"><b>À savoir :</b> '+_gTxt(e.w)+'</div>':'')+'</article>'; });
-    h+='</section>'; });
+  var el=document.getElementById('guide-items'); if(!el) return; var d=_gLu(), V=_gVue, tout=V==='tout';
+  function carte(p,e,i){ var k=p.id+i, coche=tout&&p.id!=='pepin';
+    return '<article id="g-'+k+'" class="g-card'+(coche&&d[k]?' fait':'')+'"><div class="g-h"><h4>'+escHtml(e.t)+(e.opt?' <em>facultatif</em>':'')+'</h4>'
+      +(e.go?'<button type="button" class="g-go" onclick="guideOuvre(\''+e.go+'\')">Ouvrir l’onglet</button>':'')
+      +(e.url?'<button type="button" class="g-go" onclick="window.open(\''+e.url+'\',\'_blank\')">Ouvrir la page</button>':'')
+      +(coche?'<label><input type="checkbox" '+(d[k]?'checked ':'')+'onchange="guideCoche(\''+k+'\',this.checked)"> Fait</label>':'')+'</div><ol>'
+      +e.l.map(function(x){ return '<li><div class="g-a">'+_gTxt(x[0])+'</div><div class="g-r">'+_gTxt(x[1])+'</div></li>'; }).join('')+'</ol>'
+      +(e.ok?'<div class="g-ok"><b>C’est bon quand :</b> '+_gTxt(e.ok)+'</div>':'')+(e.w?'<div class="g-w"><b>À savoir :</b> '+_gTxt(e.w)+'</div>':'')+'</article>'; }
+  function fiche(t,L,intro){ return '<article class="g-card g-j"><div class="g-h"><h4>'+t+'</h4></div>'+(intro?'<p class="g-jp">'+intro+'</p>':'')+(L?'<ol'+(intro?' style="border-top:1.5px solid #000"':'')+'>'+L.map(function(x){ return Array.isArray(x)?'<li><div class="g-a">'+x[0]+'</div><div class="g-r">'+x[1]+'</div></li>':'<li><div style="grid-column:2/-1">'+x+'</div></li>'; }).join('')+'</ol>':'')+'</article>'; }
+  var h='<div class="g-top"><div><h2'+(tout?'':' style="white-space:nowrap;max-width:none"')+'>'+(tout?'Guide de la compétition, clic par clic':GUIDE_PAPIER[V])+'</h2><p>'+(V==='juge'?'Ce que chaque juge doit savoir, dans l’ordre.':'À gauche, ce que tu fais. À droite, ce que ça déclenche.')+'</p></div>'
+    +(tout?'<div class="g-av"><span id="g-compte"></span><div class="g-rail"><i id="g-barre"></i></div></div>':'')+'</div>'
+    +'<div class="g-vues">'+Object.keys(GUIDE_PAPIER).map(function(k){ return '<button type="button" aria-pressed="'+(k===V)+'" onclick="guideVue(\''+k+'\')">'+GUIDE_PAPIER[k]+'</button>'; }).join('')+'<button type="button" class="g-pr" onclick="printGuide(_gVue)">🖨️ Imprimer / PDF</button></div>';
+  if(V!=='juge') h+='<div class="g-leg"><span><span class="g-bt">Bouton</span> à cliquer</span><span><span class="g-in">Case</span> à remplir</span><span><span class="g-tab">Onglet</span> clique dessus ici pour l’ouvrir</span></div>';
+  if(V==='juge'){ var J=GUIDE_JUGE;
+    h+=fiche('Les 6 étapes',J.etapes)+fiche('Avant de commencer',null,J.avant)+fiche('Ta pause',J.pause)+fiche('Au retour',J.retour)+fiche('Le QR Juge secours',J.secours,J.secoursIntro)+fiche('Si ça bugue',J.bugs);
+  } else if(V==='tk'){ var L=[]; GUIDE.forEach(function(p){ p.e.forEach(function(e,i){ if(e.r==='tk') L.push([p,e,i]); }); });
+    L.sort(function(a,b){ return (a[1].opt?1:0)-(b[1].opt?1:0); }); h+=L.map(function(x){ return carte(x[0],x[1],x[2]); }).join('');
+  } else {
+    if(tout) h+='<div class="g-nav">'+GUIDE.map(function(p){ return '<button type="button" onclick="guideVa(\''+p.id+'\')">'+p.t+'</button>'; }).join('')+'</div>';
+    GUIDE.forEach(function(p){ if(!tout&&p.id!==V) return;
+      h+='<section id="g-sec-'+p.id+'" class="g-sec" style="--c:'+p.c+'">'+(tout?'<header><b>'+p.n+'</b><h3>'+p.t+'</h3><span>'+p.s+'</span></header>':'')+p.e.map(function(e,i){ return carte(p,e,i); }).join('')+'</section>'; });
+  }
   el.innerHTML=h; _gAvance();
 }
 document.addEventListener('DOMContentLoaded',function(){ try{ renderGuide(); }catch(e){ console.warn('guide',e); } });
