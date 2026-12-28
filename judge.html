@@ -1549,6 +1549,73 @@ var _juBlagues=[
   'Bénévole un jour, légende de la box pour toujours. 🏆',
   'Ton job aujourd’hui : être au top ET garder le moral des troupes. Facile pour toi. 😎'
 ];
+/* ─────────── ANIMATION D'OUVERTURE : une fois par jour et par juge, avant ses passages ───────────
+   Tout se passe dans le téléphone (aucune lecture Firebase). Un toucher la ferme ; un départ proche la coupe. */
+var _jiA=[
+  'Sans toi, pas de score. Sans score, pas de podium.','Aujourd’hui, chaque rep compte. Et c’est toi qui les comptes.','Les athlètes donnent tout. Ils comptent sur ton œil.',
+  'Même standard pour tous, du premier au dernier heat.','Un no-rep juste vaut mieux qu’une rep offerte.','Ils s’entraînent depuis des mois pour ces quelques minutes.',
+  'Un bon juge, on lui fait confiance dès la première rep.','Le chrono donne le temps. Toi, tu donnes la vérité.','Ta ligne, ton athlète, ton regard.',
+  'Derrière chaque podium, il y a un juge qui a bien compté.','Ta voix claire vaut mille gestes.','Une compétition juste commence par toi.',
+  'Ils soulèvent la barre. Toi, tu tiens le niveau.','Tu es au meilleur endroit de la box : au bord de l’action.','Le plus beau des « up ! », c’est celui que tu valides.',
+  'Calme, précis, bienveillant : voilà un grand juge.','Un regard affûté, et tout le monde se dépasse.','Aujourd’hui, tu fais partie de leur meilleur souvenir.',
+  'Ton exigence, c’est ton respect pour leur effort.','Chaque « bien joué » de ta part leur redonne du souffle.','Les règles sont claires, ton œil aussi.',
+  'Ils se battent contre le chrono. Toi, tu veilles sur le jeu.','Les reps passent, la justesse reste.','Quand tout s’accélère, c’est toi qui gardes le cap.',
+  'Une rep propre se voit. Et toi, tu la vois.','Tu ne comptes pas des chiffres, tu comptes des efforts.','Le public regarde le show. Toi, tu le rends juste.',
+  'Un heat bien jugé, c’est un athlète qui repart fier.','La box vibre, et tu es en plein milieu.','Chaque ligne a besoin de quelqu’un de solide. C’est toi.',
+  'Ton attention fait gagner tout le monde.','Un mot d’encouragement, et la dernière rep passe.','La fatigue monte pour eux. Ta concentration les porte.',
+  'Avec toi au bord de la ligne, la compétition est entre de bonnes mains.','Du premier « go » à la dernière seconde, tu fais la différence.','Les grands moments ont toujours un témoin. Aujourd’hui, c’est toi.',
+  'Tu connais les standards. Fais-toi confiance.','On se souvient des bons juges. Surtout les athlètes.','Une belle journée de compétition, ça se construit rep par rep.',
+  'Le sport est plus beau quand il est bien jugé.'];
+var _jiB=['À toi de jouer !','Bon judging !','Régale-toi !','On compte sur toi !','C’est parti !','Montre-leur la voie !','Belle journée à toi !','Garde l’œil ouvert !','Fais-toi plaisir !','Allez, on y va !',
+  'Tu vas assurer !','Place au spectacle !','La ligne est à toi !','Merci d’être là !','En avant !','Donne le ton !','Savoure chaque heat !','Que la fête commence !','On est ensemble !','Fais vibrer ta ligne !'];
+// Phrase du jour : 40 × 20 = 800 possibles. Le premier passage du jour (heat + ligne) est propre à chaque juge → deux juges n'ont jamais la même.
+function _jiPhrase(){
+  var c=0, L=[]; try{ L=(window._judgeAssignmentsCache||[]).slice(); }catch(e){}
+  var h=L.filter(function(a){ return a&&String(a.heat)===String(FB_HEAT_ID); })[0], j=h?String(h.jour):'';
+  L=L.filter(function(a){ return a&&a.globalNum!=null&&(!j||String(a.jour)===j); }).sort(function(a,b){ return a.globalNum-b.globalNum; });
+  if(L.length) c=(+L[0].globalNum)*12+(parseInt(L[0].lane,10)||0);
+  else { var t=String(FB_JUGE_ID||FB_JUGE_PRENOM||'')+new Date().toDateString(); for(var i=0;i<t.length;i++) c=(c*31+t.charCodeAt(i))%1000003; }
+  var n=(c*273)%800; return [_jiA[n%40],_jiB[Math.floor(n/40)]];
+}
+function _jiPresse(){   // un heat tourne ou part dans moins de 30 s : pas d'animation
+  var m=window._morningCd, L=[(m&&m.active&&m.target)||0,_prestartLockUntilTs||0];
+  return HEAT_STATUS==='live'||HEAT_STATUS==='timecap'||_currentScreen==='s-cd'||_currentScreen==='s-judge'||L.some(function(t){ return t>0&&t-serverNow()<30000&&t-serverNow()>-5000; });
+}
+var _jiTm=null;
+function _jiFin(){ clearInterval(_jiTm); var e=document.getElementById('ji'); if(!e) return; e.id='ji-fin'; e.style.cssText='position:fixed;inset:0;z-index:99998;background:#000;pointer-events:none;transition:opacity .3s;opacity:1'; e.innerHTML=''; void e.offsetWidth; e.style.opacity='0'; setTimeout(function(){ e.remove(); },320); }
+function _jiOuvre(prenom){
+  try{
+    var d=new Date(), cle='boxcrew-intro-'+String(FB_JUGE_ID||prenom).toLowerCase(), jour=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+    if(localStorage.getItem(cle)===jour || _jiPresse()) return false;
+    localStorage.setItem(cle,jour);
+    if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    var p=_jiPhrase(), e=document.createElement('div'); e.id='ji';
+    e.innerHTML='<style>'
+      +'@property --ji{syntax:"<angle>";inherits:true;initial-value:0deg}'
+      +'#ji{position:fixed;inset:0;z-index:99998;background:#000;overflow:hidden;color:#fff;text-align:center}#ji *{animation-play-state:paused!important}#ji.go *{animation-play-state:running!important}'
+      +'#ji .l{position:absolute;left:50%;top:40%;width:300px;height:220px;margin:-91px 0 0 -150px;animation:jimonte .7s 1.55s cubic-bezier(.2,.8,.2,1) both}'
+      +'#ji .t{position:absolute;inset:0;--ji:0deg;animation:jitour 1.15s .15s cubic-bezier(.45,.05,.35,1) both}'
+      +'#ji img{width:100%;height:100%;display:block;-webkit-mask:conic-gradient(from 0deg at 50% 41%,#000 var(--ji),transparent var(--ji));mask:conic-gradient(from 0deg at 50% 41%,#000 var(--ji),transparent var(--ji))}'
+      +'#ji .h{position:absolute;left:50%;top:41%;width:4px;height:185px;margin:-185px 0 0 -2px;transform-origin:50% 100%;transform:rotate(var(--ji));background:linear-gradient(#F0C466,#C4983A 60%,transparent);border-radius:4px;animation:jifin .2s 1.25s both}'
+      +'#ji .f{position:absolute;left:50%;top:40%;width:900px;height:900px;margin:-450px 0 0 -450px;border-radius:50%;background:radial-gradient(circle,#F6D68A 0,rgba(196,152,58,.55) 28%,transparent 65%);animation:jiflash .75s 1.25s ease-out both}'
+      +'#ji .b{position:absolute;left:20px;right:20px;top:43%}#ji h1{font:400 88px/.92 "Bebas Neue",Impact,sans-serif;letter-spacing:0;text-transform:uppercase;margin:0;color:#fff}'
+      +'#ji h1 span{display:block;overflow-wrap:anywhere;animation:jimot .5s 1.75s cubic-bezier(.15,.85,.25,1) both}#ji h1 span+span{color:#D9AC4A;animation-delay:1.9s}'
+      +'#ji p{font:600 22px/1.32 Barlow,Arial,sans-serif;margin:18px auto 0;max-width:330px;text-wrap:balance;color:#fff;animation:jidoux .5s 2.35s ease-out both}'
+      +'@keyframes jitour{from{--ji:0deg}to{--ji:360deg}}@keyframes jifin{to{opacity:0}}@keyframes jiflash{0%{opacity:0;transform:scale(.2)}25%{opacity:.95}100%{opacity:0;transform:scale(1.25)}}'
+      +'@keyframes jimonte{to{transform:translateY(-150px) scale(.72)}}@keyframes jimot{from{opacity:0;transform:translateY(45px) scale(.9)}}@keyframes jidoux{from{opacity:0;transform:translateY(12px)}}'
+      +'@media(max-height:620px){#ji .l{top:30%}#ji .f{top:30%}#ji h1{font-size:60px}#ji .b{top:46%}#ji p{font-size:19px;margin-top:10px}@keyframes jimonte{to{transform:translateY(-70px) scale(.6)}}}'
+      +'</style><div class="l"><div class="t"><img alt="BOX CREW"><i class="h"></i></div></div><div class="f"></div><div class="b"><h1><span>Bonjour</span><span'+(prenom.length>9?' style="font-size:'+Math.max(34,Math.round(800/prenom.length))+'px;line-height:1.05"':'')+'>'+_jwEsc(prenom)+'</span></h1><p>'+_jwEsc(p[0])+'<br>'+_jwEsc(p[1])+'</p></div>';
+    e.onclick=_jiFin; document.body.appendChild(e);
+    var t0=0, ouvert=Date.now(), im=e.querySelector('img');
+    function go(){ if(!t0){ t0=Date.now(); e.className='go'; } }
+    im.onload=go; im.onerror=function(){ im.style.visibility='hidden'; go(); }; im.src='assets/logo-juge.webp';
+    clearInterval(_jiTm); _jiTm=setInterval(function(){
+      if(!t0&&Date.now()-ouvert>900) go();              // logo lent : on n'attend pas
+      if(_jiPresse()||(t0&&Date.now()-t0>5800)) _jiFin();
+    },150);
+    return true;
+  }catch(x){ _jiFin(); return false; }
+}
 var _judgeWelcomeShown=false;
 function _judgeWelcome(){
   try{
@@ -1562,19 +1629,20 @@ function _judgeWelcome(){
     var back=false; try{ back=!!localStorage.getItem(key); localStorage.setItem(key,String(Date.now())); }catch(e){}
     var hi=(back?'Rebonjour':'Bonjour')+' '+prenom+' 👋';
     var joke=_juBlagues[Math.floor(Math.random()*_juBlagues.length)];
+    var intro=_jiOuvre(prenom);   // le bonjour du jour vient d'être dit : l'écran suivant ne montre que les passages
     // overlay
     var ov=document.getElementById('judge-welcome');
     if(!ov){
       ov=document.createElement('div'); ov.id='judge-welcome';
-      ov.style.cssText='position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,12,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;transition:opacity .3s';
+      ov.style.cssText='position:fixed;inset:0;z-index:99997;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,12,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;transition:opacity .3s';
       document.body.appendChild(ov);
     }
     // ★ Mot d'accueil + planning, le temps de lire : l'écran reste jusqu'au bouton. Il se ferme seul
     //   30 s avant un départ, si le heat tourne déjà, ou au bout de 90 s (jamais dans les pattes du juge).
     ov.innerHTML='<div style="max-width:440px;width:100%;max-height:100%;display:flex;flex-direction:column;background:linear-gradient(160deg,#10231a,#0c1a14);border:1px solid rgba(190,255,120,.28);border-radius:20px;box-shadow:0 24px 70px rgba(0,0,0,.5);padding:22px 18px 18px;text-align:center">'
-      +'<div style="font-size:26px;font-weight:900;color:#fff;margin-bottom:8px">'+_jwEsc(hi)+'</div>'
-      +'<div style="font-size:16px;font-weight:600;color:#cfe8c0;line-height:1.45;margin-bottom:14px">'+_jwEsc(joke)+'</div>'
-      +'<div style="font-size:14px;font-weight:800;color:#fff;text-align:left;margin-bottom:8px">Tes passages</div>'
+      +(intro?'':'<div style="font-size:26px;font-weight:900;color:#fff;margin-bottom:8px">'+_jwEsc(hi)+'</div>'
+      +'<div style="font-size:16px;font-weight:600;color:#cfe8c0;line-height:1.45;margin-bottom:14px">'+_jwEsc(joke)+'</div>')
+      +'<div style="font-size:14px;font-weight:800;color:#fff;text-align:left;margin-bottom:8px'+(intro?';font-size:22px':'')+'">Tes passages</div>'
       +'<div id="jw-plan" style="--mid:#a9bdb0;flex:1;min-height:0;overflow-y:auto;text-align:left;-webkit-overflow-scrolling:touch"></div>'
       +'<button type="button" onclick="_judgeWelcomeHide()" style="margin-top:14px;flex-shrink:0;min-height:58px;border:0;border-radius:14px;background:#00E5A0;color:#04130d;font:inherit;font-size:19px;font-weight:900;cursor:pointer">C’est lu, on y va</button>'
       +'</div>';
