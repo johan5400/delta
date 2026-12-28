@@ -3035,7 +3035,6 @@ function checkPassword(){
       <div style="font-size:20px;font-weight:900;color:var(--ink);letter-spacing:.3px">📊 Débrief</div>
       <div style="font-size:12px;color:var(--ink3);margin-top:3px">Équipes : le parcours complet, à envoyer à chaque équipe. Juges : les trophées, juste pour rire.</div>
     </div>
-    <button onclick="_anVue==='juges'?renderTrophees():initAnalyse()" style="padding:9px 16px;border:none;border-radius:9px;background:#EBF0FA;color:var(--blue);font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap">🔄 Charger / Actualiser</button>
   </div>
 <style>
 .an-vues{display:flex;gap:8px;margin:0 0 18px}#analyse .an-vues button{border:2.5px solid #000!important;border-radius:0!important;background:#fff!important;color:#000!important;padding:9px 20px 6px;font:400 25px/1 Bebas,Impact,sans-serif!important;cursor:pointer;min-height:48px;box-shadow:none!important}#analyse .an-vues button[aria-pressed=true]{background:#C4983A!important}#analyse .an-vues button:focus-visible{outline:3px solid #8A6518;outline-offset:2px}
@@ -3051,7 +3050,7 @@ function checkPassword(){
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
     <div style="flex:1;min-width:160px">
       <label style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--ink3);display:block;margin-bottom:4px">Catégorie</label>
-      <select id="an-cat" onchange="_anFillTeams()" style="width:100%;padding:9px 11px;border:1px solid var(--brd2);border-radius:9px;font-size:13px;font-weight:600;background:#fff;color:var(--ink)"><option>— clique sur Charger —</option></select>
+      <select id="an-cat" onchange="_anFillTeams()" style="width:100%;padding:9px 11px;border:1px solid var(--brd2);border-radius:9px;font-size:13px;font-weight:600;background:#fff;color:var(--ink)"><option>Chargement…</option></select>
     </div>
     <div style="flex:1;min-width:160px">
       <label style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--ink3);display:block;margin-bottom:4px">Équipe</label>
@@ -4544,7 +4543,7 @@ function show(id,btn){
       loadJudgeCountsFromFirebase(function(){ renderStatsView(); });
     } else { renderStatsView(); }
   },50);
-  if(id==="analyse") setTimeout(function(){if(typeof initAnalyse==='function')initAnalyse();},50);
+  if(typeof _anSuivi==='function') _anSuivi(id==='analyse');   // Débrief : se remplit et se met à jour tout seul
   if(id==="synoptique") setTimeout(renderSynoptique,80);
   if(id==="jourj") setTimeout(function(){if(typeof renderJourView==="function")renderJourView();},80);
   document.querySelectorAll(".sheet").forEach(function(s){s.classList.remove("active");});
@@ -27308,15 +27307,16 @@ async function buildAnalysisData(){
   return cats;
 }
 
-async function initAnalyse(){
-  var sel=document.getElementById('an-cat'); if(!sel) return;
-  sel.innerHTML='<option>⏳ Chargement…</option>';
-  document.getElementById('analyse-content').innerHTML='';
+async function initAnalyse(doux){   // doux : mise à jour en place, sans perdre l'équipe choisie
+  var sel=document.getElementById('an-cat'), eq=document.getElementById('an-team'); if(!sel) return; var c0=sel.value, e0=eq?eq.value:'';
+  if(!doux){ sel.innerHTML='<option>⏳ Chargement…</option>'; document.getElementById('analyse-content').innerHTML=''; }
   _ANALYSE.cats=await buildAnalysisData();
   if(!_ANALYSE.cats||!Object.keys(_ANALYSE.cats).length){ sel.innerHTML='<option value="">— aucune donnée —</option>'; document.getElementById('analyse-content').innerHTML='<div style="text-align:center;padding:30px;color:var(--ink3)">Aucune équipe trouvée. Lance des heats et valide des scores d\'abord.</div>'; return; }
   var keys=Object.keys(_ANALYSE.cats).sort(function(a,b){var ca=_ANALYSE.cats[a],cb=_ANALYSE.cats[b];if(ca.zone!==cb.zone)return ca.zone-cb.zone;return String(ca.name||"").localeCompare(String(cb.name||""),'fr');});
   sel.innerHTML=keys.map(function(k){var c=_ANALYSE.cats[k];return '<option value="'+_anEsc(k)+'">'+_anEsc(c.name)+' (Zone '+c.zone+')</option>';}).join('');
+  if(c0&&_ANALYSE.cats[c0]) sel.value=c0;
   _anFillTeams();
+  if(e0&&eq&&[].some.call(eq.options,function(o){ return o.value===e0; })&&eq.value!==e0){ eq.value=e0; renderAnalyse(); }
 }
 function _anFillTeams(){
   var cat=_ANALYSE.cats[document.getElementById('an-cat').value]; var ts=document.getElementById('an-team'); if(!cat||!ts) return;
@@ -27607,7 +27607,7 @@ var _anVue='equipes';
 function anVue(v){
   _anVue=v; document.querySelectorAll('.an-vues button').forEach(function(b,i){ b.setAttribute('aria-pressed',String((i===1)===(v==='juges'))); });
   document.getElementById('an-equipes').hidden=v==='juges'; document.getElementById('trophees').hidden=v!=='juges';
-  if(v==='juges') renderTrophees();
+  _anMaj(false);
 }
 function _trCle(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); }
 function _trCalc(scores,errors,bens){
@@ -27664,14 +27664,29 @@ function printTrophees(){
     +'.tr-g{display:grid;grid-template-columns:1fr 1fr;gap:2.8mm 3.5mm}.tr-c{border:2px solid #000;break-inside:avoid}.tr-c h3{font-size:16pt;padding:1.7mm 4mm .9mm;border-bottom:2px solid #000}.tr-c>div{padding:2mm 4mm;display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:4mm}.tr-c .n{font-size:25pt}.tr-c .b{font-size:14pt;color:#A87C22;text-align:right}.tr-c p{display:none}.tr-c ol{grid-column:1/-1;margin:1.2mm 0 0;padding:0;list-style:none}.tr-c li{display:flex;justify-content:space-between;padding:.5mm 0;border-top:1px solid #000;font-size:11pt}.tr-c li b{font-weight:600}.tr-c li:nth-child(n+3){display:none}'
     +'</style></head><body><div class="hd"><img src="'+A+'boxcrew-logo.png" alt="BOX CREW"><div><h1>Les trophées des juges</h1><p>'+(ev&&ev!=='BOX CREW'?_anEsc(ev)+'. ':'')+'Merci à tous. C’est juste pour rire.</p></div></div>'+el.innerHTML+'</body></html>');
 }
-async function renderTrophees(){
+/* Suivi automatique : on n'écoute que « statuses » (moins d'1 Ko). Un heat vient de finir → on relit les scores 30 s après, une fois. */
+var _anRef=null, _anTm=null, _anFinis=-1;
+function _anMaj(doux){ if(_anVue==='juges') renderTrophees(doux); else initAnalyse(doux); }
+function _anSuivi(ouvert){
+  if(_anRef){ _anRef.off('value',_anVoit); _anRef=null; } clearTimeout(_anTm); _anFinis=-1; if(!ouvert) return;
+  var n=0; (function va(){
+    var d=window.db||(typeof LS_FB_DB!=='undefined'&&LS_FB_DB)||null;
+    if(!d&&n++<20){ _anTm=setTimeout(va,500); return; }   // page à peine ouverte : la connexion arrive
+    _anMaj(false); if(d){ _anRef=d.ref('statuses'); _anRef.on('value',_anVoit); }
+  })();
+}
+function _anVoit(s){
+  var v=s.val()||{}, k=Object.keys(v).filter(function(x){ return v[x]&&v[x].status==='done'; }).length, avant=_anFinis; _anFinis=k;
+  if(avant<0||avant===k) return; clearTimeout(_anTm); _anTm=setTimeout(function(){ _anMaj(true); },30000);
+}
+async function renderTrophees(doux){
   var el=document.getElementById('trophees'), d=window.db||(typeof LS_FB_DB!=='undefined'&&LS_FB_DB)||null; if(!el) return;
   if(!d){ el.innerHTML='<h2>Les trophées des juges</h2><p class="s">Pas de connexion à la base. Réessaie dans un instant.</p>'; return; }
-  el.innerHTML='<h2>Les trophées des juges</h2><p class="s">Chargement…</p>';
+  if(!doux) el.innerHTML='<h2>Les trophées des juges</h2><p class="s">Chargement…</p>';
   try{
     var r=await Promise.all([d.ref('scores').once('value'),d.ref('system/errors').limitToLast(300).once('value')]);
     el.innerHTML=_trHtml(_trCalc(r[0].val(),r[1].val(),typeof BENEVOLES!=='undefined'?BENEVOLES:[]));
-  }catch(x){ el.innerHTML='<h2>Les trophées des juges</h2><p class="s">Le chargement a échoué. Clique sur « Charger / Actualiser ».</p>'; }
+  }catch(x){ el.innerHTML='<h2>Les trophées des juges</h2><p class="s">Le chargement a échoué. Vérifie le réseau : nouvel essai au prochain passage sur l’onglet.</p>'; }
 }
 
 async function renderClassementTK(){
