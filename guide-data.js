@@ -142,7 +142,7 @@ var GUIDE=[
   ['Appuie sur la flèche → du clavier, trois fois.','Le 3ᵉ, puis le 2ᵉ, puis le 1ᵉʳ se dévoilent.'],
   ['Appuie encore sur → pour la catégorie suivante, ou sur Échap pour revenir.','La flèche ← recache la dernière carte.']]},
  {t:'Le bilan de chaque équipe',go:'analyse',l:[
-  ['Clique sur ⟪📊 Débrief équipe|analyse⟫, puis ⟦🔄 Charger / Actualiser⟧.','Les scores de la compét arrivent.'],
+  ['Clique sur ⟪📊 Débrief|analyse⟫, puis ⟦🔄 Charger / Actualiser⟧.','Les scores de la compét arrivent.'],
   ['Choisis «Catégorie», puis «Équipe».','Rangs, points et progression s’affichent.'],
   ['Clique ⟦📸 Carte partageable⟧ ou ⟦📄 Exporter en PDF⟧.','Une image pour les réseaux, ou un PDF à envoyer.']]}]}
 ];

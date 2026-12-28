@@ -964,7 +964,7 @@ function checkPassword(){
     <div class="tab-gr g4"><span class="tab-gr-n">Compétition</span><div class="tab-gr-b">
       <button class="tab" data-aide="Pendant la compét : toutes les affectations du jour et la sauvegarde." onclick="show('jourj',this)"><i class="em">🎯 </i>Jour J</button>
       <button class="tab" data-aide="Le classement en direct, et la correction d’un score." onclick="showClassement(this)"><i class="em">🏆 </i>Classement</button>
-      <button class="tab" data-aide="Le parcours complet d’une équipe : rangs et points, WOD par WOD." onclick="show('analyse',this)"><i class="em">📊 </i>Débrief équipe</button>
+      <button class="tab" data-aide="Le parcours complet d’une équipe, et les trophées des juges." onclick="show('analyse',this)"><i class="em">📊 </i>Débrief</button>
     </div></div>
     <div class="tab-gr g0 fin"><div class="tab-gr-b">
       <button class="tab" data-aide="Le mode d’emploi, clic par clic." onclick="show('guide',this)">❓ Guide</button>
@@ -3032,11 +3032,22 @@ function checkPassword(){
 <div id="analyse" class="sheet">
   <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;padding-bottom:14px;border-bottom:2px solid var(--brd2);flex-wrap:wrap">
     <div style="flex:1;min-width:200px">
-      <div style="font-size:20px;font-weight:900;color:var(--ink);letter-spacing:.3px">📊 Débrief par équipe</div>
-      <div style="font-size:12px;color:var(--ink3);margin-top:3px">Le parcours complet d'une équipe : rangs, points, progression, écarts, comparaison à la catégorie. Exportable pour l'envoyer à l'équipe.</div>
+      <div style="font-size:20px;font-weight:900;color:var(--ink);letter-spacing:.3px">📊 Débrief</div>
+      <div style="font-size:12px;color:var(--ink3);margin-top:3px">Équipes : le parcours complet, à envoyer à chaque équipe. Juges : les trophées, juste pour rire.</div>
     </div>
-    <button onclick="initAnalyse()" style="padding:9px 16px;border:none;border-radius:9px;background:#EBF0FA;color:var(--blue);font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap">🔄 Charger / Actualiser</button>
+    <button onclick="_anVue==='juges'?renderTrophees():initAnalyse()" style="padding:9px 16px;border:none;border-radius:9px;background:#EBF0FA;color:var(--blue);font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap">🔄 Charger / Actualiser</button>
   </div>
+<style>
+.an-vues{display:flex;gap:8px;margin:0 0 18px}#analyse .an-vues button{border:2.5px solid #000!important;border-radius:0!important;background:#fff!important;color:#000!important;padding:9px 20px 6px;font:400 25px/1 Bebas,Impact,sans-serif!important;cursor:pointer;min-height:48px;box-shadow:none!important}#analyse .an-vues button[aria-pressed=true]{background:#C4983A!important}#analyse .an-vues button:focus-visible{outline:3px solid #8A6518;outline-offset:2px}
+#trophees{color:#000;font:400 18px/1.35 Barlow,Arial,sans-serif;background:#fff;padding:22px 24px 28px}#trophees *{letter-spacing:normal}#trophees h2,#trophees h3,#trophees .n,#trophees .b{font-family:Bebas,Impact,sans-serif!important;font-weight:400!important;line-height:1;margin:0;overflow-wrap:anywhere}
+#trophees>h2{font-size:clamp(38px,5vw,60px);color:#000}#trophees .s{margin:6px 0 16px;color:#33363A}#trophees .tr-pr{display:block;margin:0 0 18px;border:0!important;border-radius:0!important;background:#000!important;color:#fff!important;font:600 16px Barlow,Arial,sans-serif;padding:12px 18px;cursor:pointer;box-shadow:none!important}#trophees .tr-pr:focus-visible{outline:3px solid #8A6518;outline-offset:2px}
+.tr-top{display:grid;grid-template-columns:1.25fr 1fr;background:#000;color:#fff;margin-bottom:16px}.tr-top>div{padding:24px 28px}.tr-top h3{font-size:32px;color:#fff}.tr-top .n{font-size:clamp(56px,8vw,104px);color:#D9AC4A}.tr-top p{margin:8px 0 0;color:#D3D5D8}.tr-top ol{margin:4px 0 0;padding:0;list-style:none}.tr-top li{display:flex;justify-content:space-between;gap:12px;padding:9px 0}.tr-top li+li{border-top:1px solid #55585c}.tr-top li b{font-weight:600}
+.tr-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:16px}.tr-c{border:2.5px solid #000;background:#fff}.tr-c h3{font-size:26px;color:#000;background:#D3D5D8;border-bottom:2.5px solid #000;padding:11px 14px 7px}.tr-c>div{padding:14px}.tr-c .n{font-size:42px}.tr-c .b{font-size:24px;color:#8A6518;margin-top:3px}.tr-c p{margin:8px 0 0;color:#33363A;font-size:16.5px;line-height:1.3}
+@media(max-width:760px){#trophees{padding:18px 14px 24px}.tr-top{grid-template-columns:1fr}.tr-top>div{padding:18px}.tr-top>div+div{padding-top:0}}
+</style>
+  <div class="an-vues"><button type="button" aria-pressed="true" onclick="anVue('equipes')">Équipes</button><button type="button" aria-pressed="false" onclick="anVue('juges')">Juges</button></div>
+  <div id="trophees" hidden></div>
+  <div id="an-equipes">
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
     <div style="flex:1;min-width:160px">
       <label style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--ink3);display:block;margin-bottom:4px">Catégorie</label>
@@ -3050,6 +3061,7 @@ function checkPassword(){
     <button onclick="exportAnalyseTeam()" style="align-self:flex-end;padding:10px 18px;border:none;border-radius:9px;background:linear-gradient(135deg,#FF8A00,#FF5C00);color:#1a0e00;font-weight:900;font-size:13px;cursor:pointer;white-space:nowrap">📄 Exporter en PDF</button>
   </div>
   <div id="analyse-content"></div>
+  </div>
 </div>
 
 <div id="sponsors" class="sheet">
@@ -27588,6 +27600,79 @@ function shareAnalyseImage(){
   w.document.close();
 }
 /* =================== FIN ANALYSE / DÉBRIEF PAR ÉQUIPE =================== */
+
+/* ══════════ TROPHÉES DES JUGES — pour rire ══════════
+   Une lecture à l'ouverture (scores + 300 derniers bugs), rien en continu. Repart à zéro avec Générer & Publier, comme les scores. */
+var _anVue='equipes';
+function anVue(v){
+  _anVue=v; document.querySelectorAll('.an-vues button').forEach(function(b,i){ b.setAttribute('aria-pressed',String((i===1)===(v==='juges'))); });
+  document.getElementById('an-equipes').hidden=v==='juges'; document.getElementById('trophees').hidden=v!=='juges';
+  if(v==='juges') renderTrophees();
+}
+function _trCle(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim(); }
+function _trCalc(scores,errors,bens){
+  var J={}, premier=Infinity, nom={};
+  Object.keys(scores||{}).forEach(function(k){
+    var s=scores[k]; if(!s||!s.judgeOk) return; var n=String(s.judgeName||s.judgePrenom||'').replace(/\s+/g,' ').trim(); if(!n||/^juge$/i.test(n)) return;
+    var c=_trCle(n), j=J[c]||(J[c]={nom:n,prenom:String(s.judgePrenom||n).trim(),heats:0,taps:0,v:0,m:0,fun:0,d:[],sec:0,eq:{},batt:null,bugs:0});
+    j.heats++; if(s.runTs>0) premier=Math.min(premier,s.runTs);
+    if(s.teamName) j.eq[s.teamName]=(j.eq[s.teamName]||0)+1;
+    if(s.judgeBatt!=null&&(j.batt==null||s.judgeBatt<j.batt)) j.batt=+s.judgeBatt;
+    var f=s.fun; if(f){ j.fun++; j.taps+=+f.n||0; j.m+=+f.m||0; j.v=Math.max(j.v,+f.v||0); if(f.d>0) j.d.push(+f.d); if(f.s) j.sec++; }
+  });
+  (bens||[]).forEach(function(b){ if(b) nom[String(b.id)]=_trCle((b.prenom||'')+' '+(b.nom||'')); });
+  Object.keys(errors||{}).forEach(function(k){ var e=errors[k]; if(!e||e.page!=='judge'||!(e.ts>=premier-3600000)) return; var j=J[nom[String(e.juge)]], p=_trCle(e.prenom);
+    if(!j&&p){ var m=Object.keys(J).filter(function(c){ return _trCle(J[c].prenom)===p; }); if(m.length===1) j=J[m[0]]; }   // sinon par le prénom, s'il n'y en a qu'un
+    if(j) j.bugs++; });
+  var L=Object.keys(J).map(function(k){ return J[k]; }), P={}; L.forEach(function(j){ var p=_trCle(j.prenom); P[p]=(P[p]||0)+1; j.moy=j.d.length?j.d.reduce(function(a,b){ return a+b; },0)/j.d.length:null; var q=Object.keys(j.eq).sort(function(a,b){ return j.eq[b]-j.eq[a]; })[0]; j.top=q; j.topN=q?j.eq[q]:0; });
+  L.forEach(function(j){ j.aff=P[_trCle(j.prenom)]>1?j.nom:j.prenom; });   // deux Emma → nom complet
+  return L;
+}
+function _trNb(n,mot){ return n.toLocaleString('fr-FR')+' '+mot+(n>1?'s':''); }
+var _TROPHEES=[
+ {t:'🧮 Machine à reps',f:function(j){ return j.taps; },x:function(j){ return _trNb(j.taps,'rep')+' comptée'+(j.taps>1?'s':''); },p:['Compte encore en dormant.','Le bouton + REP demande grâce.']},
+ {t:'🥾 Marathon du bord de ligne',f:function(j){ return j.heats; },x:function(j){ return _trNb(j.heats,'heat')+' jugé'+(j.heats>1?'s':''); },p:['Quelqu’un apporte une chaise ?','A fait plus de pas que les athlètes.']},
+ {t:'😬 Le « − 1 REP » facile',f:function(j){ return j.m; },x:function(j){ return _trNb(j.m,'correction'); },p:['Un pas en avant, un pas en arrière.','Une rep de perdue, dix de retrouvées.']},
+ {t:'🎯 Zéro correction',f:function(j){ return j.fun===j.heats&&j.m===0&&j.taps>=50?j.taps:0; },x:function(j){ return _trNb(j.taps,'rep')+', 0 retour'; },p:['Un sang-froid de chrono.','Le doigt ne tremble pas.']},
+ {t:'🚀 Validé, c’est plié',f:function(j){ return j.moy==null?0:1000-j.moy; },x:function(j){ return Math.round(j.moy)+' s en moyenne'; },p:['Le score part avant les athlètes.','Déjà à la buvette.']},
+ {t:'🐢 Mode contemplatif',min:2,f:function(j){ return j.moy||0; },x:function(j){ return Math.round(j.moy)+' s pour valider'; },p:['Savoure l’instant.','Relit le score trois fois. Au cas où.']},
+ {t:'🐛 Aimant à bugs',f:function(j){ return j.bugs; },x:function(j){ return _trNb(j.bugs,'bug'); },p:['Ce n’est pas le juge, c’est le téléphone. Il paraît.','A trouvé des bugs que personne ne cherchait.']},
+ {t:'🔋 Sur le fil',f:function(j){ return j.batt!=null&&j.batt<=40?101-j.batt:0; },x:function(j){ return j.batt+' % de batterie'; },p:['Quelqu’un a un chargeur ?','Vit dangereusement.']},
+ {t:'🦸 À la rescousse',f:function(j){ return j.sec; },x:function(j){ return _trNb(j.sec,'heat')+' en secours'; },p:['Passait juste dire bonjour.','Une cape, vite.']},
+ {t:'🧲 Inséparables',f:function(j){ return j.topN>1?j.topN:0; },x:function(j){ return j.topN+' fois avec « '+j.top+' »'; },p:['À ce stade, c’est de l’amitié.','Le troisième membre de l’équipe.']}
+];
+function _trHtml(L){
+  if(!L.length) return '<h2>Les trophées des juges</h2><p class="s">Aucun heat jugé pour l’instant. Les trophées arrivent avec les premiers scores validés.</p>';
+  var e=_anEsc, phrase=function(P,j){ var c=0,s=j.nom; for(var i=0;i<s.length;i++) c+=s.charCodeAt(i); return P[c%P.length]; };
+  var V=L.filter(function(j){ return j.v>0; }).sort(function(a,b){ return b.v-a.v||b.taps-a.taps; }), vit=function(j){ return j.v.toFixed(1).replace('.',','); };
+  var h='<h2>Les trophées des juges</h2><p class="s">Calculés tout seuls sur '+_trNb(L.reduce(function(a,j){ return a+j.heats; },0),'score')+' de '+_trNb(L.length,'juge')+'. Juste pour rire.</p><button type="button" class="tr-pr" onclick="printTrophees()">🖨️ Imprimer / PDF</button>';
+  if(V.length) h+='<div class="tr-top"><div><h3>⚡ Le doigt éclair</h3><div class="n">'+e(V[0].aff)+'</div><p>'+vit(V[0])+' touches par seconde. '+phrase(['Son écran demande une pause.','Même le chrono n’a rien vu.'],V[0])+'</p></div><div><h3>Le classement</h3><ol>'+V.slice(0,5).map(function(j,i){ return '<li><b>'+(i+1)+'. '+e(j.aff)+'</b><span>'+vit(j)+' par seconde</span></li>'; }).join('')+'</ol></div></div>';
+  h+='<div class="tr-g">'+_TROPHEES.map(function(T){
+    var C=L.filter(function(j){ return T.f(j)>0; }).sort(function(a,b){ return T.f(b)-T.f(a)||b.heats-a.heats; }); if(C.length<(T.min||1)) return '';
+    var j=C[0]; return '<div class="tr-c"><h3>'+T.t+'</h3><div><div class="n">'+e(j.aff)+'</div><div class="b">'+e(T.x(j))+'</div><p>'+phrase(T.p,j)+'</p></div></div>'; }).join('')+'</div>';
+  return h;
+}
+// une feuille A4, à afficher à la buvette : peu d'encre, fond blanc
+function printTrophees(){
+  var el=document.getElementById('trophees').cloneNode(true), A=new URL('assets/',location.href).href, ev=_printEventName(); if(!el.querySelector('.tr-g')) return;
+  el.querySelectorAll('button,h2,.s').forEach(function(x){ x.remove(); });
+  printHtmlInHiddenFrame('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>BOX CREW - Trophées des juges</title>'+['bebas-neue','barlow-400','barlow-600'].map(function(n){ return '<link rel="preload" as="font" type="font/woff2" crossorigin href="'+A+n+'.woff2">'; }).join('')+'<style>'
+    +'@font-face{font-family:Bebas;src:url('+A+'bebas-neue.woff2)}@font-face{font-family:Barlow;src:url('+A+'barlow-400.woff2)}@font-face{font-family:Barlow;font-weight:600 800;src:url('+A+'barlow-600.woff2)}'
+    +'@page{size:A4 portrait;margin:10mm 12mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font:400 11.5pt/1.25 Barlow,Arial,sans-serif;color:#000}h1,h3,.n,.b{font-family:Bebas,Impact,sans-serif;font-weight:400;line-height:1;margin:0;overflow-wrap:anywhere}p{margin:0}'
+    +'.hd{display:flex;align-items:center;gap:7mm;margin-bottom:4mm}.hd img{height:22mm}.hd h1{font-size:42pt;line-height:.9}.hd p{margin-top:1.5mm;font-size:12.5pt}'
+    +'.tr-top{display:grid;grid-template-columns:1.1fr 1fr;border:2px solid #000;margin-bottom:4mm}.tr-top>div{padding:4mm 5mm 3mm}.tr-top>div+div{border-left:2px solid #000}.tr-top h3{font-size:20pt}.tr-top .n{font-size:52pt;color:#A87C22}.tr-top ol{margin:1mm 0 0;padding:0;list-style:none}.tr-top li{display:flex;justify-content:space-between;padding:.8mm 0}.tr-top li+li{border-top:1px solid #000}.tr-top li b{font-weight:600}'
+    +'.tr-g{display:grid;grid-template-columns:1fr 1fr;gap:2.8mm 3.5mm}.tr-c{border:2px solid #000;break-inside:avoid}.tr-c h3{font-size:16pt;padding:1.7mm 4mm .9mm;border-bottom:2px solid #000}.tr-c>div{padding:2mm 4mm}.tr-c .n{font-size:25pt}.tr-c .b{font-size:15pt;color:#A87C22}.tr-c p{margin-top:.8mm}'
+    +'</style></head><body><div class="hd"><img src="'+A+'boxcrew-logo.png" alt="BOX CREW"><div><h1>Les trophées des juges</h1><p>'+(ev&&ev!=='BOX CREW'?_anEsc(ev)+'. ':'')+'Merci à tous. C’est juste pour rire.</p></div></div>'+el.innerHTML+'</body></html>');
+}
+async function renderTrophees(){
+  var el=document.getElementById('trophees'), d=window.db||(typeof LS_FB_DB!=='undefined'&&LS_FB_DB)||null; if(!el) return;
+  if(!d){ el.innerHTML='<h2>Les trophées des juges</h2><p class="s">Pas de connexion à la base. Réessaie dans un instant.</p>'; return; }
+  el.innerHTML='<h2>Les trophées des juges</h2><p class="s">Chargement…</p>';
+  try{
+    var r=await Promise.all([d.ref('scores').once('value'),d.ref('system/errors').limitToLast(300).once('value')]);
+    el.innerHTML=_trHtml(_trCalc(r[0].val(),r[1].val(),typeof BENEVOLES!=='undefined'?BENEVOLES:[]));
+  }catch(x){ el.innerHTML='<h2>Les trophées des juges</h2><p class="s">Le chargement a échoué. Clique sur « Charger / Actualiser ».</p>'; }
+}
 
 async function renderClassementTK(){
   var el=document.getElementById('classement-tk-content');

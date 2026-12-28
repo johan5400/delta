@@ -4975,6 +4975,17 @@ function updateDisplay(){
 }
 
 /* ── Actions rep ── */
+/* TROPHÉES DES JUGES (pour rire, onglet Débrief) : noté dans le téléphone, joint au score final déjà envoyé.
+   v = touches par seconde sur les 5 meilleures secondes ; n = touches ; m = « − 1 REP » ; d = secondes entre la fin du temps et VALIDER ; s = juge secours. */
+var _fun=null;
+function _funLu(){ var k=FB_HEAT_ID+'_'+FB_LANE; if(!_fun||_fun.k!==k||(_fun.r&&HEAT_START_TS&&_fun.r!==HEAT_START_TS)) _fun={k:k,r:HEAT_START_TS||0,t:[],v:0,n:0,m:0}; return _fun; }
+function _funTape(){ try{ var f=_funLu(), t=Date.now(); f.n++; f.t.push(t); while(f.t[0]<t-5000) f.t.shift(); if(f.t.length>f.v) f.v=f.t.length; }catch(e){} }
+function _funMoins(){ try{ _funLu().m++; }catch(e){} }
+function _funBilan(){
+  try{ var f=_funLu(), o={v:f.v/5,n:f.n,m:f.m}, c=parseInt(SC&&SC.cap,10)||0;
+    if(HEAT_START_TS&&c){ var d=Math.round((serverNow()-HEAT_START_TS)/1000-c); if(d>0&&d<300) o.d=d; }
+    if(!FB_JUGE_ID) o.s=1; return o; }catch(e){ return null; }
+}
 function addRep(){
   if(!guardScoreEdit('Saisie bloquée')) return;
   if(!emomIsWork && (SC.fmt==='interval'||SC.fmt==='emom') && SC.emomRest>0){
@@ -5027,7 +5038,7 @@ function addRep(){
     return;
   }
 
-  totalReps++; moveReps++;
+  totalReps++; moveReps++; _funTape();
   // ★ FIX TIEBREAK AUTO — DOIT être testé AVANT nextMove() / amrapLoop() /
   //   roundsLoop() car ces fonctions remettent moveReps=0 (et nextMove
   //   incrémente moveIdx). Si on testait après, les conditions
@@ -5790,7 +5801,7 @@ function updateEmomDisplay(){
 function repMinusOne(){
   if(!guardScoreEdit('Saisie bloquée')) return;
   if(totalReps<=0){ toast('Aucune rep à retirer'); vib(30); return; }
-  totalReps--;
+  totalReps--; _funMoins();
   if(moveReps>0) moveReps--;
   var _f=(SC.fmt||'').toLowerCase();
   if((_f==='emom'||_f==='interval'||(SC&&SC.deathBy)) && typeof emomRoundReps!=='undefined' && emomRoundReps>0) emomRoundReps--;
@@ -7523,6 +7534,7 @@ function pushScoreFinal(scorePayload){
     judgeBatt:(_battPct!=null?_battPct:null), judgeBattTs:(_battPct!=null?Date.now():null),
     runTs:parseInt(HEAT_START_TS||startTs||0,10)||0,
     finishTs:(parseInt(scorePayload&&scorePayload.finalTime||0,10)>0)?serverNow():0,
+    fun:_funBilan(),
     _src:'judge', _priority:90, ts:Date.now(), _token:typeof WRITE_TOKEN!=='undefined'?WRITE_TOKEN:''
   });
   var path=FB_HEAT_ID+'_'+FB_LANE;
