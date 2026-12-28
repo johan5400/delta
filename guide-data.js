@@ -102,14 +102,6 @@ var GUIDE=[
  {t:'Juge : d’un jour à l’autre',r:'juge',url:'entry.html',l:[
   ['Après ton dernier heat du Jour 1, l’écran affiche « TOUS À L’APÉRO ! ».','Ta journée est finie. Avant de fermer la page, vérifie que tu as du réseau, pour que ton dernier score parte.'],
   ['Le matin du Jour 2, rescanne ton QR personnel, puis appuie sur ⟦ACCÉDER AU JUDGING⟧ et ⟦🗑 PURGER & OUVRIR⟧.','Ton premier heat du Jour 2 s’affiche. C’est le même QR que la veille.']]},
- {t:'La finale',r:'tk',go:'programme',opt:1,l:[
-  ['Dans ⟪⏱ WODs|programme⟫, clique ⟦🏆 WOD Final⟧.','Le panneau de la finale s’ouvre.'],
-  ['Remplis «Nom du final», «Format», «Durée (min)», «Score final», «Heure de départ» et «Jour du final».','C’est ce que verront le TK et les juges.'],
-  ['Clique ⟦+ Mouvement⟧ et règle les reps et le poids de chaque catégorie.','Chaque juge verra les chiffres de sa catégorie.'],
-  ['Sous « Nb équipes par catégorie », règle le « Top », puis clique ⟦⚡ Appliquer le cut⟧.','Les mieux classées de chaque catégorie deviennent finalistes. Tu peux en ajouter une à la main avec ⟦+ Ajouter⟧.'],
-  ['Quand équipes et juges sont en place, clique ⟦🚀 LANCER LE FINAL⟧.','Un heat de finale par catégorie arrive chez le TK, comme heat suivant.'],
-  ['Chaque juge scanne le « QR Juge secours » et prend sa ligne.','La finale n’a pas de juges attribués d’avance.']],
-  w:'N’envoie la finale qu’au dernier moment : si le TK tourne en automatique, elle peut partir dans les secondes qui suivent.'},
  {t:'Live : l’écran du public',url:'live.html',l:[
   ['Dans ⟪🏠 Accueil|accueil⟫, clique sur la tuile « 📺 Live », puis sur ⟦⛶ Grand écran⟧.','Chrono, équipes et scores en plein écran, à projeter.'],
   ['Choisis ⟦Z1+Z2⟧, ⟦← Z2⟧ ou ⟦Z1 →⟧.','Les deux zones ensemble, ou une seule.'],
