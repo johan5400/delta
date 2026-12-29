@@ -238,13 +238,6 @@ body.scene .footer .keys,body.scene #foot-stamp{display:none}
 .cats{max-width:min(1400px,92vw);gap:clamp(12px,1.6vw,26px)}
 .catbtn{font-size:clamp(19px,3.6vh,40px);padding:clamp(14px,2.4vh,28px) clamp(22px,2.4vw,46px);min-width:clamp(180px,17vw,330px)}
 .catbtn small{font-size:clamp(11px,1.5vh,16px)} .catbtn .done{font-size:clamp(16px,2.6vh,28px);color:#00E5A0;opacity:1}
-/* catégories toujours sous la main pendant la cérémonie */
-#rail{display:none;flex-wrap:wrap;gap:8px;justify-content:center}
-body.scene #rail{display:flex} body.scene .topbar .ev .t1,body.scene .topbar .ev .t2{display:none}
-#rail button{font-family:var(--fc);font-weight:700;font-size:clamp(14px,2vh,20px);line-height:1;color:#C9D3E2;background:rgba(7,9,15,.75);border:1px solid #42546F;border-radius:9px;padding:9px 15px;cursor:pointer}
-#rail button:hover,#rail button:focus-visible{border-color:var(--gold);color:#fff;outline:none}
-#rail button.fait{color:#7F8FA8;border-color:#26344A} #rail button.fait::after{content:" ✓";color:#00E5A0}
-#rail button.ici{background:var(--gold);color:#1B1200;border-color:var(--gold)} #rail button.ici::after{content:""}
 #cible{bottom:0}
 @media(max-width:700px){#part{flex-direction:column;gap:.6vh} #part .m br{display:none}}
 </style>
@@ -258,7 +251,6 @@ body.scene #rail{display:flex} body.scene .topbar .ev .t1,body.scene .topbar .ev
   <div class="ev">
     <div class="t1" id="hdr-ev-name">BOX CREW</div>
     <div class="t2">Cérémonie des podiums</div>
-    <div id="rail"></div>
   </div>
   <img class="logo-bc" id="logo-bc" src="./assets/boxcrew-logo-glow-dark.png" alt="BOX CREW · Competition Management">
 </div>
@@ -916,11 +908,6 @@ function _geantTourne(oui){ clearInterval(_geIv); _geIv=null; if(!oui) return;
 
 /* ============ SUSPENSE : les projecteurs cherchent puis se posent sur la marche ============ */
 var _susT=[], _susStep=0;
-function _rail(){
-  var R=document.getElementById('rail'); R.innerHTML='';
-  CAT_LIST.forEach(function(c){ var b=document.createElement('button'); b.type='button'; b.textContent=c; b.className=(c===CUR_CAT?'ici':'')+(DONE_CATS[c]?' fait':'');
-    b.onclick=function(){ b.blur(); if(c!==CUR_CAT) openCeremony(c); }; R.appendChild(b); });
-}
 function _calme(){ return matchMedia('(prefers-reduced-motion:reduce)').matches; }
 function _susStop(){ _susT.forEach(clearTimeout); _susT=[]; _susStep=0; var st=document.getElementById('stage'); st.classList.remove('vise','choc'); var S=document.getElementById('sacre'); S.classList.remove('on','fin'); }
 function _apres(ms,f){ _susT.push(setTimeout(f,ms)); }
@@ -970,7 +957,6 @@ function _ouvreCeremonie(cat){
   document.getElementById('stage-cat').textContent=cat;
   document.getElementById('stage-sub').textContent=(SEL_ZONE!=='all'?('Zone '+SEL_ZONE+' · '):'')+CUR_RANK.length+' équipes classées';
 
-  _rail();
   // remplir les 3 cartes (contenu caché tant que non révélé)
   fillCard(1); fillCard(2); fillCard(3);
   // reset visuel
