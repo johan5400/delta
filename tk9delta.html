@@ -5574,14 +5574,18 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
   var ROLES=[['tk','TK','#EEF2FF'],['live','Live','#35D6C4'],['speaker','Speaker','#FF8FD0'],['admin','Admin','#B79BFF'],['juge','Juges','#FFD23F']], LENT=1500;
   var EC={}, SER={tk:{},live:{},speaker:{},admin:{},juge:{}}, ETAT={}, PUB={}, frein=0, freinTs=0, freinDep=0;
   function etatEcran(e,now){ // n = nom affiché, c = coupé, l = lent, h = en veille
-    var att=e.r==='juge'?20000:10000, muet=now-e.vu, ms=Math.max(e.ms||0,muet>att+3000?muet-att:0);
-    if(e.h&&!e.off) return {c:muet>180000&&e.r!=='juge',h:1,ms:e.r==='juge'?0:e.ms||0,d:muet};
-    return {c:!!e.off||muet>att*3,ms:ms,l:ms>LENT,d:e.off?Math.max(muet,serverNow()-e.off):muet}; }
+    // « off » écrit par Firebase : un juge qui scanne, recharge ou purge se déconnecte quelques secondes → pas une coupure avant 15 s ;
+    // téléphone du juge rangé (écran éteint) → en veille. S'il manque pendant son heat, sa ligne « Muet depuis » le dit déjà.
+    var off=e.off&&serverNow()-e.off>15000&&!(e.r==='juge'&&e.h);
+    var att=e.r==='juge'?20000:10000, muet=now-e.vu, ms=Math.max(e.ms||0,muet>att+3000&&!(e.off&&!off)?muet-att:0);
+    if(e.h&&!off) return {c:muet>180000&&e.r!=='juge',h:1,ms:e.r==='juge'?0:e.ms||0,d:muet};
+    return {c:!!off||muet>att*3,ms:ms,l:ms>LENT,d:e.off?Math.max(muet,serverNow()-e.off):muet}; }
   function releve(){ var now=Date.now(), b=tr(now); ETAT={};
     ROLES.forEach(function(R){ var r=R[0], L=[], pire=null;
       Object.keys(EC).forEach(function(k){ var e=EC[k]; if(e.r!==r) return; if(r==='juge'&&!e.n) return;
         var s=etatEcran(e,now); if(s.c&&s.d>600000){ delete EC[k]; dbRef('system/pouls/'+k).remove().catch(function(){}); return; }
-        s.n=e.n?(e.n==='Juge'?'Juge':'Juge '+e.n):R[1]; L.push(s); });
+        s.n=e.n?(/^juge\b/i.test(e.n)?e.n.charAt(0).toUpperCase()+e.n.slice(1):'Juge '+e.n):R[1]; s.ne=e.ne; s.vu=e.vu; s.o=e.off; L.push(s); });
+      if(r==='juge') L=L.filter(function(s){ return !(s.c||s.o)||!L.some(function(q){ return q!==s&&q.n===s.n&&q.ne>s.ne&&q.ne>=s.vu-5000; }); });   // le même juge est revenu (rescan, autre téléphone)
       if(r==='tk'&&conn===false) L=[{c:1,ms:0,d:0,n:'TK'}];
       if(r!=='tk'&&r!=='juge'&&L.some(function(s){return !s.c;})) L=L.filter(function(s){return !s.c;});   // rouvert ailleurs
       L.forEach(function(s){ if(!pire||(s.c?1e9:s.ms)>(pire.c?1e9:pire.ms)) pire=s; });
@@ -5615,7 +5619,7 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
     if(s>frein||(frein&&!s&&c<CLICS_OK&&t-freinDep>180000)){ if(s) freinDep=t; frein=s; freinTs=0; tkLog('PUBLIC',s?'Trop de clics ('+c+'/min) : bouton Actualiser du classement freiné à '+s+' s':'Frein du classement retiré',s?'warn':'ok'); if(!s){ dbRef('system/frein').remove().catch(function(){}); } }
     if(frein&&t-freinTs>90000){ freinTs=t; dbRef('system/frein').set({s:frein,ts:serverNow(),token:'foc2026zk'}).catch(function(){}); } }
   function branchePouls(n){ if(!db){ if(n<40) setTimeout(function(){ branchePouls(n+1); },500); return; }
-    var P=dbRef('system/pouls'), v=function(s){ var o=s.val(); if(!o||!SER[o.r]) return; var a=EC[s.key]; o.vu=Date.now(); if(!a&&serverNow()-(+o.t||0)>60000) o.vu=Date.now()-Math.max(0,serverNow()-(+o.t||0)); if(a&&o.off&&!a.off) o.vu=a.vu; EC[s.key]=o; };
+    var P=dbRef('system/pouls'), v=function(s){ var o=s.val(); if(!o||!SER[o.r]) return; var a=EC[s.key]; o.vu=Date.now(); if(!a&&serverNow()-(+o.t||0)>60000) o.vu=Date.now()-Math.max(0,serverNow()-(+o.t||0)); if(a&&o.off&&!a.off) o.vu=a.vu; o.ne=a?a.ne:Date.now(); EC[s.key]=o; };
     P.on('child_added',v); P.on('child_changed',v); P.on('child_removed',function(s){ delete EC[s.key]; });
     var Q=dbRef('system/public').orderByKey(), vieux=String(Math.floor(Date.now()/60000)-180);
     Q.limitToLast(31).on('value',function(s){ PUB=s.val()||{}; });
