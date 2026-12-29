@@ -484,12 +484,12 @@ body::before{
   <div class="tk-health-item">
     <div class="tk-health-l">RETARD ZONE 1</div>
     <div class="tk-health-v" id="tkZoneDelay1">—</div>
-    <div class="tk-health-s">vs planning</div>
+    <div class="tk-health-s" id="tkZoneFin1">vs planning</div>
   </div>
   <div class="tk-health-item">
     <div class="tk-health-l">RETARD ZONE 2</div>
     <div class="tk-health-v" id="tkZoneDelay2">—</div>
-    <div class="tk-health-s">vs planning</div>
+    <div class="tk-health-s" id="tkZoneFin2">vs planning</div>
   </div>
   <button class="tk-health-item" id="vimg" onclick="imgOuvre()" aria-expanded="false" style="font:inherit;color:inherit;text-align:left;cursor:pointer;border-color:rgba(255,138,0,.6)">
     <div class="tk-health-l">IMAGE DU LIVE</div>
@@ -521,7 +521,7 @@ body::before{
     <span class="tk-act-res" id="tkActRes">En attente</span>
   </button>
   <div class="tk-act-corps" id="tkActCorps">
-    <div class="tk-act-c tk-act-fil"><div class="tk-act-h"><b>Le fil de la journée</b><span><i style="background:#7C87B4;height:4px;vertical-align:middle"></i>Prévu</span><span><i style="background:#EEF2FF"></i>Fait ou en cours</span><span><i style="border:1.5px solid #EEF2FF"></i>À venir, selon le retard actuel</span></div><canvas id="tkActFil" role="img" aria-label="Heats prévus et réels de la journée, par zone"></canvas></div>
+    <div class="tk-act-c tk-act-fil"><div class="tk-act-h"><b>Le fil de la journée</b><span id="tkFilNote" style="color:#FFD48A"></span><span><i style="background:#7C87B4;height:4px;vertical-align:middle"></i>Prévu</span><span><i style="background:#EEF2FF"></i>Fait ou en cours</span><span><i style="border:1.5px solid #EEF2FF"></i>À venir, selon le retard actuel</span></div><canvas id="tkActFil" role="img" aria-label="Heats prévus et réels de la journée, par zone"></canvas></div>
     <div class="tk-act-g">
       <div class="tk-act-c"><div class="tk-act-h"><b>Réseau orga</b><span id="tkActEcr"></span></div><canvas id="tkActOrga" role="img" aria-label="Temps de réponse de chaque écran de l'organisation, sur 5 minutes"></canvas></div>
       <div class="tk-act-c"><div class="tk-act-h"><b>Public</b><span><i style="background:#FF8040"></i>Clics sur Actualiser</span><span><i style="background:#4DA6FF"></i>Horaires</span></div><canvas id="tkActPub" role="img" aria-label="Clics et consultations du public par minute, sur 30 minutes"></canvas><div class="tk-act-frein" id="tkActFrein"></div></div>
@@ -1208,7 +1208,7 @@ function updateDayOverview(){
       var plannedEnd=plannedEnds.length ? Math.max.apply(null, plannedEnds) : null;
       if(plannedEnd && dayEndTs){
         var deltaMin=Math.round((dayEndTs-plannedEnd)/60000);
-        try{ var _fr=[1,2].map(function(z){return tkFil(z);}).filter(function(f){return f.vu&&f.L.some(function(e){return e.st!=='done';});}); if(_fr.length) deltaMin=Math.max.apply(null,_fr.map(function(f){return f.ret;})); }catch(e){}
+        try{ var _fr=[1,2].map(function(z){return tkFil(z);}).filter(function(f){return f.vu&&f.L.some(function(e){return e.st!=='done';});}); deltaMin=_fr.length?Math.max.apply(null,_fr.map(function(f){return f.ret;})):99999; }catch(e){}
         // ★ Anti-aberration : un delta > 6 h (en valeur absolue) est un artefact de date
         //   (horaires théoriques comparés à l'heure courante sans la bonne date) → « En attente »
         //   plutôt qu'un « Retard +715 min » absurde.
@@ -1550,9 +1550,10 @@ function renderTkHealth(){
     if(elS){
       var ss=tkScoreStats();
       var pct=ss.expected?Math.round(ss.validated/ss.expected*100):100;
-      elS.textContent=ss.validated+' / '+ss.expected;
+      if(!ss.expected){ elS.textContent='—'; elS.style.color='var(--muted)'; if(subS) subS.textContent='Aucun heat terminé'; }
+      else { elS.textContent=ss.validated+' / '+ss.expected;
       elS.style.color=ss.missing>0?'var(--warn)':'var(--ok)';
-      if(subS) subS.textContent=ss.missing>0?(ss.missing+' manquant'+(ss.missing>1?'s':'')+' · '+pct+'%'):('tout est là · '+pct+'%');
+      if(subS) subS.textContent=ss.missing>0?(ss.missing+' manquant'+(ss.missing>1?'s':'')+' · '+pct+'%'):('tout est là · '+pct+'%'); }
     }
   }catch(e){}
   // Retard / avance PAR ZONE (en plus du global déjà présent dans le hero)
@@ -1560,6 +1561,12 @@ function renderTkHealth(){
     [1,2].forEach(function(z){
       var elZ=g('tkZoneDelay'+z);
       if(!elZ) return;
+      // heure de fin de la zone : suit l'heure réelle du premier départ et le retard ; avant le départ, si on lançait maintenant
+      try{ var _sf=g('tkZoneFin'+z), _f=tkFil(z), _t='Aucun heat'; if(_f.L.length){
+        if(_f.L.every(function(e){ return e.st==='done'; })) _t='Terminé';
+        else if(_f.vu) _t='Fin vers '+fmtClock(_f.fin);
+        else { var _p0=_f.L[0].p, _tot=_f.fin-_p0, _n=serverNow(); _t=(_n>_p0||_p0-_n>10800000)?'Lancé maintenant : fin '+fmtClock(_n+_tot):'Fin prévue '+fmtClock(_f.fin); } }
+        if(_sf&&_sf.textContent!==_t) _sf.textContent=_t; }catch(e){}
       // ★ Retard PAR ZONE : uniquement si CETTE zone a au moins un heat live/timecap/done.
       //   Une zone dont aucun heat n'a démarré → « — » (sinon faux retard au repos).
       if(!tkZoneIsRunning(z)){ elZ.textContent='—'; elZ.style.color='var(--muted)'; return; }
@@ -1574,7 +1581,7 @@ function renderTkHealth(){
       var plannedEnd=plannedEnds.length?Math.max.apply(null,plannedEnds):null;
       if(plannedEnd){
         var dmin=Math.round((endTs-plannedEnd)/60000);
-        try{ var _fz=tkFil(z); if(_fz.vu) dmin=_fz.ret; }catch(e){}
+        try{ var _fz=tkFil(z); dmin=_fz.vu?_fz.ret:99999; }catch(e){}   // aucun vrai départ connu → « — », jamais une estimation
         // ★ Anti-aberration : un retard > 6 h (valeur absolue) = artefact de date (horaires
         //   théoriques comparés à l'heure courante sans la bonne date) → « — » et non « +715 min ».
         if(Math.abs(dmin)>TK_DELAY_ABERRANT_MIN){
@@ -5628,8 +5635,13 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
     dbRef('system/frein').once('value').then(function(s){ var o=s.val(); if(o&&o.s&&serverNow()-o.ts<240000){ frein=+o.s; freinDep=Date.now(); } }).catch(function(){}); }
   branchePouls(0);
   /* Fil de la journée : prévu = horaires du planning ; réel = startTimestamp ; à venir = prévu + retard du dernier départ de la zone. */
-  function jourZone(z){ var now=serverNow(), L=[], ret=0, vu=false;
-    Object.keys(HD).forEach(function(hid){ var h=HD[hid]; if(!h||heatDay(h)!==ACTIVE_DAY||String(heatZone(h))!==String(z)) return; var p=parseHeatClockToTs(h); if(!p) return;
+  /* Journée lancée à plus de 3 h de l'horaire prévu (essai le soir…) : le planning entier est recalé sur le premier départ.
+     Sinon les heats lancés et le curseur sortaient du dessin, et le retard n'avait aucun sens. */
+  function decalage(){ var L=[], der=0; Object.keys(HD).forEach(function(hid){ var h=HD[hid]; if(!h||heatDay(h)!==ACTIVE_DAY) return; var st=heatStatus(h), r=+h.startTimestamp||0, p=parseHeatClockToTs(h); if(!r||!p||st==='pending'||st==='pre') return; L.push([r,p]); der=Math.max(der,r); });
+    var t=L.filter(function(e){ return der-e[0]<43200000; }).sort(function(a,b){ return a[0]-b[0]; })[0]; return t&&Math.abs(t[0]-t[1])>10800000?t[0]-t[1]:0; }
+  window.tkDecal=decalage;
+  function jourZone(z){ var now=serverNow(), L=[], ret=0, vu=false, dec=decalage();
+    Object.keys(HD).forEach(function(hid){ var h=HD[hid]; if(!h||heatDay(h)!==ACTIVE_DAY||String(heatZone(h))!==String(z)) return; var p=parseHeatClockToTs(h); if(!p) return; p+=dec;
       var st=heatStatus(h), w=h.wodInfo||{}, d=Math.min(21600,wodCapSec(w)||600)*1000, r=+h.startTimestamp||0; if(!r||st==='pending'||st==='pre'||Math.abs(r-p)>TK_DELAY_ABERRANT_MIN*60000) r=0;
       L.push({hid:hid,p:p,d:d,r:r,st:st,n:h.globalNum||heatNum(hid),cat:h.catName||'',wod:String(w.nom||h.wodNom||'').trim()}); });
     L.sort(function(a,b){ return a.p-b.p; });
@@ -5640,7 +5652,7 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
   window.tkFil=jourZone;
   function hm(t){ var d=new Date(t); return d.getHours()+'h'+('0'+d.getMinutes()).slice(-2); }
   function ecart(m){ return m>0?'+'+m+' min':m<0?'−'+Math.abs(m)+' min':'à l’heure'; }
-  function grapheFil(){ var T=toile('tkActFil'); if(!T) return; ZF=[]; var YZ={}; var x=T.x, J={1:jourZone(1),2:jourZone(2)}, a=1/0, b=0, now=serverNow();
+  function grapheFil(){ var T=toile('tkActFil'); if(!T) return; ZF=[]; var YZ={}; var _dc=decalage(), _nt=$('tkFilNote'), _tx=_dc?'Essai : horaires recalés sur le premier départ':''; if(_nt&&_nt.textContent!==_tx) _nt.textContent=_tx; var x=T.x, J={1:jourZone(1),2:jourZone(2)}, a=1/0, b=0, now=serverNow();
     [1,2].forEach(function(z){ J[z].L.forEach(function(e){ a=Math.min(a,e.p,e.r||1/0); b=Math.max(b,e.p+e.d,(e.r||e.f||0)+e.d); }); });
     x.font='12px Outfit,sans-serif'; if(!b){ x.fillStyle='#9AA6D4'; x.fillText('Aucun horaire pour ce jour : lance le calcul du programme dans l’admin.',4,30); return; }
     var G=70,D=T.w-128, X=function(t){ return G+(t-a)/(b-a)*(D-G); }, pas=[15,30,60,120].filter(function(m){ return (b-a)/60000/m<=Math.min(12,(D-G)/46); })[0]||240, bas=T.h-18;
