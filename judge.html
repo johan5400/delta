@@ -15,10 +15,18 @@
   // ★ Auto-reload silencieux quand le SW pousse une nouvelle version.
   //   En compétition, ça évite aux juges de devoir fermer/rouvrir l'app
   //   pour récupérer un patch déployé en urgence.
-  var _swReloaded=false;
+  var _swReloaded=false, _swAvant=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('message', function(ev){
     if(ev.data && ev.data.type==='SW_UPDATED' && !_swReloaded){
+      // 1re installation (ou juste après PURGER) : la page vient d'arriver du réseau, déjà à jour → rien à recharger
+      if(!_swAvant){ _swAvant=true; return; }
       _swReloaded=true;
+      // jamais pendant le Bonjour ni pendant que le juge lit ses passages : on attend qu'il ait fini
+      if(document.getElementById('ji')||document.getElementById('judge-welcome')){
+        var _biv=setInterval(function(){ if(document.getElementById('ji')||document.getElementById('judge-welcome')) return;
+          var e=(typeof _currentScreen!=='undefined')?_currentScreen:''; if(e&&['s-wait','s-next','s-done','s-entry'].indexOf(e)<0) return; clearInterval(_biv); location.reload(); },1000);
+        return;
+      }
       // Ne pas recharger en plein heat actif : attendre que le juge soit
       // sur un écran d'attente (s-wait, s-next, s-done) ou sur l'entry.
       try{
@@ -1585,9 +1593,8 @@ var _jiTm=null;
 function _jiFin(){ clearInterval(_jiTm); var e=document.getElementById('ji'); if(!e) return; e.id='ji-fin'; e.style.cssText='position:fixed;inset:0;z-index:99998;background:#000;pointer-events:none;transition:opacity .3s;opacity:1'; e.innerHTML=''; void e.offsetWidth; e.style.opacity='0'; setTimeout(function(){ e.remove(); },320); }
 function _jiOuvre(prenom){
   try{
-    var d=new Date(), cle='boxcrew-intro-'+String(FB_JUGE_ID||prenom).toLowerCase(), jour=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+    var d=new Date(), cle='boxcrew-bonjour-'+String(FB_JUGE_ID||prenom).toLowerCase(), jour=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
     if(localStorage.getItem(cle)===jour || _jiPresse()) return false;
-    localStorage.setItem(cle,jour);
     if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     var p=_jiPhrase(), e=document.createElement('div'); e.id='ji';
     e.innerHTML='<style>'
@@ -1605,9 +1612,9 @@ function _jiOuvre(prenom){
       +'@keyframes jimonte{to{transform:translateY(-150px) scale(.72)}}@keyframes jimot{from{opacity:0;transform:translateY(45px) scale(.9)}}@keyframes jidoux{from{opacity:0;transform:translateY(12px)}}'
       +'@media(max-height:620px){#ji .l{top:30%}#ji .f{top:30%}#ji h1{font-size:60px}#ji .b{top:46%}#ji p{font-size:19px;margin-top:10px}@keyframes jimonte{to{transform:translateY(-70px) scale(.6)}}}'
       +'</style><div class="l"><div class="t"><img alt="BOX CREW"><i class="h"></i></div></div><div class="f"></div><div class="b"><h1><span>Bonjour</span><span'+(prenom.length>9?' style="font-size:'+Math.max(34,Math.round(800/prenom.length))+'px;line-height:1.05"':'')+'>'+_jwEsc(prenom)+'</span></h1><p>'+_jwEsc(p[0])+'<br>'+_jwEsc(p[1])+'</p></div>';
-    e.onclick=_jiFin; document.body.appendChild(e);
+    e.onclick=function(){ try{ localStorage.setItem(cle,jour); }catch(x){} _jiFin(); }; document.body.appendChild(e);
     var t0=0, ouvert=Date.now(), im=e.querySelector('img');
-    function go(){ if(!t0){ t0=Date.now(); e.className='go'; } }
+    function go(){ if(!t0){ t0=Date.now(); e.className='go'; setTimeout(function(){ if(e.id==='ji') try{ localStorage.setItem(cle,jour); }catch(x){} },3000); } }   // « vu » seulement s'il a eu le temps de lire
     im.onload=go; im.onerror=function(){ im.style.visibility='hidden'; go(); }; im.src='assets/logo-juge-3d.webp';
     clearInterval(_jiTm); _jiTm=setInterval(function(){
       if(!t0&&Date.now()-ouvert>900) go();              // logo lent : on n'attend pas
@@ -1623,6 +1630,7 @@ function _judgeWelcome(){
     var prenom=(typeof FB_JUGE_PRENOM!=='undefined' && FB_JUGE_PRENOM && (FB_JUGE_PRENOM!=='Juge'||FB_JUGE_ID)) ? String(FB_JUGE_PRENOM).trim() : '';
     if(/^juge$/i.test(prenom) && FB_JUGE_NOM) prenom+=' '+String(FB_JUGE_NOM).trim();   // juges nommés « Juge 2 », « Juge 3 »
     if(!prenom) return;                 // on attend de connaître le nom
+    if(_jiPresse()) return;             // son heat tourne ou part : on ne montre pas une carte qui disparaît aussitôt
     _judgeWelcomeShown=true;
     // déjà venu ? (par prénom, sur cet appareil)
     var key='foc-judge-greeted-'+prenom.toLowerCase();
