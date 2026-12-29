@@ -152,6 +152,101 @@ body{
 .empty{font-family:var(--fc);font-size:20px;color:var(--ink2);text-align:center;flex:1;display:flex;align-items:center;justify-content:center}
 
 .toplink{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;font-family:var(--fm);font-size:11px;color:var(--ink3)}
+/* ═════ CÉRÉMONIE : partenaires bien visibles + grand spectacle ═════ */
+.stage{overflow:hidden;padding:0}
+body.scene .topbar{padding:12px 30px 0}
+body.scene .topbar .logo-mark{height:50px} body.scene .topbar .logo-bc{height:54px}
+body.scene .footer{position:fixed;right:0;top:0;bottom:auto;padding:4px 10px;opacity:.55;z-index:60;pointer-events:none}
+body.scene .footer .keys,body.scene #foot-stamp{display:none}
+.scene-haut{position:relative;z-index:3;padding:0 30px;transition:opacity .4s}
+.podium{position:relative;z-index:3;max-width:min(1500px,92vw);min-height:0;gap:clamp(12px,2vw,34px);padding-bottom:0;transition:opacity .45s}
+.col{max-width:440px;transition:opacity .45s,filter .45s}
+.medal{display:none}
+.rank{font-size:clamp(34px,8.5vh,92px)}
+.c1 .rank{font-size:clamp(44px,12vh,130px)}
+.crown{font-size:0} .crown svg{width:clamp(46px,9vh,96px);height:auto;filter:drop-shadow(0 0 18px rgba(255,190,60,.75))}
+.team{font-size:clamp(20px,4.4vh,46px);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:normal;overflow-wrap:anywhere}
+.c1 .team{font-size:clamp(24px,5.8vh,62px)}
+.pts{font-size:clamp(15px,2.7vh,28px);margin-top:.6vh}
+.detail{font-size:clamp(11px,1.9vh,19px);margin-top:.4vh}
+.block{margin-top:1.4vh;padding-top:1vh;font-size:clamp(40px,10vh,110px);border-radius:10px 10px 0 0;position:relative;overflow:hidden;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.35)}
+.c1 .block{height:25vh;background:linear-gradient(180deg,#E9B036,#8A5A10 70%,#4B2F07);color:rgba(60,34,0,.55)}
+.c2 .block{height:18vh;background:linear-gradient(180deg,#B9C4D4,#5E6B7E 70%,#333D4B);color:rgba(20,28,40,.5)}
+.c3 .block{height:12vh;background:linear-gradient(180deg,#CE8350,#7A4320 70%,#452410);color:rgba(48,20,4,.5)}
+.col.revealed .block::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-110%);animation:reflet 1.1s .5s ease-out forwards}
+@keyframes reflet{to{transform:translateX(110%)}}
+/* projecteurs */
+#feux{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.feu{position:absolute;top:-12vh;width:26vw;height:135vh;margin-left:-13vw;transform-origin:50% 0;opacity:.34;mix-blend-mode:screen;
+  background:linear-gradient(180deg,rgba(255,224,160,.75),rgba(255,190,90,.16) 62%,transparent 92%);clip-path:polygon(48% 0,52% 0,100% 100%,0 100%);
+  transform:rotate(var(--a,0deg));transition:transform .55s cubic-bezier(.3,1.4,.5,1),opacity .4s}
+.feu:nth-child(1){left:8%} .feu:nth-child(2){left:36%} .feu:nth-child(3){left:64%} .feu:nth-child(4){left:92%}
+.feu:nth-child(even){background:linear-gradient(180deg,rgba(255,150,80,.75),rgba(255,87,34,.16) 62%,transparent 92%)}
+.stage:not(.vise) .feu{animation:balaye 7s ease-in-out infinite alternate}
+.feu:nth-child(2){animation-delay:-3s!important} .feu:nth-child(3){animation-delay:-5s!important} .feu:nth-child(4){animation-delay:-1.4s!important}
+@keyframes balaye{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+.stage.vise .feu{opacity:.72}
+.stage.vise .scene-haut{opacity:.35}
+.stage.vise .col.revealed{opacity:.22;filter:saturate(.4)}
+/* halo au sol pendant le suspense */
+#cible{position:absolute;z-index:2;left:50%;bottom:15vh;width:34vw;height:34vw;margin-left:-17vw;margin-bottom:-12vw;pointer-events:none;opacity:0}
+.stage.vise #cible{opacity:1}
+#cible i{position:absolute;inset:0;border-radius:50%;border:5px solid #FFD166;transform:scale(.1);opacity:0}
+.stage.vise #cible i{animation:onde .75s ease-out infinite} .stage.vise #cible i+i{animation-delay:.37s}
+@keyframes onde{0%{transform:scale(.1);opacity:.9}100%{transform:scale(1);opacity:0}}
+/* rayons dorés derrière le 1er */
+#rayons{position:absolute;z-index:0;left:50%;top:52%;width:210vmax;height:210vmax;margin:-105vmax 0 0 -105vmax;opacity:0;transition:opacity 1s;pointer-events:none;
+  background:repeating-conic-gradient(rgba(255,190,70,.30) 0 7deg,transparent 7deg 18deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 46%);mask:radial-gradient(circle,#000 0,transparent 46%)}
+.stage.sacre #rayons{opacity:1;animation:tourne 60s linear infinite}
+@keyframes tourne{to{transform:rotate(360deg)}}
+/* grand écran du vainqueur */
+#sacre{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 4vw;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(7,9,15,.55),rgba(7,9,15,.93) 75%)}
+#sacre.on{display:flex} #sacre.fin{animation:sortie .5s ease-in forwards}
+@keyframes sortie{to{opacity:0;transform:scale(1.25)}}
+#sacre .v{font-family:var(--ff);font-size:min(13vh,11vw);line-height:.9;letter-spacing:.04em;color:#FFD166;animation:claque .5s cubic-bezier(.15,1.3,.4,1) both}
+#sacre .n{font-family:var(--fc);font-weight:900;line-height:.95;color:#fff;margin-top:1vh;max-width:92vw;overflow-wrap:anywhere;animation:claque .55s .22s cubic-bezier(.15,1.3,.4,1) both;text-shadow:0 0 60px rgba(255,170,40,.8)}
+@keyframes claque{0%{opacity:0;transform:scale(3.2)}60%{opacity:1}100%{opacity:1;transform:scale(1)}}
+.stage.choc{animation:choc .45s linear}
+@keyframes choc{0%,100%{transform:none}15%{transform:translate(-14px,9px)}35%{transform:translate(12px,-10px)}55%{transform:translate(-8px,6px)}78%{transform:translate(5px,-3px)}}
+#podium-flash.fort{background:#fff}
+/* partenaires */
+#part{position:relative;z-index:5;width:100%;flex:0 0 auto;display:none;align-items:center;gap:2vw;padding:1.3vh 2.4vw;background:#04060a;border-top:3px solid #FFD166}
+#part.on{display:flex}
+#part .m{font-family:var(--ff);font-size:clamp(17px,3.3vh,36px);line-height:.95;color:#FFD166;letter-spacing:.03em;flex:0 0 auto}
+#part .l{flex:1;display:grid;gap:1vh 2vw;align-items:center;justify-items:center;min-width:0}
+#part .l>div{height:var(--h,11vh);width:100%;display:flex;align-items:center;justify-content:center;min-width:0}
+#part img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain}
+.pnom{font-family:var(--ff);color:#fff;font-size:min(6vh,3.4vw);line-height:.95;text-align:center;overflow:hidden}
+/* attente avant le 3e : un partenaire en géant */
+#geant{position:absolute;z-index:4;inset:0 0 0 0;display:none;align-items:center;justify-content:center;pointer-events:none;transition:opacity .35s,transform .35s}
+.stage.attente #geant.on{display:flex} .stage.attente.vise #geant{opacity:0;transform:scale(1.15)}
+#geant .g{position:absolute;width:62vw;height:42vh;display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.86);transition:opacity .7s,transform .9s cubic-bezier(.2,1.2,.4,1)}
+#geant .g.on{opacity:1;transform:none}
+#geant img{width:100%;height:100%;object-fit:contain}
+#geant .pnom{font-size:min(20vh,13vw)}
+.stage.attente .podium{opacity:0}
+@media(prefers-reduced-motion:reduce){.feu,#rayons,.stage.choc,#sacre .v,#sacre .n,#cible i{animation:none!important}}
+/* finitions */
+.stage{overflow:visible} #feux{top:-90px} body.scene .topbar{position:relative;z-index:6}
+.rank{display:none} .crown{margin-bottom:.6vh}
+.block{align-items:center;padding:0;font-size:clamp(50px,15vh,170px)}
+.c2 .block{font-size:clamp(44px,12vh,140px)} .c3 .block{font-size:clamp(36px,9vh,104px)}
+#rayons{-webkit-mask:radial-gradient(circle,transparent 5%,#000 14%,transparent 46%);mask:radial-gradient(circle,transparent 5%,#000 14%,transparent 46%)}
+#part{z-index:41} #sacre{top:-90px;padding-top:90px}
+#part .pnom{font-size:min(4.4vh,2.1vw);max-height:100%}
+.cats{max-width:min(1400px,92vw);gap:clamp(12px,1.6vw,26px)}
+.catbtn{font-size:clamp(19px,3.6vh,40px);padding:clamp(14px,2.4vh,28px) clamp(22px,2.4vw,46px);min-width:clamp(180px,17vw,330px)}
+.catbtn small{font-size:clamp(11px,1.5vh,16px)} .catbtn .done{font-size:clamp(16px,2.6vh,28px);color:#00E5A0;opacity:1}
+/* catégories toujours sous la main pendant la cérémonie */
+#rail{display:none;flex-wrap:wrap;gap:8px;justify-content:center}
+body.scene #rail{display:flex} body.scene .topbar .ev .t1,body.scene .topbar .ev .t2{display:none}
+#rail button{font-family:var(--fc);font-weight:700;font-size:clamp(14px,2vh,20px);line-height:1;color:#C9D3E2;background:rgba(7,9,15,.75);border:1px solid #42546F;border-radius:9px;padding:9px 15px;cursor:pointer}
+#rail button:hover,#rail button:focus-visible{border-color:var(--gold);color:#fff;outline:none}
+#rail button.fait{color:#7F8FA8;border-color:#26344A} #rail button.fait::after{content:" ✓";color:#00E5A0}
+#rail button.ici{background:var(--gold);color:#1B1200;border-color:var(--gold)} #rail button.ici::after{content:""}
+#cible{bottom:0}
+@media(max-width:700px){#part{flex-direction:column;gap:.6vh} #part .m br{display:none}}
 </style>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(reg){ setInterval(function(){ reg.update().catch(function(){}); }, 60000); }).catch(function(){});}</script>
 </head>
@@ -163,6 +258,7 @@ body{
   <div class="ev">
     <div class="t1" id="hdr-ev-name">BOX CREW</div>
     <div class="t2">Cérémonie des podiums</div>
+    <div id="rail"></div>
   </div>
   <img class="logo-bc" id="logo-bc" src="./assets/boxcrew-logo-glow-dark.png" alt="BOX CREW · Competition Management">
 </div>
@@ -174,15 +270,18 @@ body{
   <div class="sub">Choisis une catégorie à récompenser. La révélation se fait au clavier : 3<sup>e</sup>, puis 2<sup>e</sup>, puis 1<sup>er</sup>.</div>
   <div class="zonerow" id="zonerow"></div>
   <div class="cats" id="cats"><div class="empty">Chargement des résultats…</div></div>
-  <div class="hint">← catégorie précédente · → révéler / suivant · Échap retour</div>
+  <div class="hint">→ ou clic : place suivante · ← : revenir d'une place · Échap : liste des catégories</div>
 </div>
 
 <!-- Scène cérémonie -->
 <div class="stage" id="stage">
   <canvas id="confetti-canvas"></canvas>
   <div id="podium-flash"></div>
-  <div class="catlabel" id="stage-cat">—</div>
-  <div class="catsub" id="stage-sub"></div>
+  <div id="rayons"></div>
+  <div id="feux"><div class="feu"></div><div class="feu"></div><div class="feu"></div><div class="feu"></div></div>
+  <div id="cible"><i></i><i></i></div>
+  <div class="scene-haut"><div class="catlabel" id="stage-cat">—</div>
+  <div class="catsub" id="stage-sub"></div></div>
   <div class="podium" id="podium">
     <!-- col 2 (gauche) -->
     <div class="col c2" id="col-2">
@@ -198,7 +297,7 @@ body{
     <!-- col 1 (centre) -->
     <div class="col c1" id="col-1">
       <div class="card" id="card-1">
-        <div class="crown">👑</div>
+        <div class="crown"><svg viewBox="0 0 100 66" aria-hidden="true"><path d="M6 14 L28 34 L50 4 L72 34 L94 14 L85 56 H15Z" fill="#FFC93C" stroke="#8A5A10" stroke-width="2.5" stroke-linejoin="round"/><path d="M15 56h70v7H15z" fill="#E09A1E"/><circle cx="50" cy="42" r="5" fill="#FF5722"/><circle cx="30" cy="45" r="3.6" fill="#fff"/><circle cx="70" cy="45" r="3.6" fill="#fff"/></svg></div>
         <div class="medal">🥇</div>
         <div class="rank">1</div>
         <div class="team" id="team-1">—</div>
@@ -219,7 +318,12 @@ body{
       <div class="block">3</div>
     </div>
   </div>
+  <div id="geant"></div>
+  <div id="sacre"><div class="v">Victoire !</div><div class="n" id="sacre-n"></div></div>
 </div>
+
+<!-- Partenaires : visibles aussi sur l'écran de choix -->
+<div id="part"><div class="m">Merci à nos<br>partenaires</div><div class="l" id="part-l"></div></div>
 
 <!-- Footer -->
 <div class="footer">
@@ -713,6 +817,139 @@ function renderCats(){
   });
 }
 
+/* ============ PARTENAIRES (mêmes logos que le live, déposés dans l'admin) ============ */
+var _spNets={};
+// Écusson ? = un seul bloc qui couvre presque tout le logo, bien rempli, avec du blanc à l'intérieur.
+function _spEcusson(d,W,H,n){
+  var N=W*H, vu=new Uint8Array(N), pile=new Int32Array(N), blanc=0, X0=W,X1=0,Y0=H,Y1=0, gros=null, i,k,p,x,y;
+  function clair(k){ return d[k]>203&&d[k+1]>203&&d[k+2]>203; }
+  for(i=0;i<N;i++){ k=i*4; if(d[k+3]<60) continue; if(clair(k)) blanc++; x=i%W; y=(i/W)|0; if(x<X0)X0=x; if(x>X1)X1=x; if(y<Y0)Y0=y; if(y>Y1)Y1=y; }
+  if(blanc<n*.02) return false;
+  for(i=0;i<N;i++){ if(vu[i]||d[i*4+3]<60) continue;
+    var sp=0,q=0,a=W,b=0,e=H,f=0,z=0; vu[i]=1; pile[sp++]=i;
+    while(sp){ p=pile[--sp]; q++; if(clair(p*4)) z++; x=p%W; y=(p/W)|0; if(x<a)a=x; if(x>b)b=x; if(y<e)e=y; if(y>f)f=y;
+      [x+1<W?p+1:-1,x?p-1:-1,p+W<N?p+W:-1,p-W].forEach(function(v){ if(v>=0&&!vu[v]&&d[v*4+3]>=60){ vu[v]=1; pile[sp++]=v; } }); }
+    if(!gros||q>gros.q) gros={q:q,z:z,w:b-a+1,h:f-e+1}; }
+  return gros.z>gros.q*.02 && gros.h>(Y1-Y0+1)*.6 && gros.q>n*.5 && gros.q>gros.w*gros.h*.55;
+}
+function _spPourFondNoir(d,W,H,bg){
+  var N=W*H,i,k,j;
+  if(bg){                                                 // bords nets : on enlève le blanc mélangé au contour des lettres
+    var o=new Uint8ClampedArray(d), E=new Uint8Array(N);
+    for(i=0;i<N;i++){ k=i*4; E[i]=o[k+3]?Math.max(Math.abs(o[k]-bg[0]),Math.abs(o[k+1]-bg[1]),Math.abs(o[k+2]-bg[2])):0; }
+    for(i=0;i<N;i++){ k=i*4; if(!o[k+3]) continue; if(E[i]<22){ d[k+3]=0; continue; }
+      var x=i%W,y=(i/W)|0,mx=i,vide=false;
+      for(var v=Math.max(0,y-2);v<=Math.min(H-1,y+2);v++)for(var u=Math.max(0,x-2);u<=Math.min(W-1,x+2);u++){ var p=v*W+u; if(E[p]<22) vide=true; if(E[p]>E[mx]) mx=p; }
+      if(vide&&E[i]<E[mx]*.95){ d[k+3]=255*Math.max(0,(E[i]/E[mx]-.08)/.92); for(j=0;j<3;j++) d[k+j]=o[mx*4+j]; } }
+  }
+  for(i=0;i<N;i++){ k=i*4; if(!d[k+3]) continue;
+    var M=Math.max(d[k],d[k+1],d[k+2]), m=Math.min(d[k],d[k+1],d[k+2]), l=(M+m)/2, t=Math.max(0,Math.min(1,(M-m-25)/30));
+    var g=l<128?Math.min(255,(255-l)*1.09):l, L=Math.max(l,150), s=M>m?(M-m)/(255-Math.abs(2*l-255)):0, a=Math.min(s,.8)*(255-Math.abs(2*L-255));   // couleur : même teinte, plus claire
+    for(j=0;j<3;j++){ var c=d[k+j]; d[k+j]=g*(1-t)+(l<100&&M>m?L-a/2+a*(c-m)/(M-m):c)*t; }
+  }
+}
+function _spNet(src){ return _spNets[src]||src; }
+function _spDetoure(src,cb){
+  if(_spNets[src]){ cb(_spNets[src]); return; }
+  var im=new Image();
+  im.onerror=function(){};
+  im.onload=function(){ var url=src; try{
+    var k0=Math.min(1,900/Math.max(im.width,im.height)), W=Math.max(1,Math.round(im.width*k0)), H=Math.max(1,Math.round(im.height*k0));
+    var cv=document.createElement('canvas'); cv.width=W; cv.height=H; var cx=cv.getContext('2d'); cx.drawImage(im,0,0,W,H);
+    var D=cx.getImageData(0,0,W,H), d=D.data, N=W*H, i,k,x,y, vide=0, tour=0, fond=null;
+    function bord(f){ for(x=0;x<W;x++){ f(x); f((H-1)*W+x); } for(y=0;y<H;y++){ f(y*W); f(y*W+W-1); } }
+    bord(function(p){ tour++; if(d[p*4+3]<250) vide++; });
+    if(vide<=tour*.4){                                   // image pleine : cherche un fond uni sur le bord
+      // couleur la plus courante sur tout le bord (coins arrondis transparents ignorés)
+      var pts=[]; bord(function(p){ if(d[p*4+3]>=250) pts.push(p*4); });
+      var c=[0,1,2].map(function(j){ return pts.map(function(k){ return d[k+j]; }).sort(function(u,v){ return u-v; })[pts.length>>1]; });
+      function ecart(k){ return Math.max(Math.abs(d[k]-c[0]),Math.abs(d[k+1]-c[1]),Math.abs(d[k+2]-c[2])); }
+      var e=pts.filter(function(k){ return ecart(k)>26; }).length>pts.length*.06?99:0;
+      var lf=.299*c[0]+.587*c[1]+.114*c[2];
+      if(e<=26&&(lf>200||(lf<60&&vide<=tour*.08))){                         // fond de couleur = la marque du sponsor : on le garde
+        var vu=new Uint8Array(N), pile=new Int32Array(N), sp=0, ote=0;
+        var push=function(p){ if(!vu[p]){ vu[p]=1; pile[sp++]=p; } };
+        bord(push);
+        while(sp){ var p=pile[--sp]; k=p*4; if(d[k+3]&&ecart(k)>52) continue; d[k+3]=0; ote++; x=p%W;
+          if(x+1<W) push(p+1); if(x) push(p-1); if(p+W<N) push(p+W); if(p>=W) push(p-W); }
+        if(ote>N*.02&&N-ote>N*.004){ cx.putImageData(D,0,0); fond=lf; }
+        else D=cx.getImageData(0,0,W,H), d=D.data;
+      }
+    }
+    var x0=W,y0=H,x1=-1,y1=-1,n=0,noir=0;
+    for(i=0;i<N;i++){ k=i*4; if(d[k+3]<60) continue; n++; if(.299*d[k]+.587*d[k+1]+.114*d[k+2]<85) noir++; x=i%W; y=(i/W)|0; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+    if(x1>x0&&y1>y0&&n){
+      var w=x1-x0+1,h=y1-y0+1, plein=n>N*.97;
+      var contour=false;
+      if(!plein&&(fond===null||fond>200)&&(fond>200||noir>n*.06)){
+        contour=_spEcusson(d,W,H,n);
+        if(!contour){ _spPourFondNoir(d,W,H,fond>200?c:null); cx.putImageData(D,0,0); }
+      }
+      var z=Math.max(1,Math.min(6,Math.min(1000/w,420/h))), b=contour?Math.max(3,Math.round(Math.min(w*z,h*z*2.2)*.012)):0;
+      var o=document.createElement('canvas'); o.width=Math.round(w*z)+b*2+2; o.height=Math.round(h*z)+b*2+2; var q=o.getContext('2d'); q.imageSmoothingQuality='high';
+      function pose(dx,dy){ q.drawImage(cv,x0,y0,w,h,b+1+dx,b+1+dy,Math.round(w*z),Math.round(h*z)); }
+      if(b){ for(i=0;i<32;i++) pose(Math.cos(i*Math.PI/16)*b,Math.sin(i*Math.PI/16)*b);
+        q.globalCompositeOperation='source-in'; q.fillStyle='#fff'; q.fillRect(0,0,o.width,o.height); q.globalCompositeOperation='source-over'; }
+      pose(0,0); url=o.toDataURL('image/png');
+    } }catch(err){ url=src; }
+    _spNets[src]=url; cb(url); };
+  im.src=src;
+}
+
+var PARTS=[], _geIv=null, _geI=0, _geVu=false;
+if(db) db.ref('system/sponsors').on('value',function(s){
+  var v=s.val(), l=v&&v.list; l=l?(Array.isArray(l)?l:Object.keys(l).map(function(k){return l[k];})):[];
+  PARTS=l.filter(function(x){ return x&&(x.img||x.nom); }); _partRendu();
+  PARTS.forEach(function(x){ if(x.img) _spDetoure(x.img,function(){ _partRendu(); }); });
+});
+function _partRendu(){
+  function un(x){ return x.img?'<img alt="'+escQ(x.nom||'')+'" src="'+escQ(_spNet(x.img))+'">':'<span class="pnom">'+escH(x.nom)+'</span>'; }
+  var n=PARTS.length, rg=n>7?2:1, L=document.getElementById('part-l'), G=document.getElementById('geant');
+  document.getElementById('part').classList.toggle('on',n>0); G.classList.toggle('on',n>0);
+  L.style.gridTemplateColumns='repeat('+Math.max(1,Math.ceil(n/rg))+',minmax(0,1fr))'; L.style.setProperty('--h',rg>1?'7.5vh':(n<4?'14vh':'12vh'));
+  L.innerHTML=PARTS.map(function(x){ return '<div>'+un(x)+'</div>'; }).join('');
+  _geI=n?_geI%n:0;
+  G.innerHTML=PARTS.map(function(x,i){ return '<div class="g'+(i===_geI?' on':'')+'">'+un(x)+'</div>'; }).join('');
+}
+function _geantTourne(oui){ clearInterval(_geIv); _geIv=null; if(!oui) return;
+  _geIv=setInterval(function(){ var g=document.querySelectorAll('#geant .g'); if(g.length<2) return; g[_geI%g.length].classList.remove('on'); _geI=(_geI+1)%g.length; g[_geI].classList.add('on'); },3000); }
+
+/* ============ SUSPENSE : les projecteurs cherchent puis se posent sur la marche ============ */
+var _susT=[], _susStep=0;
+function _rail(){
+  var R=document.getElementById('rail'); R.innerHTML='';
+  CAT_LIST.forEach(function(c){ var b=document.createElement('button'); b.type='button'; b.textContent=c; b.className=(c===CUR_CAT?'ici':'')+(DONE_CATS[c]?' fait':'');
+    b.onclick=function(){ b.blur(); if(c!==CUR_CAT) openCeremony(c); }; R.appendChild(b); });
+}
+function _calme(){ return matchMedia('(prefers-reduced-motion:reduce)').matches; }
+function _susStop(){ _susT.forEach(clearTimeout); _susT=[]; _susStep=0; var st=document.getElementById('stage'); st.classList.remove('vise','choc'); var S=document.getElementById('sacre'); S.classList.remove('on','fin'); }
+function _apres(ms,f){ _susT.push(setTimeout(f,ms)); }
+function _viser(x){ // x : position (0 à 1) de la marche visée
+  document.querySelectorAll('.feu').forEach(function(f,i){ var de=[.08,.36,.64,.92][i]*innerWidth; f.style.setProperty('--a',(-Math.atan2(x*innerWidth-de,innerHeight*.75)*180/Math.PI)+'deg'); });
+  var c=document.getElementById('cible'); c.style.left=(x*100)+'%';
+}
+function avancer(){ // → ou clic
+  if(_susStep){ var e=_susStep; if(document.getElementById('sacre').classList.contains('on')){ _sacreFin(); return; } _susStop(); reveal(e); return; }   // appui pendant le suspense : on révèle tout de suite
+  if(REVEAL>=3){ closeStage(); return; }   // podium fini : retour à la liste, l'organisateur appelle la catégorie qu'il veut
+  REVEAL++; DONE_CATS[CUR_CAT]=true; renderSteps();
+  if(_calme()||!CUR_RANK[3-REVEAL]){ reveal(REVEAL); return; }
+  var step=REVEAL, col=document.getElementById('col-'+(4-step)).getBoundingClientRect(), but=(col.left+col.width/2)/innerWidth;
+  _susStep=step; document.getElementById('stage').classList.add('vise');
+  var tours=step===3?[.2,.8,.3,.7,.5]:[.75,.25], pas=step===3?480:420;
+  tours.forEach(function(x,i){ _apres(i*pas,function(){ _viser(x); }); });
+  _apres(tours.length*pas,function(){ _viser(but); });
+  _apres(tours.length*pas+(step===3?1100:600),function(){ _susStop(); reveal(step); });
+}
+function _sacreFin(){ _susStep=0; var S=document.getElementById('sacre'); if(!S.classList.contains('on')||S.classList.contains('fin')) return; _susT.forEach(clearTimeout); _susT=[]; S.classList.add('fin'); _apres(480,function(){ S.classList.remove('on','fin'); }); _montre(1); }
+function _sacre(){
+  var S=document.getElementById('sacre'), n=document.getElementById('sacre-n'), nom=(CUR_RANK[0]||{}).teamName||'';
+  n.textContent=nom; S.classList.remove('fin'); S.classList.add('on');
+  var t=Math.min(innerHeight*.34,innerWidth*.24); n.style.fontSize=t+'px';                     // le plus gros possible, deux lignes au maximum
+  while(t>30&&(n.scrollHeight>innerHeight*.42||n.offsetHeight>t*2.1)){ t*=.93; n.style.fontSize=t+'px'; }
+  _susStep=3; _apres(3600,_sacreFin);
+}
+function _montre(pos){ document.getElementById('card-'+pos).classList.add('in'); document.getElementById('col-'+pos).classList.add('revealed'); }
+
 /* ============ OUVRIR CÉRÉMONIE POUR UNE CATÉGORIE ============ */
 /* Relit les scores au moment d'ouvrir une catégorie : une correction de dernière minute est prise en compte. */
 function _podiumFrais(){
@@ -722,7 +959,10 @@ function _podiumFrais(){
 }
 function openCeremony(cat){ _podiumFrais().then(function(){ _ouvreCeremonie(cat); }); }
 function _ouvreCeremonie(cat){
-  CUR_CAT=cat;
+  CUR_CAT=cat; _susStop(); document.body.classList.add('scene');
+  _confParts=[]; _pluieFin=0;
+  document.getElementById('stage').classList.remove('sacre'); document.getElementById('stage').classList.toggle('attente',PARTS.length>0);
+  if(_geVu) _geI++; _geVu=true; _partRendu(); _geantTourne(true);   // chaque catégorie reprend au partenaire suivant
   CUR_RANK=totalRanking(cat,SEL_ZONE).teams || [];
   REVEAL=0;
   document.getElementById('picker').classList.add('hidden');
@@ -730,6 +970,7 @@ function _ouvreCeremonie(cat){
   document.getElementById('stage-cat').textContent=cat;
   document.getElementById('stage-sub').textContent=(SEL_ZONE!=='all'?('Zone '+SEL_ZONE+' · '):'')+CUR_RANK.length+' équipes classées';
 
+  _rail();
   // remplir les 3 cartes (contenu caché tant que non révélé)
   fillCard(1); fillCard(2); fillCard(3);
   // reset visuel
@@ -762,14 +1003,17 @@ function reveal(step){
   var posByStep={1:3, 2:2, 3:1};
   var pos=posByStep[step];
   if(!pos) return;
-  document.getElementById('card-'+pos).classList.add('in');
-  document.getElementById('col-'+pos).classList.add('revealed');
+  var st=document.getElementById('stage'); st.classList.remove('attente'); _geantTourne(false);
+  if(step===3&&CUR_RANK[0]&&!_calme()) _sacre(); else _montre(pos);
   renderSteps();
-  var helps={1:'→ révéler le 2e',2:'→ révéler le 1er',3:'🏆 podium complet · → catégorie suivante'};
+  var helps={1:'→ révéler le 2e',2:'→ révéler le 1er',3:'🏆 podium complet · → liste des catégories'};
   document.getElementById('foot-help').textContent=helps[step]||'';
   // ★ Effet : apothéose sur le 1er (confettis dorés + flash), étincelles légères sur 3e/2e
-  if(step===3){ podiumFlash(); confettiBurst('win'); setTimeout(function(){ confettiBurst('win'); }, 260); }
-  else { confettiBurst('light'); }
+  if(!CUR_RANK[pos-1]) return;
+  if(step===3){ st.classList.add('sacre'); podiumFlash(true); if(!_calme()){ st.classList.remove('choc'); void st.offsetWidth; st.classList.add('choc'); }
+    confettiBurst('win'); [300,900,1700,2700,3700].forEach(function(ms){ setTimeout(function(){ if(REVEAL===3&&CUR_RANK[0]) confettiBurst('win'); },ms); });
+    _pluieFin=Date.now()+14000; }
+  else { podiumFlash(false); confettiBurst(step===1?'bronze':'argent',document.getElementById('col-'+pos)); }
 }
 
 /* ============ CONFETTIS (canvas, autonome, non bloquant) ============ */
@@ -783,41 +1027,31 @@ function _confInit(){
   return true;
 }
 addEventListener('resize', function(){ if(_confCv){ _confInit(); } });
-function podiumFlash(){
+var _pluieFin=0;
+function podiumFlash(fort){
   var f=document.getElementById('podium-flash'); if(!f) return;
+  f.classList.toggle('fort',!!fort&&!_calme());
   f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
 }
-function confettiBurst(mode){
+function _conf(x,y,vx,vy,col,s,max,shape){ if(_confParts.length<900) _confParts.push({x:x,y:y,vx:vx,vy:vy,g:.16+Math.random()*.1,s:s,rot:Math.random()*3,vr:(Math.random()-.5)*.3,col:col,life:0,max:max,shape:shape}); }
+var _OR=['#FFD166','#FFC233','#FFE08A','#F4A62A','#FFB800','#FFEFC2','#FF8A00'];
+function confettiBurst(mode,el){
   if(!_confCtx && !_confInit()) return;
-  var GOLD=['#FFD166','#FFC233','#FFE08A','#F4A62A','#FFB800','#FFEFC2','#E8912A'];
-  var MULTI=['#FF6B6B','#4DA6FF','#00E5A0','#FFD166','#B06EFF','#FF8A00','#5AD1FF'];
-  var win=(mode==='win');
-  var pal=win?GOLD:MULTI;
-  var count=win?170:46;
-  var cx=innerWidth/2, cyTop=innerHeight*0.30;
-  for(var i=0;i<count;i++){
-    // le gros tir du 1er part du bas-centre (vers le haut) ; les légers tombent du haut
-    var fromBottom=win;
-    var ang = fromBottom ? (-Math.PI/2 + (Math.random()-0.5)*1.5) : (Math.PI/2 + (Math.random()-0.5)*0.7);
-    var spd = (fromBottom? (7+Math.random()*9) : (2+Math.random()*3));
-    _confParts.push({
-      x: fromBottom ? (cx + (Math.random()-0.5)*160) : (Math.random()*innerWidth),
-      y: fromBottom ? (innerHeight*0.92) : (-20 - Math.random()*40),
-      vx: Math.cos(ang)*spd,
-      vy: Math.sin(ang)*spd,
-      g: 0.16+Math.random()*0.10,
-      s: 5+Math.random()*7,
-      rot: Math.random()*Math.PI, vr:(Math.random()-0.5)*0.3,
-      col: pal[(Math.random()*pal.length)|0],
-      life: 0, max: 150+Math.random()*90,
-      shape: Math.random()<0.5?'rect':'circ'
-    });
+  var i,a,v,P=function(p){ return p[(Math.random()*p.length)|0]; };
+  if(mode==='win'){       // deux canons sur les côtés, qui se croisent
+    for(i=0;i<130;i++){ var g=i%2; a=-Math.PI/2+(g?-1:1)*(.18+Math.random()*.6); v=innerHeight/62*(.6+Math.random()*.75);
+      _conf(g?innerWidth-10:10,innerHeight*.86,Math.cos(a)*v,Math.sin(a)*v,P(_OR),7+Math.random()*9,170+Math.random()*90,Math.random()<.7?'rect':'circ'); }
+  } else {                // gerbe au-dessus de la marche révélée
+    var r=el.getBoundingClientRect(), pal=mode==='bronze'?['#E0925A','#FFB98A','#B8693A','#FFE2CC']:['#D7DEEA','#FFFFFF','#A9B6CA','#E9EEF7'];
+    for(i=0;i<90;i++){ a=-Math.PI/2+(Math.random()-.5)*1.7; v=innerHeight/95*(.5+Math.random()*.9);
+      _conf(r.left+r.width/2+(Math.random()-.5)*r.width*.7,r.bottom-innerHeight*.12,Math.cos(a)*v,Math.sin(a)*v,P(pal),6+Math.random()*7,120+Math.random()*60,Math.random()<.6?'rect':'circ'); }
   }
   if(!_confRAF) _confRAF=requestAnimationFrame(_confTick);
 }
 function _confTick(){
   if(!_confCtx){ _confRAF=null; return; }
   _confCtx.clearRect(0,0,innerWidth,innerHeight);
+  if(Date.now()<_pluieFin&&!_calme()) for(var q=0;q<3;q++) _conf(Math.random()*innerWidth,-15,(Math.random()-.5)*2,1+Math.random()*2,_OR[(Math.random()*_OR.length)|0],7+Math.random()*8,260,'rect');   // pluie dorée
   for(var i=_confParts.length-1;i>=0;i--){
     var p=_confParts[i];
     p.vy+=p.g; p.x+=p.vx; p.y+=p.vy; p.vx*=0.995; p.rot+=p.vr; p.life++;
@@ -831,7 +1065,7 @@ function _confTick(){
     else { _confCtx.beginPath(); _confCtx.arc(0,0,p.s/2,0,6.283); _confCtx.fill(); }
     _confCtx.restore();
   }
-  if(_confParts.length) _confRAF=requestAnimationFrame(_confTick);
+  if(_confParts.length||Date.now()<_pluieFin) _confRAF=requestAnimationFrame(_confTick);
   else { _confCtx.clearRect(0,0,innerWidth,innerHeight); _confRAF=null; }
 }
 
@@ -845,14 +1079,9 @@ function renderSteps(){
   }
 }
 
-function nextCatAfterCurrent(){
-  var idx=CAT_LIST.indexOf(CUR_CAT);
-  if(idx>=0 && idx<CAT_LIST.length-1) return CAT_LIST[idx+1];
-  return null;
-}
-
 function closeStage(){
-  document.getElementById('stage').classList.remove('show');
+  _susStop(); _geantTourne(false); _pluieFin=0; document.body.classList.remove('scene');
+  document.getElementById('stage').classList.remove('show','sacre','attente');
   document.getElementById('picker').classList.remove('hidden');
   _confParts=[]; if(_confCtx) _confCtx.clearRect(0,0,innerWidth,innerHeight);  // stop confettis
   renderCats(); // pour rafraîchir les coches ✓
@@ -874,42 +1103,31 @@ document.addEventListener('keydown', function(e){
 
   if(e.key==='ArrowRight'){
     e.preventDefault();
-    if(REVEAL<3){
-      REVEAL++;
-      DONE_CATS[CUR_CAT]=true; // marquer dès qu'on commence à dérouler
-      reveal(REVEAL);
-    } else {
-      // podium complet -> catégorie suivante
-      var nxt=nextCatAfterCurrent();
-      if(nxt) openCeremony(nxt);
-      else closeStage();
-    }
+    if(!e.repeat) avancer();   // touche gardée enfoncée : un seul pas
   }
   else if(e.key==='ArrowLeft'){
     e.preventDefault();
     if(REVEAL>0){
       // masquer la dernière carte révélée
+      _susStop(); _pluieFin=0; _confParts=[]; document.getElementById('stage').classList.remove('sacre');
       var posByStep={1:3,2:2,3:1};
       var pos=posByStep[REVEAL];
       document.getElementById('card-'+pos).classList.remove('in');
       document.getElementById('col-'+pos).classList.remove('revealed');
       REVEAL--;
+      if(!REVEAL&&PARTS.length){ document.getElementById('stage').classList.add('attente'); _geantTourne(true); }
       renderSteps();
       var helps={0:'→ révéler le 3e',1:'→ révéler le 2e',2:'→ révéler le 1er'};
       document.getElementById('foot-help').textContent=helps[REVEAL]||'';
     } else {
-      // début -> catégorie précédente
-      var idx=CAT_LIST.indexOf(CUR_CAT);
-      if(idx>0) openCeremony(CAT_LIST[idx-1]);
-      else closeStage();
+      closeStage();   // rien de révélé : retour à la liste
     }
   }
 });
 
 /* clic/tap sur la scène = révéler la suite (pratique si pas de clavier) */
 document.getElementById('stage').addEventListener('click', function(){
-  if(REVEAL<3){ REVEAL++; DONE_CATS[CUR_CAT]=true; reveal(REVEAL); }
-  else { var nxt=nextCatAfterCurrent(); if(nxt) openCeremony(nxt); else closeStage(); }
+  avancer();
 });
 
 </script>
