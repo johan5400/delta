@@ -10,6 +10,7 @@ const CORE_FILES_TO_CACHE = [
   './entry.html',
   './404.html',
   './judge.html',
+  './bonjour.js',
   './live.html',
   './classement.html',
   './tk9delta.html',

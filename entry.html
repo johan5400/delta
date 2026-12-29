@@ -9,6 +9,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, user-scalable=no">
 <title>BOX CREW · Accès Juges</title>
+<style>html{background:#000}</style>
 <link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 
@@ -16,11 +17,12 @@
 <script>if('serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(reg){ setInterval(function(){ reg.update().catch(function(){}); }, 60000); }).catch(function(){});
   // ★ Auto-reload silencieux quand une nouvelle version est déployée.
-  var _swReloaded=false;
+  var _swReloaded=false, _swAvant=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('message', function(ev){
     if(ev.data && ev.data.type==='SW_UPDATED' && !_swReloaded){
+      if(!_swAvant){ _swAvant=true; return; }   // 1re installation : page déjà à jour
       _swReloaded=true;
-      setTimeout(function(){ location.reload(); }, 500);
+      (function va(){ if(window.BCbonjour&&BCbonjour.enCours()) return setTimeout(va,500); setTimeout(function(){ location.reload(); }, 500); })();   // jamais pendant le Bonjour
     }
   });
 }</script>
@@ -284,6 +286,10 @@ body{padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-l
 </style>
 </head>
 <body>
+<!-- La toute première chose que voit le juge : l'animation, avant n'importe quel autre écran -->
+<script src="./bonjour.js"></script>
+<script>(function(){ if(!window.BCbonjour) return; var u=location.search+location.hash; if(/backup/.test(u)) return;   // QR secours : pressé, on va droit au but
+  BCbonjour.ouvre({toujours:true}); })();</script>
 
 <!-- ── PIN SCREEN ── -->
 <div id="pin-screen" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--bg,#223955);flex-direction:column;align-items:center;justify-content:center;padding:24px;">
@@ -960,6 +966,14 @@ function showWelcomeScreen(juge){
   // Masquer les autres écrans
   var mn=document.getElementById('mode-normal');     if(mn) mn.style.display='none';
   var mb=document.getElementById('mode-backup');     if(mb) mb.style.display='none';
+  // le Bonjour, avec son nom et sa phrase ; son heat tourne ou va partir → on le laisse passer tout de suite
+  if(window.BCbonjour&&BCbonjour.enCours()){
+    var _hs=juge.allHeats||[];
+    // statuts en direct (moins d'1 Ko) : la liste du planning ne les a pas toujours
+    if(db) db.ref('statuses').once('value').then(function(s){ var v=s.val()||{}; if(_hs.some(function(a){ var x=v[a.heatId]||{}; return (x.status==='live'||x.status==='timecap')&&!(x.startTimestamp&&Date.now()-x.startTimestamp>5400000); })) BCbonjour.fin(); }).catch(function(){});
+    { var _pn=String(juge.prenom||'').trim(); if(/^juge$/i.test(_pn)&&juge.nom) _pn+=' '+juge.nom;
+      BCbonjour.nomme(_pn,BCbonjour.phrase(_hs.map(function(a){ return {globalNum:parseInt(a.globalNum||String(a.heatId||'').replace(/\D/g,''),10)||0,lane:a.lane,jour:a.jour}; }),juge.id)); }
+  }
   var mw=document.getElementById('mode-welcome');    if(!mw) return;
   mw.style.display='block';
   // Nom
