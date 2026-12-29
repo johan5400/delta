@@ -8872,7 +8872,7 @@ function openScoreHistory(teamNameEnc){
       .sort(function(a,b){ return (b.ts||0)-(a.ts||0); });
     if(!arr.length){ body.innerHTML='<div style="padding:12px 0">Aucune modification enregistr\u00e9e pour cette \u00e9quipe.</div>'; return; }
     body.innerHTML=arr.map(function(e){
-      var av=_shVal(e.prev), ap=_shVal(e.next);
+      var av=e.prevT?escHtml(e.prevT):_shVal(e.prev), ap=e.nextT?escHtml(e.nextT):_shVal(e.next);   // texte du classement : cal, kg, m, temps ou reps
       var chg=(e.prev||e.next)?('<span style="color:#f87171">'+av+'</span> \u2192 <span style="color:#34d399;font-weight:800">'+ap+'</span>'):'';
       return '<div style="border:1px solid #24344c;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#0b1220">'
         +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
@@ -26967,6 +26967,7 @@ async function generateAndPublishAll(){
   }
   if(btn) btn.textContent='⏳ Publication…';
   resetLiveScoringMemory();
+  try{ _secSetDrafts({}); }catch(e){}   // saisies de secours pas envoyées d'une ancienne compétition
   var existingHeats={};
   try{
     var heatSnap=await _db.ref('heats').once('value');
@@ -26995,6 +26996,11 @@ async function generateAndPublishAll(){
     'system/headJugeCall':null,
     'system/urgence':null,
     'system/broadcast':null,
+    'system/scoreEdits':null,        // journal « Modifications de score » : il gardait les anciens essais
+    'system/wodEdits':null,
+    'system/errors':null,            // bugs remontés par les téléphones
+    'system/podiumSlideshow':null,   // podium resté ouvert sur le live
+    'system/departAnnonce':null,
     'system/activeDay':{day:1,ts:Date.now(),token:'foc2026zk'}
   };
   var publishedIds={};
@@ -30477,7 +30483,7 @@ function _secSave(suite){
   var now=Date.now(), d=_secDrafts(); d[r.key]=o; _secSetDrafts(d);          // gardé jusqu'à l'accusé de réception
   var sc=Object.assign({},n.sc,{ts:now,modifiedAt:now,modifiedBy:'admin',justification:mo,_src:'admin',_priority:200,_editBy:'admin',_editReason:mo,_editTs:now}), up={};
   up['scores/'+r.key]=sc; up['heats/'+r.hid+'/scores/'+r.ln]=sc;
-  up['system/scoreEdits/sec'+now+'_'+r.key]={hid:r.hid,ln:r.ln,cat:r.cat,wod:r.wod,teamName:r.team,prev:_secLog(r.sc),next:_secLog(sc),reason:mo,ts:now,by:'admin'};
+  up['system/scoreEdits/sec'+now+'_'+r.key]={hid:r.hid,ln:r.ln,cat:r.cat,wod:r.wod,teamName:r.team,prev:_secLog(r.sc),next:_secLog(sc),prevT:_anHasRaw(r.sc)?_anFmtSc(r.sc,r.info):'—',nextT:_anFmtSc(sc,r.info),reason:mo,ts:now,by:'admin'};
   var late=setTimeout(function(){ toast('📴 Pas de réponse du réseau. '+r.team+' est gardé et partira au retour : laisse cette page ouverte.','#FFB020',6000); },5000);
   db.ref().update(up).then(function(){
     clearTimeout(late); var c=_secDrafts(); if(c[r.key]&&c[r.key].v===o.v&&c[r.key].tb===o.tb){ delete c[r.key]; _secSetDrafts(c); }
@@ -30490,7 +30496,7 @@ function _secDel(){
   if(!db){ toast('⚠️ Base non connectée, réessaie dans quelques secondes','#FFB020'); return; }
   if(!confirm('Effacer le score de '+r.team+' sur '+r.wod+' ('+_anFmtSc(r.sc,r.info)+') ?')) return;
   up['scores/'+r.key]=null; up['heats/'+r.hid+'/scores/'+r.ln]=null;
-  up['system/scoreEdits/sec'+now+'_'+r.key]={hid:r.hid,ln:r.ln,cat:r.cat,wod:r.wod,teamName:r.team,prev:_secLog(r.sc),next:_secLog({}),reason:mo,ts:now,by:'admin'};
+  up['system/scoreEdits/sec'+now+'_'+r.key]={hid:r.hid,ln:r.ln,cat:r.cat,wod:r.wod,teamName:r.team,prev:_secLog(r.sc),next:_secLog({}),prevT:_anHasRaw(r.sc)?_anFmtSc(r.sc,r.info):'—',nextT:'—',reason:mo,ts:now,by:'admin'};
   var d=_secDrafts(); delete d[r.key]; _secSetDrafts(d);
   db.ref().update(up).then(function(){ toast('🗑 Score de '+r.team+' effacé'); try{ publishClassementLite(); }catch(e){} loadClassement(); }).catch(function(e){ toast('❌ Refusé : '+(e&&e.message||e),'#FF3B5C',6000); });
   _secClose(true); loadClassement();
