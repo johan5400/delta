@@ -1224,6 +1224,7 @@ function updateDayOverview(){
   }
   if(g('dayNextEvent')){
     var nextTs=nextTsList.filter(Boolean).sort(function(a,b){ return a-b; })[0];
+    try{ var _nx=[1,2].map(function(z){ var ih=(zoneState[z]&&zoneState[z].ihRem)||0; if(ih>0) return serverNow()+ih*1000; var e=tkFil(z).L.filter(function(q){return q.f&&(q.st==='pending'||q.st==='pre');})[0]; return e?e.f:0; }).filter(Boolean); if(tkFil(1).L.length||tkFil(2).L.length) nextTs=_nx.length?Math.min.apply(null,_nx):0; }catch(e){}
     g('dayNextEvent').textContent=nextTs ? ('Prochain départ ' + fmtClock(nextTs)) : 'Aucun départ';
   }
   // ★ CENTRE DE CONTRÔLE (additif, lecture seule) : radar + bandeau santé.
@@ -1483,13 +1484,13 @@ function tkScoreStats(){
   try{
     Object.keys(HD).forEach(function(hid){
       var h=HD[hid]; if(!h||heatDay(h)!==ACTIVE_DAY) return;
-      var st=heatStatus(h); if(st!=='done'&&st!=='timecap'&&st!=='live') return;
+      var st=heatStatus(h); if(st!=='done'&&st!=='timecap') return;   // un heat qui tourne n'a pas encore de score à rendre
       var lanes=h.lanes||{};
       Object.keys(lanes).forEach(function(ln){
         var lane=lanes[ln]; if(!lane||!lane.teamName||lane.teamAbsent) return;
         expected++;
         var sc=tkLaneScore(hid,ln);
-        var ok=sc&&(sc.judgeOk||sc.finalTime>0||sc.reps!=null||sc.scoreFinal!=null);
+        var ok=sc&&(sc.judgeOk===true||sc.tkValidated===true);   // même règle que l'alerte « Scores manquants » de la zone
         if(ok) validated++;
         else { var key='Z'+heatZone(h)+' H'+(h.catHeatNum||h.globalNum||heatNum(hid)); missingHeats[key]=(missingHeats[key]||0)+1; }
       });
@@ -5605,7 +5606,7 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
     ROLES.forEach(function(R){ for(var i=0;i<N;i++){ var o=SER[R[0]][b0+i]; if(o&&!o.c) m=Math.max(m,o.ms); } });
     var max=[3,5,10,20,30].filter(function(v){return m/1000<=v;})[0]||60, G=mini?0:34, H=mini?T.h-1:T.h-18, haut=mini?3:4, p=(T.w-G)/N; if(!mini) axe(T,max,' s');
     ROLES.forEach(function(R,q){ var d=q-2, pl=false; x.strokeStyle=R[2]; x.lineWidth=mini?1.5:2; x.lineJoin='round'; x.beginPath();
-      for(var i=0;i<N;i++){ var o=SER[R[0]][b0+i]; if(!o){ pl=false; continue; } var X=G+(i+.5)*p, Y=o.c?haut:H-1-Math.min(1,o.ms/1000/max)*(H-haut-6)-(mini?0:Math.max(0,d+2)*1.2); pl?x.lineTo(X,Y):x.moveTo(X,Y); pl=true; } x.stroke();
+      for(var i=0;i<N;i++){ var o=SER[R[0]][b0+i]; if(!o){ pl=false; continue; } var X=G+(i+.5)*p, Y=o.c?haut:H-1-Math.min(1,o.ms/1000/max)*(H-haut-6)-(mini?0:Math.max(0,d+2)*.4); pl?x.lineTo(X,Y):x.moveTo(X,Y); pl=true; } x.stroke();
       for(i=0;i<N;i++){ o=SER[R[0]][b0+i]; if(!o||!o.c) continue; var f=i; while(f+1<N&&(SER[R[0]][b0+f+1]||{}).c) f++; x.fillStyle='rgba(255,59,92,.10)'; x.fillRect(G+i*p,haut,(f-i+1)*p,H-haut); x.fillStyle='#FF3B5C'; x.fillRect(G+i*p,haut-2,(f-i+1)*p,4);
         if(!mini){ x.font='700 12px Outfit,sans-serif'; x.fillStyle='#FFC2CC'; var t='✕ '+(o.n||R[1]), w=x.measureText(t).width; x.textAlign='left'; x.fillText(t,Math.min(G+i*p+4,T.w-w-2),haut+30+q*14%42); } i=f; } });
     if(!mini){ seuil(T,H-1-LENT/1000/max*(H-haut-6),'Lent à partir de 1,5 s','#FFB020',G); seuil(T,haut,'','#FF3B5C',G); var tc='Coupé : 30 s sans réponse (juge : 1 min)'; x.font='700 11px Outfit,sans-serif'; x.fillStyle='#1B2044'; x.fillRect(G+4,haut+3,x.measureText(tc).width+6,13); x.fillStyle='#FF8DA0'; x.textAlign='left'; x.fillText(tc,G+7,haut+13); } }
