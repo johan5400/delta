@@ -5221,7 +5221,7 @@ function _buildEquipForCat(wod, catId, catNom){
   var GYM = [
     { re:rx('\\bring\\b|\\brings\\b|anneau'), ico:'rings', key:'rings', label:'Anneaux (plafond)', ceil:true },
     { re:rx('rope\\s*climb|mont[ée]e?\\s*(de\\s*)?corde|corde.*grimp|legless'), ico:'rope', key:'rope', label:'Corde (plafond)', ceil:true },
-    { re:rx('wall[\\s-]*walk|hspu|hand[\\s-]*stand[\\s-]*(push|hold)|pied.*mur|poirier'), ico:'wall', key:'wall_mur', label:'Mur (gymnastique)', wall:true },
+    { re:rx('\\bwall|hspu|\\bh\\.?s\\.?[\\s-]*(push|hold)|han?d?[\\s-]*stand(?!s?[\\s-]*walk)|\\bmur\\b|\\bchaise\\b|\\batr\\b|^(?!.*march).*(poirier|[ée]quilibre)'), ico:'wall', key:'wall_mur', label:'Mur (gymnastique)', wall:true },
     { re:rx('muscle.?up|\\bmu\\b|pull.?up|pull up|traction|chin.?up|toes.?to.?bar|\\bt2b\\b|chest.?to.?bar|\\bc2b\\b|knee.?to.?elbow|\\bk2e\\b|bar\\s*hang|kipping|butterfly|\\bcftb\\b|\\bctb\\b|^(?!.*(\\bdb\\b|\\bkb\\b|dumb|kettle|halt|barre|barbell)).*pull.?over'), ico:'rig', key:'rig', label:'Barre de traction (rig)' },
     { re:rx('\\bghd\\b|back\\s*ext|hip\\s*ext|ghd\\s*sit'), ico:'ghd', key:'ghd', label:'GHD' },
     // Box : box jump (over), step-up, burpee box jump (BBJ/BBJO), saut de box…
@@ -5318,7 +5318,7 @@ function _buildEquipForCat(wod, catId, catNom){
         case 'mur':  res.wall=true; if(/wall\s*ball/i.test(nomL)){ res.gear.push({type:'wb', label:nom||'Wall ball', kg:charge||''}); } else { addStation('wall_mur','wall','Mur (gymnastique)'); } return;
         case 'corde_saut': addStation('rope_skip','skip','Corde à sauter'); return;
         case 'ghd':  addStation('ghd','ghd','GHD'); return;
-        case 'tapis': addStation('bw_'+nomL,'',nom||'Poids de corps'); return;
+        case 'tapis': if(GYM.some(function(g){ return g.wall && g.re.test(nomL); })){ res.wall=true; addStation('wall_mur','wall','Mur (gymnastique)'); return; } addStation('bw_'+nomL,'',nom||'Poids de corps'); return;
         case 'couloir': res.corridors.push({label:(nom||'Déplacement')+(dist0?(' · '+dist0+' '+(unit||'m')):'')}); if(charge){ addStation('carry_'+nomL,'carry',nom,false,charge); } return;
         case 'aucun': return;
       }
