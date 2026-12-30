@@ -5804,7 +5804,7 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
   }catch(e){ if(window.BClog) BClog.warn('Activité TK',e.message); } }
   /* planning, réseau orga et public toujours visibles ; un clic les agrandit */
   window.tkActOuvre=function(v){ plein=v===undefined?!plein:v; ouvert=true; $('tkAct').classList.add('ouvert'); $('tkAct').classList.toggle('plein',plein); $('tkActBar').setAttribute('aria-expanded',plein); $('tkActChev').textContent=plein?'▾':'▸'; try{ localStorage.setItem('tkAct',plein?'1':''); }catch(e){} dessine(); };
-  var p=''; try{ p=localStorage.getItem('tkAct'); }catch(e){} tkActOuvre(p==='1'); setInterval(dessine,1000);
+  tkActOuvre(false); setInterval(dessine,1000);
   /* Curseur du fil : redessiné pile au changement de seconde */
   var _sec=0; setInterval(function(){ if(!ouvert||document.hidden) return; var s=Math.floor(serverNow()/1000)+$('z1Timer').textContent+$('z2Timer').textContent; if(s===_sec) return; _sec=s; try{ grapheFil(); if(geste&&geste.id==='tkActFil') bulle(); }catch(e){} },100);
 })();
@@ -5988,6 +5988,32 @@ body{background:#0d141d!important}
  .zone:not(.large) .rank>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 5px}
  .zone:not(.large) .rank .empty{grid-column:1/-1}
  .zone:not(.large) .rank-row{padding:1px 6px!important;gap:5px!important}
+}
+@media (min-width:1201px){
+ /* bandeaux (scores manquants, inter-heat) : une seule ligne fine, côte à côte */
+ .zone .body>[id$=ScoreAlert]{grid-column:1/3!important;grid-row:2}
+ .zone .body>.ih-banner{grid-column:3!important;grid-row:2;border-radius:8px!important}
+ .zone:not(.large) .body>[id$=ScoreAlert]{grid-column:1!important}.zone:not(.large) .body>.ih-banner{grid-column:2/4!important}
+ [id$=ScoreAlert]>div{padding:0 10px!important;height:32px;box-sizing:border-box;border-radius:8px!important;gap:8px!important;overflow:hidden}
+ [id$=ScoreAlert]>div>div:first-child{font-size:15px!important}
+ [id$=ScoreAlert]>div>div:nth-child(2):not(:last-child),[id$=ScoreAlert]>div>div[style*="flex:1"]{display:flex;align-items:baseline;gap:9px;white-space:nowrap;overflow:hidden}
+ .ih-top{padding:0 10px!important;height:28px;gap:8px!important}.ih-ico{display:none}
+ .ih-info{display:flex;align-items:baseline;gap:9px;white-space:nowrap;overflow:hidden}.ih-title{font-size:15px!important;letter-spacing:1px!important}.ih-sub{margin:0!important;overflow:hidden;text-overflow:ellipsis}
+ .ih-cd{font-size:19px!important}.ih-bar-bg{height:3px!important}
+ .zone .judge-alert{padding:4px 10px!important;grid-row:3}
+ .zone.large .lanes,.zone.large .rank-wrap{grid-row:4!important}
+ /* deux zones prises : le classement du heat est déjà dans les lignes des équipes (médaille, reps, écart) ; la hauteur gagnée sert à écrire plus gros */
+ .zone:not(.large) [id$=HeatRankCard]{display:none}
+ .zone:not(.large) .rank-wrap{grid-template-columns:minmax(0,1fr)!important}
+ .zone:not(.large) .rank{padding:5px 10px 4px!important}
+ .zone:not(.large) .rank h3{margin-bottom:3px!important}
+ .zone:not(.large) .rank>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .zone:not(.large) .rank-row{font-size:14px!important}
+ .zone:not(.large) .lanes>h3{display:none}
+ .zone:not(.large) .timer{font-size:48px!important;line-height:50px!important}
+ .zone:not(.large) .body>.hero{padding:5px 12px!important}
+ .zone:not(.large) .lane .lteam{font-size:16px!important}.zone:not(.large) .tk-est b{font-size:16px!important}
+ .zone:not(.large) .lane .lmeta{font-size:13px!important}
 }
 </style>
 <script>
