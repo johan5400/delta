@@ -5957,16 +5957,15 @@ body{background:#0d141d!important}
 }
 </style>
 <script>
-/* TOUT SUR UNE PAGE : sur ordinateur, la page se réduit juste assez pour tenir dans l'écran (jamais sous 72 %, sinon illisible).
-   Rien ne bouge quand un panneau est ouvert, ni pour un petit écart. */
+/* TOUT SUR UNE PAGE : sur ordinateur, la page se réduit juste assez pour tenir dans l'écran (jamais sous 62 %, sinon illisible).
+   Aussi quand Activité ou Radar est ouvert ; rien ne bouge pour un petit écart. */
 (function(){
-  var z=1, MIN=.72, $=function(i){return document.getElementById(i);};
+  var z=1, MIN=.62, $=function(i){return document.getElementById(i);};
   function range(){ var h=$('tkHealth'), H=document.querySelector('body>.hero'), large=innerWidth>1200; if(!h||!H) return;
     if(large&&!h.classList.contains('tk-dix')){ var k=['dayMode','dayEta','dayJudges'].map(function(i){var e=$(i);return e&&e.closest('.kpi');}).filter(Boolean); k.reverse().forEach(function(e){ h.insertBefore(e,h.firstChild); }); h.classList.add('tk-dix'); H.classList.add('tk-vide'); }
     else if(!large&&h.classList.contains('tk-dix')){ var g=H.querySelector('.hero-grid'); [].slice.call(h.querySelectorAll('.kpi')).reverse().forEach(function(e){ g.insertBefore(e,g.firstChild); }); h.classList.remove('tk-dix'); H.classList.remove('tk-vide'); } }
   function ajuste(){ if(document.hidden) return; range();
     if(innerWidth<=1200){ if(z!==1){ z=1; document.body.style.zoom=''; } window.tkZoom=1; return; }
-    var a=$('tkAct'), ra=$('tkRadar'); if(a&&a.classList.contains('plein')||ra&&!ra.classList.contains('collapsed')) return;
     for(var n=0;n<4;n++){ var L=$('zones-layout'); if(!L) return; var bas=(L.getBoundingClientRect().bottom+scrollY)/z+40, v=Math.max(MIN,Math.min(1,innerHeight/bas));
       if(v<z-.002||v>z+.03||(n&&Math.abs(v-z)>.004)){ z=Math.floor(v*500)/500; document.body.style.zoom=z; window.tkZoom=z; } else break; } }
   window.tkZoom=1; window.tkAjuste=ajuste; addEventListener('resize',ajuste); setTimeout(ajuste,300); setInterval(ajuste,2000);
