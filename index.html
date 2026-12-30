@@ -5821,7 +5821,7 @@ function renderBuildPlan(calcIdx){
     floorNeed=Math.max(floorNeed, p.floor.reduce(function(a,u){return a+u.h+20;},20));
     if(p.run) hasRunOut=true; if(p.rig.length) rigUsed=true;
   });
-  var JUGE_ROW=34, rigClear=rigN?(16+rigN*21):8;
+  var JUGE_ROW=34, rigH=rigN?(42+rigN*31):0, rigClear=rigN?(rigH+14):8;   // rigH : hauteur du rack dessiné en relief
   // hauteur à l'échelle du floor quand c'est lisible, jamais moins que la place nécessaire
   var LANE_H=Math.max(340, Math.min(540, Math.round(_zLarg*laneW*nLn/_zLong)));
   // rig à l'échelle, sauf s'il est si loin du mur qu'il ne laisserait plus de place au sol
@@ -5894,7 +5894,7 @@ function renderBuildPlan(calcIdx){
 
   var hNum=(h.catHeatNum!=null?h.catHeatNum:(h.heatNum!=null?h.heatNum:(h.numero!=null?h.numero:'')));
   var floor={ zone:zone, rigK:rigK, rigMin:rigMin, rigMax:rigMax, recap:recap, cartY:LANE_BOTTOM+START_H, W:PLAN_W, H:PLAN_H, padX:padX, laneW:laneW, gap:gap, titleH:TITLE_H, headH:HEAD, wallH:WALL_H, footH:FOOT_H,
-    laneTop:LANE_TOP, laneBottom:LANE_BOTTOM, rackY:rackLineY, rackDist:rackDist, rigUsed:rigUsed,
+    laneTop:LANE_TOP, laneBottom:LANE_BOTTOM, rackY:rackLineY, rackDist:rackDist, rigUsed:rigUsed, rigH:rigH,
     zLong:zLong, zLarg:zLarg, pxPerMY:pxPerMY, lanes:lanes,
     wodNom:(wod&&wod.nom)||h.wodNom||h.wodName||'WOD', catNom:cats.map(function(c){return c.nom;}).filter(Boolean).join(' + ')||catNomForWod||h.catName||h.catNom||'', heat:hNum, multi:cats.length>1, next:next };
   var svg='<svg id="bld-svg" width="'+PLAN_W+'" height="'+PLAN_H+'" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">'
@@ -6145,7 +6145,7 @@ function _bpLaneUnits(l){
     var id='stat_'+l.ln+'_'+i, v=vis(s), names=_bpUniq(s.names), base=_beFullName(String(s.label||'').replace(/\s*\((plafond|rig|gymnastique)\)/gi,''));
     var nm=names.length?names.join(' / '):_bpCap(base), sub=_bpTxt(s.sub);
     var lest=/\(lesté ([^)]*)\)/.exec(s.label||''); if(lest && !sub) sub='lesté '+_bpTxt(lest[1]);
-    if(s.key==='rig'||s.ico==='rig'||s.ceil){ var r={id:id, cls:'fp-rig', k:'susp', mat:s.key==='rings'?'Anneaux':(s.key==='rope'?'Corde à grimper':''), name:nm+(sub?' · '+sub:''), sub:'', h:20, w:Math.min(l.eq.shuttle||l.eq.carry?108:150, 26+(nm+(sub?' · '+sub:'')).length*6)}; P.rig.push(unit('rig',r,v)); return; }
+    if(s.key==='rig'||s.ico==='rig'||s.ceil){ var r={id:id, cls:'fp-rig', k:'susp', mat:s.key==='rings'?'Anneaux':(s.key==='rope'?'Corde à grimper':''), name:nm+(sub?' · '+sub:''), sub:'', h:20, w:Math.min(l.eq.shuttle||l.eq.carry?108:138, 58+(nm+(sub?' · '+sub:'')).length*6)}; P.rig.push(unit('rig',r,v)); return; }
     if(s.wall||s.key==='wall_mur'){ var w={id:id, cls:'fp-stat', k:'stat', ico:'wall', name:nm, sub:sub}; w.h=hOf(nm,sub,20); P.wall.push(unit('gymwall',w,v)); return; }
     if(!_fpStationSVG(s.ico) || s.ico==='mat'){           // poids de corps : une seule zone au sol
       var b={id:id, cls:'fp-stat', k:'stat', ico:'', name:nm, sub:sub, w:W, step:_bpSteps(v)}; b.h=(nm.length*6.1+(b.step?20:0)>W-18?34:22)+(sub?10:0);
@@ -6178,7 +6178,7 @@ function _buildComputeAutoPos(ctx){
     function cx(w){ return Math.round(cL+(cW-w)/2); }
     function put(u,y){ u.items.forEach(function(it){ pos[it.id]={x:cx(it.w), y:Math.round(y)}; y+=it.h+(u.kind==='sol'?5:4); }); }
     var y=ctx.wallY+7; P.wall.forEach(function(u){ put(u,y); y+=u.h+6; });
-    P.rig.forEach(function(u,k){ pos[u.items[0].id]={x:cx(u.items[0].w), y:ctx.rackLineY+12+k*21, dy:k*21}; });
+    P.rig.forEach(function(u,k){ pos[u.items[0].id]={x:cx(u.items[0].w), y:ctx.rackLineY+12+k*31, dy:k*31}; });
     var top=ctx.rackLineY+ctx.rigClear, bot=ctx.laneBottom-ctx.jugeRow, F=P.floor, n=F.length;
     if(n){
       var tot=F.reduce(function(a,u){return a+u.h;},0), g=Math.max(8,(bot-top-tot)/(n+1));
@@ -6267,8 +6267,8 @@ function _bpItemCss(){
     +'.bp-nm{font-size:11.5px;font-weight:700;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;color:#17202c;line-height:12px;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
     +'.bp-sb{font-size:10.5px;font-weight:600;color:#3c4652;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;line-height:11px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     +'.bp-st{text-shadow:none;display:inline-block;min-width:12px;height:12px;line-height:12px;border-radius:6px;padding:0 3px;box-sizing:border-box;background:#d9630b;color:#fff;font-size:8.5px;font-weight:800;text-align:center;margin-right:4px;vertical-align:top;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
-    +'.bp-bw{border:1px dashed #9aa6b3;border-radius:5px;padding:4px 7px;background:#fff}'
-    +'.bp-rg{display:flex;align-items:center;justify-content:center;height:18px;box-sizing:border-box;border:1.3px solid #17202c;border-radius:4px;background:#fff;padding:0 6px;font-size:10px;font-weight:700;color:#17202c;white-space:nowrap}.bp-rg span{overflow:hidden;text-overflow:ellipsis}.bp-rg .bp-st{flex-shrink:0}'
+    +'.bp-bw{border:1.5px solid #46566a;border-width:1.5px 4px;border-radius:2px;padding:4px 4px;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    +'.bp-rg{display:flex;align-items:center;justify-content:center;min-height:18px;box-sizing:border-box;border:1.3px solid #17202c;border-radius:4px;background:#fff;padding:1px 5px;font-size:10px;line-height:11px;font-weight:700;color:#17202c}.bp-rg span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.bp-rg .bp-st{flex-shrink:0}'
     +'.bp-jg{display:inline-flex;align-items:center;gap:5px;height:20px;box-sizing:border-box;border-radius:10px;background:#3d4957;color:#fff;font-size:9.5px;font-weight:600;padding:0 8px 0 6px;max-width:112px;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bp-jg span{overflow:hidden;text-overflow:ellipsis}.bp-jg svg{flex-shrink:0}'
     +'.fp-note{display:inline-block;background:#fff;border:1px dashed #9fb3c8;border-radius:5px;color:#17202c;font-size:9.5px;font-weight:700;padding:3px 7px}';
 }
@@ -6528,8 +6528,28 @@ function _bpCart(f,w){
   return {svg:s, h:y-f.cartY+4};
 }
 function _bpRigSVG(f){
-  var x0=f.padX, n=f.lanes.length, x1=x0+n*f.laneW+(n-1)*f.gap, c=f.rigUsed?_BP.ink:'#98a3af', s='<rect x="'+x0+'" y="'+(f.rackY-3)+'" width="'+(x1-x0)+'" height="6" fill="'+c+'"/>';
-  for(var k=0;k<=n;k++){ s+='<rect x="'+(x0+k*(f.laneW+f.gap)-5)+'" y="'+(f.rackY-5)+'" width="10" height="10" rx="1.5" fill="'+c+'"/>'; }
+  var x0=f.padX, n=f.lanes.length, x1=x0+n*f.laneW+(n-1)*f.gap, y=f.rackY, H=f.rigH||0, s='', k;
+  if(!f.rigUsed||!H){   // rack pas utilisé par ce WOD : simple repère gris
+    s='<rect x="'+x0+'" y="'+(y-3)+'" width="'+(x1-x0)+'" height="6" fill="#98a3af"/>';
+    for(k=0;k<=n;k++) s+='<rect x="'+(x0+k*(f.laneW+f.gap)-5)+'" y="'+(y-5)+'" width="10" height="10" rx="1.5" fill="#98a3af"/>';
+    return s;
+  }
+  // rack en relief : cadre arrière décalé vers le haut et la droite, cadre avant, barre de traction
+  var A='#46566a', B='#2b3748', Z='#64768d', dx=15, dy=-17, X=[]; for(k=0;k<=n;k++) X.push(x0+k*(f.laneW+f.gap));
+  function po(x,y0,h,w,c,trous){ var o='<rect x="'+(x-w/2-4)+'" y="'+(y0+h-2)+'" width="'+(w+8)+'" height="4" rx="1" fill="'+B+'"/><rect x="'+(x-w/2)+'" y="'+y0+'" width="'+w+'" height="'+h+'" fill="'+c+'"/><rect x="'+(x+w/2-2)+'" y="'+y0+'" width="2" height="'+h+'" fill="'+B+'"/>';
+    if(trous) for(var q=y0+14;q<y0+h-8;q+=7) o+='<circle cx="'+(x-.8)+'" cy="'+q+'" r="1.1" fill="#dfe5ec"/>'; return o; }
+  function pou(xa,xb,yy,h,c){ return '<rect x="'+xa+'" y="'+yy+'" width="'+(xb-xa)+'" height="'+h+'" fill="'+c+'"/><rect x="'+xa+'" y="'+yy+'" width="'+(xb-xa)+'" height="1.4" fill="'+Z+'"/>'; }
+  s+='<path d="M'+x0+' '+(y+H)+'L'+(x0+dx)+' '+(y+H+dy)+'H'+(x1+dx)+'L'+x1+' '+(y+H)+'Z" fill="#17202c" fill-opacity=".10"/>';
+  X.forEach(function(x){ s+=po(x+dx,y+dy,H,6,'#5a6a7f'); });
+  s+=pou(x0+dx-3,x1+dx+3,y+dy-2,5,'#5a6a7f');
+  X.forEach(function(x){ s+='<path d="M'+(x-3)+' '+(y-2)+'L'+(x+dx-3)+' '+(y+dy-2)+'h6L'+(x+3)+' '+(y-2)+'Z" fill="'+A+'"/>'; });
+  // accroches : anneaux ou corde, sous la poutre du couloir concerné
+  f.lanes.forEach(function(l,i){ var p=l.plan||{}, g=p.strip?46:0, cx=X[i]+g+(f.laneW-g)/2, b=y+H-10; (p.rig||[]).forEach(function(u){ var m=(u.items[0]||{}).mat;
+    if(m==='Anneaux') [-13,13].forEach(function(d){ s+='<path d="M'+(cx+d)+' '+y+'V'+(b-12)+'" stroke="'+B+'" stroke-width="1.8"/><circle cx="'+(cx+d)+'" cy="'+(b-5)+'" r="6.5" fill="none" stroke="#b9782f" stroke-width="2.8"/>'; });
+    if(m==='Corde à grimper') s+='<path d="M'+cx+' '+y+'V'+b+'" stroke="#a9824c" stroke-width="5"/><path d="M'+cx+' '+y+'V'+b+'" stroke="#6f5228" stroke-width="5" stroke-dasharray="1.2 4"/>'; }); });
+  s+=pou(x0-4,x1+4,y-4,8,A);
+  for(k=0;k<n;k++) s+='<path d="M'+(X[k]+4)+' '+(y+16)+'V'+(y+4)+'H'+(X[k]+16)+'Z M'+(X[k+1]-4)+' '+(y+16)+'V'+(y+4)+'H'+(X[k+1]-16)+'Z" fill="'+B+'"/>';
+  X.forEach(function(x){ s+=po(x,y-4,H+4,9,A,true); });
   return s;
 }
 
@@ -6976,7 +6996,7 @@ function _beBuildPlanBG(){
   BE._floor=f;
   // RIG (déplaçable verticalement)
   var rack=document.createElement('div'); rack.className='be-rack'; rack.id='be-rack'; rack.title='Glisse pour régler la distance mur → rig'; rack.style.top=(rackY-9)+'px';
-  rack.innerHTML='<svg width="'+W+'" height="18" style="position:absolute;left:0;top:0;pointer-events:none">'+_bpRigSVG(Object.assign({},f,{rackY:9}))+'</svg>';
+  rack.innerHTML='<svg width="'+W+'" height="18" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">'+_bpRigSVG(Object.assign({},f,{rackY:9}))+'</svg>';
   rack.addEventListener('pointerdown', _beRackDown);
   plan.appendChild(rack);
   _beRenderLines();
