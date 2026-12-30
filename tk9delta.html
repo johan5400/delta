@@ -5680,10 +5680,11 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
   function releve(){ var now=Date.now(), b=tr(now); ETAT={};
     ROLES.forEach(function(R){ var r=R[0], L=[], pire=null;
       Object.keys(EC).forEach(function(k){ var e=EC[k]; if(e.r!==r) return; if(r==='juge'&&!e.n) return;
-        var s=etatEcran(e,now); if(s.c&&s.d>600000){ delete EC[k]; dbRef('system/pouls/'+k).remove().catch(function(){}); return; }
+        var s=etatEcran(e,now); if((s.c||r==='juge'&&s.h)&&s.d>600000){ delete EC[k];   // plus rien depuis 10 min, juge en veille compris : page oubliée (elle revient seule si le téléphone se rallume)
+          dbRef('system/pouls/'+k).remove().catch(function(){}); return; }
         s.n=e.n?(/^juge\b/i.test(e.n)?e.n.charAt(0).toUpperCase()+e.n.slice(1):'Juge '+e.n):R[1]; s.ne=e.ne; s.vu=e.vu; s.o=e.off; L.push(s); });
       if(r==='juge') L=L.filter(function(s){ return !(s.c||s.o)||!L.some(function(q){ return q!==s&&q.n===s.n&&q.ne>s.ne&&q.ne>=s.vu-5000; }); });   // le même juge est revenu (rescan, autre téléphone)
-      if(r==='tk'&&conn===false) L=[{c:1,ms:0,d:0,n:'TK'}];
+      if(r==='tk'){ if(conn===false) L=[{c:1,ms:0,d:0,n:'TK'}]; else { L=L.filter(function(s){return !s.c;}); if(conn===true&&!L.length) L=[{ms:0,d:0,n:'TK'}]; } }   // ce TK est relié : une ancienne page TK (fermée, en veille) n'est pas une coupure
       if(r!=='tk'&&r!=='juge'&&L.some(function(s){return !s.c;})) L=L.filter(function(s){return !s.c;});   // rouvert ailleurs
       L.forEach(function(s){ if(!pire||(s.c?1e9:s.ms)>(pire.c?1e9:pire.ms)) pire=s; });
       ETAT[r]={L:L,pire:pire}; if(!pire||conn===false&&r!=='tk') return;
@@ -5716,7 +5717,7 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
     if(s>frein||(frein&&!s&&c<CLICS_OK&&t-freinDep>180000)){ if(s) freinDep=t; frein=s; freinTs=0; tkLog('PUBLIC',s?'Trop de clics ('+c+'/min) : bouton Actualiser du classement freiné à '+s+' s':'Frein du classement retiré',s?'warn':'ok'); if(!s){ dbRef('system/frein').remove().catch(function(){}); } }
     if(frein&&t-freinTs>90000){ freinTs=t; dbRef('system/frein').set({s:frein,ts:serverNow(),token:'foc2026zk'}).catch(function(){}); } }
   function branchePouls(n){ if(!db){ if(n<40) setTimeout(function(){ branchePouls(n+1); },500); return; }
-    var P=dbRef('system/pouls'), v=function(s){ var o=s.val(); if(!o||!SER[o.r]) return; var a=EC[s.key]; o.vu=Date.now(); if(!a&&serverNow()-(+o.t||0)>60000) o.vu=Date.now()-Math.max(0,serverNow()-(+o.t||0)); if(a&&o.off&&!a.off) o.vu=a.vu; o.ne=a?a.ne:Date.now(); EC[s.key]=o; };
+    var P=dbRef('system/pouls'), v=function(s){ var o=s.val(); if(o&&!o.r&&o.off&&serverNow()-o.off>600000){ dbRef('system/pouls/'+s.key).remove().catch(function(){}); return; } if(!o||!SER[o.r]) return; var a=EC[s.key]; o.vu=Date.now(); if(!a&&serverNow()-(+o.t||0)>60000) o.vu=Date.now()-Math.max(0,serverNow()-(+o.t||0)); if(a&&o.off&&!a.off) o.vu=a.vu; o.ne=a?a.ne:Date.now(); EC[s.key]=o; };
     P.on('child_added',v); P.on('child_changed',v); P.on('child_removed',function(s){ delete EC[s.key]; });
     var Q=dbRef('system/public').orderByKey(), vieux=String(Math.floor(Date.now()/60000)-180);
     Q.limitToLast(31).on('value',function(s){ PUB=s.val()||{}; });
