@@ -521,7 +521,7 @@ body::before{
     <span class="tk-act-res" id="tkActRes">En attente</span>
   </button>
   <div class="tk-act-corps" id="tkActCorps">
-    <div class="tk-act-c tk-act-fil"><div class="tk-act-h"><b>Planning</b><span id="tkFilNote" style="color:#FFD48A"></span><span><i style="background:#7C87B4;height:4px;vertical-align:middle"></i>Prévu</span><span><i style="background:#EEF2FF"></i>Fait ou en cours</span><span><i style="border:1.5px solid #EEF2FF"></i>À venir, selon le retard actuel</span></div><canvas id="tkActFil" role="img" aria-label="Heats prévus et réels de la journée, par zone"></canvas></div>
+    <div class="tk-act-c tk-act-fil"><div class="tk-act-h"><b id="tkFilTitre">Planning</b><span id="tkFilNote" style="color:#FFD48A"></span><span><i style="background:#7C87B4;height:4px;vertical-align:middle"></i>Prévu</span><span><i style="background:#EEF2FF"></i>Fait ou en cours</span><span><i style="border:1.5px solid #EEF2FF"></i>À venir, selon le retard actuel</span></div><canvas id="tkActFil" role="img" aria-label="Heats prévus et réels de la journée, par zone"></canvas></div>
     <div class="tk-act-g">
       <div class="tk-act-c"><div class="tk-act-h"><b>Réseau orga</b><span id="tkActEcr"></span></div><canvas id="tkActOrga" role="img" aria-label="Temps de réponse de chaque écran de l'organisation, sur 5 minutes"></canvas></div>
       <div class="tk-act-c"><div class="tk-act-h"><b>Public</b><span><i style="background:#FF8040"></i>Clics sur Actualiser</span><span><i style="background:#4DA6FF"></i>Horaires</span></div><canvas id="tkActPub" role="img" aria-label="Clics et consultations du public par minute, sur 30 minutes"></canvas><div class="tk-act-frein" id="tkActFrein"></div></div>
@@ -5645,7 +5645,7 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
    · réseau orga = system/pouls (envoyé par boxcrew-log.js) ; public = system/public ; le reste vient des scores déjà reçus ;
    · retard d'un juge = (arrivée − heure d'envoi) comparé à son meilleur envoi, donc l'heure du téléphone n'a pas d'importance. */
 (function(){
-  var PAS=5000, N=60, conn=null, base={}, ret={}, dernier={}, parL={}, drep={}, ZF=[], ouvert=false;
+  var PAS=5000, N=60, conn=null, base={}, ret={}, dernier={}, parL={}, drep={}, ZF=[], ouvert=false, plein=false;
   var $=function(i){ return document.getElementById(i); }, tr=function(t){ return Math.floor(t/PAS); };
   window.tkActEnLigne=function(){ return conn===true; };
   window.tkActConn=function(v){ if(v===false&&conn!==true) return; conn=v; };
@@ -5744,13 +5744,18 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
   function grapheFil(){ var T=toile('tkActFil'); if(!T) return; ZF=[]; var YZ={}; var _dc=decalage(), _nt=$('tkFilNote'), _tx=_dc?'Essai : horaires recalés sur le premier départ':''; if(_nt&&_nt.textContent!==_tx) _nt.textContent=_tx; var x=T.x, J={1:jourZone(1),2:jourZone(2)}, a=1/0, b=0, now=serverNow();
     [1,2].forEach(function(z){ J[z].L.forEach(function(e){ a=Math.min(a,e.p,e.r||1/0); b=Math.max(b,e.p+e.d,(e.r||e.f||0)+e.d); }); });
     x.font='12px Outfit,sans-serif'; if(!b){ x.fillStyle='#9AA6D4'; x.fillText('Aucun horaire pour ce jour : lance le calcul du programme dans l’admin.',4,30); return; }
+    /* replié : 2 h 30 autour de maintenant, pour que les heats soient lisibles ; ouvert (clic sur Activité) : toute la journée */
+    var FEN=9000000, coupe=!plein&&b-a>FEN*1.15, _ti=$('tkFilTitre'), _tt=coupe?'Planning · 2 h 30':'Planning · journée'; if(_ti&&_ti.textContent!==_tt) _ti.textContent=_tt;
+    if(coupe){ a=now>b||now<a?(now>b?b-FEN:a):Math.max(a,Math.min(now-1200000,b-FEN)); b=a+FEN; }
     var G=70,D=T.w-128, X=function(t){ return G+(t-a)/(b-a)*(D-G); }, pas=[15,30,60,120].filter(function(m){ return (b-a)/60000/m<=Math.min(12,(D-G)/46); })[0]||240, bas=T.h-18;
     var t0=new Date(a); t0.setMinutes(0,0,0); for(var t=+t0;t<=b;t+=pas*60000){ if(t<a) continue; var l=Math.round(X(t))+.5; x.strokeStyle='rgba(255,255,255,.10)'; x.beginPath(); x.moveTo(l,20); x.lineTo(l,bas); x.stroke(); x.fillStyle='#9AA6D4'; x.textAlign='center'; x.fillText(hm(t),l,T.h-3); }
     var ZZ=[2,1].filter(function(z){return J[z].L.length;}); $('tkAct').classList.toggle('deuxz',ZZ.length>1); ZZ.forEach(function(z,i){ var y=(ZZ.length>1?26:T.h<130?24:52)+i*(T.h<168?58:66); YZ[z]=y; var c=z===2?'#4DA6FF':'#FF8040', o=J[z]; x.textAlign='left'; x.font='18px "Bebas Neue",sans-serif'; x.fillStyle=c; x.fillText('ZONE '+z,2,y+28); x.font='12px Outfit,sans-serif';
-      o.L.forEach(function(e){ var w=Math.max(2,X(e.p+e.d)-X(e.p)-1.5); x.fillStyle='#7C87B4'; x.fillRect(X(e.p),y,w,4);
+      x.save(); x.beginPath(); x.rect(G,0,D-G+2,T.h); x.clip();
+      o.L.forEach(function(e){ if(coupe&&Math.max(e.p,e.r||0,e.f||0)+e.d<a||coupe&&Math.min(e.p,e.r||e.f||e.p)>b) return; var w=Math.max(2,X(e.p+e.d)-X(e.p)-1.5); x.fillStyle='#7C87B4'; x.fillRect(X(e.p),y,w,4);
         var q=e.r||e.f; if(q){ var l=X(q); if(e.r){ var vif=e.st==='live'||e.st==='timecap', pw=vif?Math.max(0,Math.min(w,(now-e.r)/e.d*w)):w; x.globalAlpha=vif?.3:.55; x.fillStyle=c; x.fillRect(l,y+9,w,30); x.globalAlpha=1; if(vif) x.fillRect(l,y+9,pw,30); } else { x.strokeStyle=c; x.lineWidth=1.5; x.strokeRect(l+.75,y+9.75,Math.max(1,w-1.5),28.5); x.lineWidth=1; }
           if(w>17){ x.fillStyle=e.r?'#0B1020':'#EEF2FF'; x.textAlign='center'; x.fillText(e.n,l+w/2,y+28); }
           ZF.push({x0:l,x1:l+w,y0:y,y1:y+40,e:e,z:z}); } });
+      x.restore();
       if(o.L.length){ x.textAlign='left'; x.fillStyle='#EEF2FF'; x.font='700 14px Outfit,sans-serif'; x.fillText('Fin '+hm(o.fin),D+14,y+18); x.font='12px Outfit,sans-serif'; x.fillStyle=o.vu&&o.ret>3?'#FFD48A':'#9AA6D4'; x.fillText(o.vu?(o.ret>3?'⚠ ':'')+ecart(o.ret):'pas commencé',D+14,y+36); } });
     if(now>=a&&now<=b){ var n=X(now), tag=function(t,cx,yy,fond,enc,gros){ x.font='700 '+(gros?14:12)+'px Outfit,sans-serif'; var w=x.measureText(t).width+12, l=Math.max(G,Math.min(cx-w/2,T.w-w)); x.fillStyle=fond; x.beginPath(); x.roundRect?x.roundRect(l,yy,w,gros?20:17,5):x.rect(l,yy,w,gros?20:17); x.fill(); x.fillStyle=enc; x.textAlign='center'; x.fillText(t,l+w/2,yy+(gros?15:13)); };
       x.strokeStyle='#fff'; x.lineWidth=2; x.beginPath(); x.moveTo(n,18); x.lineTo(n,bas); x.stroke(); x.lineWidth=1;
@@ -5795,7 +5800,7 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
       var fr=$('tkActFrein'); var cp=_pubC&&_pubC.on; fr.className='tk-act-frein'+(frein||cp?' on':''); fr.textContent=cp?'✕ Public et athlètes coupés depuis le TK. Les horaires restent lisibles.':frein?'⚠ Trop de clics : 1 clic toutes les '+frein+' s sur Actualiser. Horaires jamais freinés.':'Bouton Actualiser libre. Horaires jamais freinés.'; } else grapheOrga('tkActMini',true);
   }catch(e){ if(window.BClog) BClog.warn('Activité TK',e.message); } }
   /* planning, réseau orga et public toujours visibles ; un clic les agrandit */
-  var plein=false; window.tkActOuvre=function(v){ plein=v===undefined?!plein:v; ouvert=true; $('tkAct').classList.add('ouvert'); $('tkAct').classList.toggle('plein',plein); $('tkActBar').setAttribute('aria-expanded',plein); $('tkActChev').textContent=plein?'▾':'▸'; try{ localStorage.setItem('tkAct',plein?'1':''); }catch(e){} dessine(); };
+  window.tkActOuvre=function(v){ plein=v===undefined?!plein:v; ouvert=true; $('tkAct').classList.add('ouvert'); $('tkAct').classList.toggle('plein',plein); $('tkActBar').setAttribute('aria-expanded',plein); $('tkActChev').textContent=plein?'▾':'▸'; try{ localStorage.setItem('tkAct',plein?'1':''); }catch(e){} dessine(); };
   var p=''; try{ p=localStorage.getItem('tkAct'); }catch(e){} tkActOuvre(p==='1'); setInterval(dessine,1000);
   /* Curseur du fil : redessiné pile au changement de seconde */
   var _sec=0; setInterval(function(){ if(!ouvert||document.hidden) return; var s=Math.floor(serverNow()/1000)+$('z1Timer').textContent+$('z2Timer').textContent; if(s===_sec) return; _sec=s; try{ grapheFil(); if(geste&&geste.id==='tkActFil') bulle(); }catch(e){} },100);
