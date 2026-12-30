@@ -2414,37 +2414,9 @@ function checkPassword(){
 <!-- BUILD : plan de zone par heat -->
 <div id="build" class="sheet">
   <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;padding-bottom:12px;border-bottom:2px solid var(--brd2)">
-    <svg width="54" height="54" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" style="flex:0 0 auto">
-      <!-- sol -->
-      <rect x="2" y="52" width="60" height="4" rx="2" fill="#5a4426"/>
-      <!-- ouvrier qui creuse -->
-      <g>
-        <!-- corps -->
-        <circle cx="22" cy="24" r="5" fill="#f1c27d" stroke="#1a140d" stroke-width="1.5"/>
-        <path d="M16 20 a6 6 0 0 1 12 0 Z" fill="#E7B53B" stroke="#1a140d" stroke-width="1.2"/><!-- casque -->
-        <rect x="19" y="29" width="6" height="14" rx="2.5" fill="#2e7d32"/>
-        <!-- jambes -->
-        <path d="M20 43 L17 52 M24 43 L27 52" stroke="#1a140d" stroke-width="2.6" stroke-linecap="round"/>
-        <!-- bras + pelle qui bougent -->
-        <g>
-          <path d="M24 32 L34 30" stroke="#f1c27d" stroke-width="2.6" stroke-linecap="round"/>
-          <line x1="34" y1="30" x2="44" y2="44" stroke="#8a6a3a" stroke-width="2.4" stroke-linecap="round"/>
-          <path d="M42 41 L49 45 L46 50 L40 46 Z" fill="#c9d2dc" stroke="#1a140d" stroke-width="1"/>
-          <animateTransform attributeName="transform" type="rotate" values="0 24 32; -16 24 32; 0 24 32" dur="1.4s" repeatCount="indefinite"/>
-        </g>
-      </g>
-      <!-- engrenage qui tourne -->
-      <g transform="translate(54 16)">
-        <g>
-          <path d="M0 -7 L2 -6 L3.6 -7 L4.6 -4.6 L7 -4 L6 -2 L7 0 L4.6 1.2 L4 3.6 L2 3 L0 4.2 L-2 3 L-4 3.6 L-4.6 1.2 L-7 0 L-6 -2 L-7 -4 L-4.6 -4.6 L-3.6 -7 L-2 -6 Z" fill="#E7B53B" stroke="#1a140d" stroke-width="1"/>
-          <circle r="2.2" fill="#0a1322"/>
-          <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="3.5s" repeatCount="indefinite"/>
-        </g>
-      </g>
-    </svg>
     <div>
       <div style="font-size:20px;font-weight:800;display:flex;align-items:center;gap:8px">Build</div>
-      <div style="font-size:12px;color:var(--ink3)">Fonctionnalité en cours de mise au point — plan de zone par heat (ergos, barres, matériel, couloirs). Imprimable pour les bénévoles.</div>
+      <div style="font-size:12px;color:var(--ink3)">Le plan de zone de chaque heat : rack, barres, ergos, couloirs. À imprimer pour les bénévoles.</div>
     </div>
   </div>
   <div id="build-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
@@ -5839,7 +5811,7 @@ function renderBuildPlan(calcIdx){
     floorNeed=Math.max(floorNeed, p.floor.reduce(function(a,u){return a+u.h+20;},20));
     if(p.run) hasRunOut=true; if(p.rig.length) rigUsed=true;
   });
-  var JUGE_ROW=34, rigH=rigN?(42+rigN*31):0, rigClear=rigN?(rigH+14):8;   // rigH : hauteur du rack dessiné en relief
+  var JUGE_ROW=34, rigH=rigN?(42+rigN*31):40, rigClear=rigN?(rigH+14):22;   // rigH : hauteur du rack dessiné en relief
   // hauteur à l'échelle du floor quand c'est lisible, jamais moins que la place nécessaire
   var LANE_H=Math.max(340, Math.min(540, Math.round(_zLarg*laneW*nLn/_zLong)));
   // rig à l'échelle, sauf s'il est si loin du mur qu'il ne laisserait plus de place au sol
@@ -5954,30 +5926,30 @@ function renderBuildPlan(calcIdx){
   }).join('');
 
   var toolbar='<div style="display:flex;gap:7px;flex-wrap:wrap;margin:12px 0">'
-    + '<button class="bld-btn fs" onclick="openBuildEditor()">✏️ Ouvrir l\'éditeur plein écran</button>'
-    + '<button class="bld-btn ia" onclick="buildAutoPlaceIA()">🤖 Placement auto (IA)</button>'
-    + '<button class="bld-btn g" onclick="buildResetLayout()">↻ Replacer manuel</button>'
-    + '<button class="bld-btn y" id="bld-line-btn" onclick="buildDrawLine()">✏️ Tracer une ligne (A→B)</button>'
-    + '<button class="bld-btn y" onclick="buildAddExtra(\'note\')">➕ Repère</button>'
-    + '<button class="bld-btn y" onclick="buildAddExtra(\'target\')">➕ Cible</button>'
-    + '<button class="bld-btn" onclick="_buildSavePositions()">💾 Enregistrer</button>'
-    + '<button class="bld-btn" onclick="buildExportPDF()">📄 Export PDF</button>'
+    + '<button class="bld-btn fs" onclick="openBuildEditor()">Ouvrir l\'éditeur plein écran</button>'
+    + '<button class="bld-btn ia" onclick="buildAutoPlaceIA()">Placement auto (IA)</button>'
+    + '<button class="bld-btn g" onclick="buildResetLayout()">Replacer manuel</button>'
+    + '<button class="bld-btn y" id="bld-line-btn" onclick="buildDrawLine()">Tracer une ligne (A→B)</button>'
+    + '<button class="bld-btn y" onclick="buildAddExtra(\'note\')">Repère</button>'
+    + '<button class="bld-btn y" onclick="buildAddExtra(\'target\')">Cible</button>'
+    + '<button class="bld-btn" onclick="_buildSavePositions()">Enregistrer</button>'
+    + '<button class="bld-btn" onclick="buildExportPDF()">Export PDF</button>'
     + '</div>';
 
   body.innerHTML =
     '<style>'
-    + '.bchip{display:inline-flex;align-items:center;gap:5px;font-size:11px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:6px;padding:4px 8px;margin:3px 4px 0 0;color:#cdd9e8}'
+    + '.bchip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;background:#fff;border:1px solid #d9dfe7;border-radius:5px;padding:4px 8px;margin:3px 4px 0 0;color:#1b232c}'
     + _bpItemCss() + '.bld-it{cursor:grab;touch-action:none;z-index:3}.bld-it.sel{outline:2px solid #1565C0;outline-offset:2px}'
-    + '.bld-btn{font-size:11px;padding:7px 11px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#cdd9e8;cursor:pointer}'
-    + '.bld-btn.g{background:rgba(6,229,160,.12);border-color:#06E5A0;color:#6ff0c4}.bld-btn.y{background:rgba(231,181,59,.14);border-color:#E7B53B;color:#E7B53B}.bld-btn.active{background:#d32f2f;color:#fff}'
-    + '.bld-btn.ia{background:linear-gradient(90deg,#8a5cff,#06E5A0);border-color:transparent;color:#07101c;font-weight:800}'
-    + '.bld-btn.fs{background:linear-gradient(135deg,#1565C0,#1E88E5);border-color:transparent;color:#fff;font-weight:900;box-shadow:0 4px 12px rgba(21,101,192,.3)}'
+    + '.bld-btn{font-size:12.5px;font-weight:600;padding:9px 13px;border-radius:5px;background:#fff;border:1px solid #cdd5de;color:#1b232c;cursor:pointer}'
+    + '.bld-btn.active{background:#C8283C;border-color:#C8283C;color:#fff}'
+    + '.bld-btn.ia{background:#12181f;border-color:#12181f;color:#fff}'
+    + '.bld-btn.fs{background:#FF6A1A;border-color:#FF6A1A;color:#1E0B00;font-weight:700}'
     + '</style>'
-    + '<div style="font-size:12px;color:#6ff0c4;margin-bottom:6px">✋ Glisse le matériel. ✏️ « Tracer une ligne » = tape line au sol, DÉPART → ARRIVÉE (shuttle, paliers…), dans n\'importe quel sens. 💾 Enregistre par heat.</div>'
+    + '<div style="font-size:13px;color:#4d5a68;margin-bottom:10px">Glisse le matériel. « Tracer une ligne » = tape line au sol, DÉPART → ARRIVÉE (shuttle, paliers…), dans n\'importe quel sens. Enregistre par heat.</div>'
     + toolbar
     + '<div style="display:grid;grid-template-columns:1.5fr .8fr;gap:18px" class="build-grid">'
-    + '<div><div style="font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#E7B53B;margin-bottom:10px">Plan de la zone — éditable</div><div style="overflow:auto">'+plan+'</div></div>'
-    + '<div><div style="font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#E7B53B;margin-bottom:10px">Montage par lane</div>'+mount+'</div>'
+    + '<div><div style="font-size:15px;font-weight:700;color:#12181f;margin:14px 0 10px">Plan de la zone — éditable</div><div style="overflow:auto">'+plan+'</div></div>'
+    + '<div><div style="font-size:15px;font-weight:700;color:#12181f;margin:14px 0 10px">Montage par lane</div>'+mount+'</div>'
     + '</div>';
 
   _buildWireDrag(hKey);
@@ -6547,19 +6519,14 @@ function _bpCart(f,w){
 }
 function _bpRigSVG(f){
   var x0=f.padX, n=f.lanes.length, x1=x0+n*f.laneW+(n-1)*f.gap, y=f.rackY, H=f.rigH||0, s='', k;
-  if(!f.rigUsed||!H){   // rack pas utilisé par ce WOD : simple repère gris
-    s='<rect x="'+x0+'" y="'+(y-3)+'" width="'+(x1-x0)+'" height="6" fill="#98a3af"/>';
-    for(k=0;k<=n;k++) s+='<rect x="'+(x0+k*(f.laneW+f.gap)-5)+'" y="'+(y-5)+'" width="10" height="10" rx="1.5" fill="#98a3af"/>';
-    return s;
-  }
   // rack en relief : cadre arrière décalé vers le haut et la droite, cadre avant, barre de traction
-  var A='#46566a', B='#2b3748', Z='#64768d', dx=15, dy=-17, X=[]; for(k=0;k<=n;k++) X.push(x0+k*(f.laneW+f.gap));
+  var U=f.rigUsed, A=U?'#46566a':'#8d99a7', B=U?'#2b3748':'#74818f', Z=U?'#64768d':'#aab4bf', R=U?'#5a6a7f':'#a3aeb9', dx=15, dy=-17, X=[]; for(k=0;k<=n;k++) X.push(x0+k*(f.laneW+f.gap));
   function po(x,y0,h,w,c,trous){ var o='<rect x="'+(x-w/2-4)+'" y="'+(y0+h-2)+'" width="'+(w+8)+'" height="4" rx="1" fill="'+B+'"/><rect x="'+(x-w/2)+'" y="'+y0+'" width="'+w+'" height="'+h+'" fill="'+c+'"/><rect x="'+(x+w/2-2)+'" y="'+y0+'" width="2" height="'+h+'" fill="'+B+'"/>';
     if(trous) for(var q=y0+14;q<y0+h-8;q+=7) o+='<circle cx="'+(x-.8)+'" cy="'+q+'" r="1.1" fill="#dfe5ec"/>'; return o; }
   function pou(xa,xb,yy,h,c){ return '<rect x="'+xa+'" y="'+yy+'" width="'+(xb-xa)+'" height="'+h+'" fill="'+c+'"/><rect x="'+xa+'" y="'+yy+'" width="'+(xb-xa)+'" height="1.4" fill="'+Z+'"/>'; }
   s+='<path d="M'+x0+' '+(y+H)+'L'+(x0+dx)+' '+(y+H+dy)+'H'+(x1+dx)+'L'+x1+' '+(y+H)+'Z" fill="#17202c" fill-opacity=".10"/>';
-  X.forEach(function(x){ s+=po(x+dx,y+dy,H,6,'#5a6a7f'); });
-  s+=pou(x0+dx-3,x1+dx+3,y+dy-2,5,'#5a6a7f');
+  X.forEach(function(x){ s+=po(x+dx,y+dy,H,6,R); });
+  s+=pou(x0+dx-3,x1+dx+3,y+dy-2,5,R);
   X.forEach(function(x){ s+='<path d="M'+(x-3)+' '+(y-2)+'L'+(x+dx-3)+' '+(y+dy-2)+'h6L'+(x+3)+' '+(y-2)+'Z" fill="'+A+'"/>'; });
   // accroches : anneaux ou corde, sous la poutre du couloir concerné
   f.lanes.forEach(function(l,i){ var p=l.plan||{}, g=p.strip?46:0, cx=X[i]+g+(f.laneW-g)/2, b=y+H-10; (p.rig||[]).forEach(function(u){ var m=(u.items[0]||{}).mat;
