@@ -467,7 +467,7 @@ body::before{
 <!-- ★ CENTRE DE CONTRÔLE TK — bandeau santé (lecture seule, 0 BP) -->
 <div class="tk-health" id="tkHealth">
   <div class="tk-health-item">
-    <div class="tk-health-l">POULS SCORES</div>
+    <div class="tk-health-l">DERNIER SCORE REÇU</div>
     <div class="tk-health-v" id="tkPulse">—</div>
     <div class="tk-health-s" id="tkPulseSub">En attente</div>
   </div>
@@ -1511,6 +1511,15 @@ function tkFmtAgo(ms){
   var m=Math.floor(s/60); return m+'min'+(s%60?(' '+(s%60)+'s'):'');
 }
 
+/* Dernier score : pendant un heat, vert < 15 s, orange < 30 s, rouge ensuite (ergo, max load, ladder, EMOM : 60 s / 2 min, on y clique moins).
+   Compté au plus tôt depuis le départ du heat. Hors heat : gris, c'est normal de ne rien recevoir. */
+function tkPouls(z,last,now){
+  var hid=currentHeat(z), h=hid&&HD[hid], w=(h&&h.wodInfo)||{}, st=h?heatStatus(h):'', dep=h?+h.startTimestamp||0:0;
+  if(st!=='live'||!dep||dep>now) return {t:'pause',c:'var(--muted)',live:false};
+  var f=String(w.wodFormat||w.type||'').toLowerCase(), lent=!/^(amrap|amrapsteph|open|fortime|rounds)$/.test(f), s=Math.max(0,Math.round((now-Math.max(last||0,dep))/1000));
+  return {t:s<90?s+' s':Math.round(s/60)+' min',c:s<(lent?60:15)?'var(--ok)':s<(lent?120:30)?'var(--warn)':'var(--err)',live:true};
+}
+
 function renderTkHealth(){
   var now=serverNow();
   var dayActive=tkDayIsActive();
@@ -1523,10 +1532,10 @@ function renderTkHealth(){
         el.textContent='—'; el.style.color='var(--muted)';
         if(sub) sub.textContent=dayActive?'En attente de scores':'Journée inactive';
       } else {
-        var ago=now-last;
-        el.textContent='il y a '+tkFmtAgo(ago);
-        el.style.color=tkAgoColor(ago);
-        if(sub) sub.textContent='Dernier score reçu';
+        var _pz=[1,2].map(function(z){ return tkPouls(z,last,now); }).filter(function(q){ return q.live; })[0]||{t:'pause',c:'var(--muted)'};
+        el.textContent=_pz.live?'il y a '+_pz.t:_pz.t;
+        el.style.color=_pz.c;
+        if(sub) sub.textContent=_pz.live?'Clic des juges':'Aucun heat en cours';
       }
     }
   }catch(e){}
@@ -1554,6 +1563,22 @@ function renderTkHealth(){
       else { elS.textContent=ss.validated+' / '+ss.expected;
       elS.style.color=ss.missing>0?'var(--warn)':'var(--ok)';
       if(subS) subS.textContent=ss.missing>0?(ss.missing+' manquant'+(ss.missing>1?'s':'')+' · '+pct+'%'):('tout est là · '+pct+'%'); }
+    }
+  }catch(e){}
+  // Deux zones avec des heats ce jour-là → chaque case montre Z1 et Z2. Une seule zone : rien ne change.
+  try{
+    var _zz={1:{a:0,v:0,t:0},2:{a:0,v:0,t:0}};
+    Object.keys(HD).forEach(function(hid){ var h=HD[hid]; if(!h||heatDay(h)!==ACTIVE_DAY) return; var Z=_zz[heatZone(h)]; if(!Z) return; Z.a++;
+      var st=heatStatus(h), fini=st==='done'||st==='timecap';
+      Object.keys(h.lanes||{}).forEach(function(ln){ var la=h.lanes[ln]; if(!la||!la.teamName||la.teamAbsent) return; var sc=tkLaneScore(hid,ln);
+        if(sc&&sc._src!=='tk'&&sc._src!=='tkx') Z.p=Math.max(Z.p||0,+sc.ts||0);
+        if(fini){ Z.t++; if(sc&&(sc.judgeOk===true||sc.tkValidated===true)) Z.v++; } }); });
+    if(_zz[1].a&&_zz[2].a){
+      var _lig=function(id,sid,f,bas){ var e=g(id), b=g(sid); if(!e) return; e.style.color=''; var x=[2,1].map(function(z){ var q=f(z,_zz[z]); return '<span><i class="z'+z+'">Z'+z+'</i><b style="color:'+q[1]+'">'+q[0]+'</b></span>'; }).join('');
+        x='<span class="tk-2z">'+x+'</span>'; if(e._v!==x||!e.firstElementChild){ e._v=x; e.innerHTML=x; } if(b&&bas) b.textContent=bas; };
+      _lig('tkPulse','tkPulseSub',function(z,Z){ if(!dayActive) return ['—','var(--muted)']; var q=tkPouls(z,Z.p,now); return [q.t,q.c]; },dayActive?'Clic des juges':'Journée inactive');
+      _lig('tkJudgesActive','tkJudgesActiveSub',function(z){ var hid=currentHeat(z)||(zoneState[z]&&zoneState[z].selected)||nextHeat(z), c=hid?tkJudgeFreshCount(hid):{active:0,total:0}; return c.total?[c.active+'/'+c.total,c.active<c.total?'var(--warn)':'var(--ok)']:['—','var(--muted)']; },'Vus depuis moins de 4 min');
+      _lig('tkScoreStat','',function(z,Z){ return Z.t?[Z.v+'/'+Z.t,Z.v<Z.t?'var(--warn)':'var(--ok)']:['—','var(--muted)']; });
     }
   }catch(e){}
   // Retard / avance PAR ZONE (en plus du global déjà présent dans le hero)
@@ -5777,6 +5802,7 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
 })();
 </script>
 <style id="tk-sobre">
+.tk-2z{display:flex;gap:14px;flex-wrap:wrap}.tk-2z>span{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}.tk-2z i{font:700 11px/1 var(--fb);font-style:normal}.tk-2z i.z1{color:#FF8040}.tk-2z i.z2{color:#4DA6FF}
 .tk-bat{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:800;vertical-align:-1px;margin:0 2px}.tk-bat svg{display:block}
 .tk-est{text-align:right;line-height:1.15;white-space:nowrap}.tk-est span{display:block;font-size:10px;color:#8fa0b4}.tk-est b{font-size:15px;color:#7fd3ff}.tk-est.hors b{color:#ffd48a}.tk-est.ok b{color:var(--ok)}
 /* TK sobre : même contenu, mêmes boutons, présentation resserrée */
