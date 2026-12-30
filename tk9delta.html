@@ -4588,6 +4588,60 @@ function renderCatRank(zone,catName){
     return '<div class="rank-row not-clickable"><div class="pos '+(i===0?'r1':i===1?'r2':i===2?'r3':'')+'">'+(i+1)+'</div><div class="team">'+esc(r.name)+'</div><div class="score ok">'+Math.round(r.points)+' pts</div>'+tbHtml+'</div>';
   }).join('');
 }
+/* ══ ESTIMATION PAR ÉQUIPE ══
+   Chaque mouvement a un temps moyen par rep (micro-pauses comprises), donc 10 muscle-ups pèsent bien plus que 10 squats.
+   On compare le temps réel de l'équipe à ce temps de référence, puis on applique son rythme à ce qui lui reste VRAIMENT à faire.
+   Au départ on s'appuie surtout sur la référence, ensuite de plus en plus sur l'équipe. Fatigue : +25 % entre le début et la fin.
+   Première règle qui correspond = la bonne (du plus précis au plus général). */
+var TK_SEC=[
+  [/rope\s*climb|mont[ée]e?.*corde|corde.*(lisse|grimp)|legless/,14],[/peg\s*board/,15],[/plank|planche|gainage|l[\s-]*sit|dead\s*hang|hold|suspension|chaise|wall[\s-]*sit|iso/,1],
+  [/tire|pneu/,7],[/atlas|stone|pierre/,7],[/over.*(shoulder|[ée]paule)|(shoulder|[ée]paule).*sandbag|charge.*[ée]paule/,5],[/renegade/,4.5],[/sumo.*high|\bsdhp\b|high\s*pull/,2.6],[/ground.*over|\bg2oh?\b|\bgtoh?\b/,4.2],
+  [/(back|front)[\s-]*(flip|roll)|roulade/,3.5],[/skin\s*the\s*cat|back[\s-]*lever|front[\s-]*lever/,6],[/bear\s*crawl|crab|inch\s*worm|duck\s*walk/,2.2],[/battle/,.6],[/wall[\s-]*walk/,10],[/hand?[\s-]*stand[\s-]*walk|\bhsw\b|marche.*mains/,1.8],
+  [/ring.*muscle|muscle.*ring|\brmu\b/,6],[/muscle|\bb?mu\b/,5],[/pull[\s-]*over/,5],
+  [/hspu|hand?[\s-]*stand[\s-]*push|\bhs[\s-]*push/,3.6],[/man\s*maker/,10],[/devil/,6.5],[/worm/,5],[/cluster/,5.5],[/turkish|get[\s-]*up/,12],
+  [/burpee.*(box|pull|muscle|broad|target)|\bbbjo?\b|\bbtb\b/,5.5],[/burpee/,4],[/thruster/,3.2],
+  [/(db|dumb|kb|kettle).*snatch|snatch.*(db|dumb|kb|kettle)/,2.6],[/snatch|arrach/,4.2],[/clean.*jerk|\bc&j\b/,5.5],[/clean|[ée]paul/,3.8],
+  [/press.*(behind|nuque)|strict.*press|bench|d[ée]velopp/,3],[/jerk|push\s*press|shoulder|\bs2oh?\b|\bstoh?\b|press/,2.6],[/dead\s*lift|soulev/,2.6],[/overhead.*squat|\bohs\b/,3.8],[/(front|back)\s*squat/,3.2],
+  [/pistol/,3.2],[/wall[\s-]*ball|\bwb\b/,2.5],[/swing/,2],[/goblet|zercher|bulgarian|split/,2.6],[/squat.*(jump|saut)|jump.*squat|tuck/,2],[/air\s*squat|squat|accroup/,1.6],[/hip\s*thrust|bridge|pont/,2],[/good\s*morning/,2.6],[/slam/,2.2],[/curl|extension|triceps/,2],[/bent|buste|(db|kb|dumb|kettle|upright|barbell|pendlay).*row|row.*(pench|buste)/,2.4],
+  [/chest[\s-]*to|\bc2b\b/,2.7],[/toes?[\s-]*to|\bt2[br]\b|\bttb\b|knee.*elbow|\bk2e\b/,2.6],[/knee.*raise|\bhkr\b|genou.*(poitrine|[ée]lev)|leg\s*raise|relev[ée].*jambe/,2],[/strict.*(pull|chin|trac)|trac.*strict/,3.4],[/ring\s*row/,2.2],[/pull[\s-]*up|traction|chin/,2.2],
+  [/deficit.*push|ring.*dip|\bdips?\b/,2.8],[/hand[\s-]*release/,2.5],[/push[\s-]*up|pompe/,1.8],[/step[\s-]*(up|over|down)/,2.8],[/box/,2.8],[/broad|saut.*longueur/,2.6],[/(over|dessus).*(bar|line|ligne|db|dumb|rower)|(bar|line|lateral)[\s-]*(hop|jump)|haie|hurdle/,1.2],[/mountain|climber/,.8],[/jumping\s*jack|high\s*knee|mont[ée]e.*genou/,.8],[/shoulder\s*tap/,1],[/russian|twist/,1],[/hollow|superman|\barch\b|rocks?\b/,1.8],
+  [/ghd/,3],[/sit[\s-]*up|abdo|crunch|v[\s-]*up/,2],[/overhead.*lunge/,2.6],[/lunge|fente/,2],
+  [/triple/,1.5],[/cross[\s-]*over|crois[ée]/,1.1],[/double|\bdus?\b/,.75],[/single|\bsus?\b|corde|skip|rope/,.5],[/nage|natation|swim/,1.4],[/farmer|carry|port[ée]|sandbag|yoke|sled|prowler|tra[îi]neau/,4],[/shuttle|navette/,1.5]
+];
+function tkSecRep(m,catId){
+  var n=String((m.nomParCat&&m.nomParCat[catId])||m.nom||m.name||'').toLowerCase(), t=String(m.type||'reps').toLowerCase(), sec=3, i;
+  if(t==='ergo'||/\brow(er|ing)?\b|rameur|\bski|bike|\bv[ée]lo\b|erg\b/.test(n)&&!/burpee|ring|over|bent|renegade|buste|upright|pendlay|(db|kb|dumb|kettle|barbell).*row/.test(n)) return /cal/.test(String(m.ergoUnit||'')+n)?3:.28;
+  for(i=0;i<TK_SEC.length;i++) if(TK_SEC[i][0].test(n)){ sec=TK_SEC[i][1]; break; }
+  if(t==='run'&&i>=TK_SEC.length) return .28;                                       // course : par mètre
+  var kg=parseFloat(String((m.poids&&(m.poids[catId]||m.poids.global))||'').replace(',','.'))||0, dk=/\bdb\b|dumb|\bkb\b|kettle|swing|halt/.test(n);
+  if(kg>0&&sec>1&&!/wall|carry|farmer|sled|prowler|yoke/.test(n)) sec*=dk?(kg>=30?1.2:kg>=22?1.1:1):(kg>=100?1.5:kg>=80?1.35:kg>=60?1.2:kg>=40?1.08:1);
+  if(/sync/.test(n)) sec*=1.2;
+  return sec;
+}
+function tkEstime(wod,sc,catId,elapsed,cap){
+  var fmt=String(wod.wodFormat||wod.type||'').toLowerCase(), boucle=/^(amrap|amrapsteph|open)$/.test(fmt)&&wod.toursMode!=='custom', amrap=/^(amrap|amrapsteph|open)$/.test(fmt);
+  if(!amrap&&fmt!=='fortime'&&fmt!=='rounds') return null;                          // EMOM, Death By, ladder, max load : pas de sens
+  var M=(wod.mouvements||[]).filter(function(m){ return m&&!m.ergoFree; }).map(function(m){
+    var erg=String(m.type||'')==='ergo', q=(m.qtyParCat&&parseInt(m.qtyParCat[catId],10))||0;
+    if(erg&&!q) q=(m.distParCat&&parseInt(m.distParCat[catId],10))||parseInt(m.ergoTarget,10)||0;
+    return {q:q||parseInt(m.qty,10)||0,s:tkSecRep(m,catId)}; }).filter(function(m){ return m.q>0; });
+  if(!M.length) return null;
+  var tours=fmt==='rounds'?Math.max(1,parseInt(wod.toursCount||wod.rounds,10)||1):1, rT=0, rN=0; M.forEach(function(m){ rT+=m.q*m.s; rN+=m.q; });
+  var reps=Math.max(0,parseInt(sc.reps,10)||0), idx=sc.curMoveIdx, fait=0, k;
+  function travail(n){ var t=0,r=n; if(boucle||tours>1){ t=Math.floor(r/rN)*rT; r=r%rN; } for(var i=0;i<M.length&&r>0;i++){ var c=Math.min(r,M[i].q); t+=c*M[i].s; r-=c; } return t; }
+  if(!amrap&&tours===1&&idx!=null&&M.length===(wod.mouvements||[]).length){ var av=0; for(k=0;k<+idx&&k<M.length;k++) av+=M[k].q; reps=Math.max(reps,av+Math.min((M[k]||{q:0}).q,parseInt(sc.moveReps,10)||0)); }
+  if(reps<=0) return null;                                                          // dès la première rep comptée
+  var total=boucle?Infinity:rT*tours, nMax=boucle?Infinity:rN*tours; reps=Math.min(reps,nMax); fait=travail(reps);
+  var F=.25, PR=25, H=cap>0?cap:Math.max(elapsed,total), g=function(t){ return H/F*Math.log(1+F*t/H); };   // g = temps « frais » équivalent
+  var v=(fait+PR)/(g(elapsed)+PR);                                                  // vitesse de l'équipe : 1 = référence
+  var finit=isFinite(total)?H/F*(Math.exp(F/H*(g(elapsed)+(total-fait)/v))-1):Infinity;
+  if(!amrap&&(!(cap>0)||finit<=cap)) return {t:'≈ '+fmtS(Math.max(elapsed,Math.round(finit/5)*5)),v:finit};
+  var but=fait+v*(g(cap)-g(elapsed)), n=reps, w=fait, borne=Math.min(nMax,reps+5000), pos=reps%rN, a=0;
+  for(a=0;a<M.length&&pos>=M[a].q;a++) pos-=M[a].q;
+  while(n<borne){ if(a>=M.length){ a=0; pos=0; } w+=M[a].s; if(w>but) break; n++; pos++; if(pos>=M[a].q){ a++; pos=0; } }
+  if(amrap) return {t:'≈ '+n+' reps',s:boucle&&fmt!=='amrapsteph'?(Math.round(n/rN*10)/10+' tours').replace('.',','):'',v:n};
+  return {t:'≈ '+n+' reps',s:'time cap',c:'hors',v:n};
+}
 function renderLanes(zone,hid,h){
   h=h||{};                                        // garde : heat absent
   var root=g('z'+zone+'Lanes'); if(!root) return;
@@ -4800,16 +4854,13 @@ function renderLanes(zone,hid,h){
     }
     // ── ESTIMÉ : au rythme moyen depuis le départ, où l'équipe finira. Rien avant 20 s (trop tôt pour être juste).
     var est='', estCls='', estSub='', ryt='';
-    if(isLive&&!judgeOk&&!isMaxload&&elapsed>=20&&elapsed<(cap||1e9)){
-      var _er=parseInt(sc.reps||0,10)||0, _ed=parseFloat(sc.ergoVal||sc.dist||0)||0, _cad=_er/elapsed;
-      if(isFortime||fmt==='rounds'){
-        var _rf=doneUnits>0?doneUnits/elapsed:0;
-        if(totalRepsWod>0&&_rf>0){ var _tf=Math.round(totalRepsWod/_rf); if(cap>0&&_tf>cap){ est=Math.max(_er,Math.floor(_rf*cap))+' reps'; estSub='time cap'; estCls='hors'; } else est=fmtS(_tf); }
-      } else if(isEmomType){ est=''; }
-      else if(isErgo&&_ed>0){ if(cap>0) est=Math.round(_ed/elapsed*cap)+(String(wod.scoreFinale||wod.scoreType||'').toLowerCase()==='cal'?' cal':' '+(wod.scoreFinaleUnit||sc.ergoUnit||'m')); }
-      else if(cap>0&&_cad>0) est=Math.max(_er,Math.round(_cad*cap))+' reps'+(isErgo?' + '+(String(wod.scoreFinale||wod.scoreType||'').toLowerCase()==='cal'?'cal':(wod.scoreFinaleUnit||'m')):'');   // ergo saisi à la fin : non estimable
-      if(isAmrap&&!isErgo&&totalRepsWod>0&&_cad>0&&cap>0) estSub=(Math.round(_cad*cap/totalRepsWod*10)/10+' tours').replace('.',',');
-      if(isErgo&&_ed>0) ryt=Math.round(_ed/elapsed*60)+' '+(String(wod.scoreFinale||wod.scoreType||'').toLowerCase()==='cal'?'cal':(wod.scoreFinaleUnit||sc.ergoUnit||'m'))+'/min'; else if(_cad>0) ryt=Math.round(_cad*60)+' reps/min';
+    if(isLive&&!judgeOk&&!isMaxload&&elapsed>0&&elapsed<(cap||1e9)){
+      var _er=parseInt(sc.reps||0,10)||0, _ed=parseFloat(sc.ergoVal||sc.dist||0)||0;
+      var _eu=String(wod.scoreFinale||wod.scoreType||'').toLowerCase()==='cal'?'cal':(wod.scoreFinaleUnit||sc.ergoUnit||'m');
+      var _E=tkEstime(wod,sc,h.catId,elapsed,cap);
+      if(_E){ est=_E.t; estSub=_E.s||''; estCls=_E.c||''; if(fmt==='amrapsteph') est+=' + '+_eu; }   // bike relevé à la fin : non estimable
+      else if(isErgo&&fmt!=='amrapsteph'&&_ed>0&&cap>0&&elapsed>=5) est='≈ '+Math.round(_ed/elapsed*cap)+' '+_eu;
+      if(isErgo&&_ed>0) ryt=Math.round(_ed/elapsed*60)+' '+_eu+'/min'; else if(_er>0&&elapsed>=5) ryt=Math.round(_er/elapsed*60)+' reps/min';
     }
     if(!isMaxload&&(!isEmomType||fmt==='rounds')){ eta=''; proj=''; pace=''; }   // remplacés par « Estimé »
     // ── Valeur de tri live ──
