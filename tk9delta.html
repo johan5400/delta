@@ -5956,18 +5956,54 @@ body{background:#0d141d!important}
  .tk-act:not(.plein) .tk-act-p{padding:2px 8px!important;font-size:11px!important;white-space:nowrap;border-radius:6px}
  .lanes h3{margin:0 0 3px!important}.lanes{padding:5px 10px 7px!important}.lane-grid{gap:3px!important}
 }
+@media (min-width:1201px){
+ /* LISIBLE : une seule zone utilisée ce jour = elle prend la largeur, équipes à gauche et classements à droite */
+ .layout.z1seule{grid-template-columns:132px minmax(0,1fr)!important}.layout.z2seule{grid-template-columns:minmax(0,1fr) 132px!important}
+ .zone.dort .body>*,.zone.dort .zone-head .state{display:none!important}
+ .zone.dort .zone-head{border:0!important}
+ .zone.dort .body::after{content:"Aucun heat aujourd'hui";font-size:12.5px;line-height:16px;color:#8fa0b4;grid-column:1/-1}
+ .zone.large .body{grid-template-columns:minmax(0,1.25fr) minmax(0,.7fr) minmax(0,1.45fr)!important;align-items:start}
+ .zone.large .body>.hero,.zone.large .body>.controls,.zone.large .body>.kpis{align-self:stretch}
+ .zone.large .body>.lanes{grid-column:1/3!important}
+ .zone.large .body>.rank-wrap{grid-column:3!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+ .zone.large .lanes{grid-row:5}.zone.large .rank-wrap{grid-row:5}
+ .zone.large .tk-ryt{display:inline!important}
+ .zone.large .lane>div:nth-child(2){grid-template-columns:minmax(150px,1.2fr) minmax(0,1fr) 76px 112px}
+ .zone.large .lane{padding:3px 10px!important}
+ .zone.large .rank-row{padding:4px 8px!important;font-size:14px!important}
+ /* écritures plus grandes */
+ .lane .lteam{font-size:15px!important}.lane .lmeta{font-size:12.5px!important}
+ .lane .mv-chip{font-size:11px!important;line-height:14px!important}
+ .lane .metric{font-size:11px!important}
+ .tk-est span{font-size:11px}.tk-est b{font-size:15px!important}
+ .lane .sbig{font-size:24px!important}
+ .zone .kpis .kpi-v{font-size:13px!important}.zone .kpis .kpi-s{font-size:11px!important}.zone .kpis .kpi-l{font-size:11px!important}
+ .tk-dix>.kpi .kpi-s{font-size:11px!important}.h-wod{font-size:12.5px!important}
+ .rank h3,.lanes h3{font-size:13px!important}
+ .rank-row{font-size:13px!important}
+ .tk-act.deuxz:not(.plein) .tk-act-c canvas,.tk-act.deuxz:not(.plein) .tk-act-fil canvas{height:158px!important}
+ .lanes .tkcat-sep{margin:0!important}.tkcat-lbl{font-size:13px!important;line-height:15px}
+ .zone:not(.large) .lane{padding:1px 10px!important}
+ /* deux zones prises : classements sur deux colonnes, moitié moins hauts */
+ .zone:not(.large) .rank>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 5px}
+ .zone:not(.large) .rank .empty{grid-column:1/-1}
+ .zone:not(.large) .rank-row{padding:1px 6px!important;gap:5px!important}
+}
 </style>
 <script>
-/* TOUT SUR UNE PAGE : sur ordinateur, la page se réduit juste assez pour tenir dans l'écran (jamais sous 62 %, sinon illisible).
-   Aussi quand Activité ou Radar est ouvert ; rien ne bouge pour un petit écart. */
+/* TOUT SUR UNE PAGE : sur ordinateur, la page se réduit juste assez pour tenir dans l'écran (jamais sous 72 %, sinon illisible).
+   Activité ouvert : la page s'allonge au lieu de rapetisser ; rien ne bouge pour un petit écart. */
 (function(){
-  var z=1, MIN=.62, $=function(i){return document.getElementById(i);};
+  var z=1, MIN=.72, $=function(i){return document.getElementById(i);};
   function range(){ var h=$('tkHealth'), H=document.querySelector('body>.hero'), large=innerWidth>1200; if(!h||!H) return;
     if(large&&!h.classList.contains('tk-dix')){ var k=['dayMode','dayEta','dayJudges'].map(function(i){var e=$(i);return e&&e.closest('.kpi');}).filter(Boolean); k.reverse().forEach(function(e){ h.insertBefore(e,h.firstChild); }); h.classList.add('tk-dix'); H.classList.add('tk-vide'); }
     else if(!large&&h.classList.contains('tk-dix')){ var g=H.querySelector('.hero-grid'); [].slice.call(h.querySelectorAll('.kpi')).reverse().forEach(function(e){ g.insertBefore(e,g.firstChild); }); h.classList.remove('tk-dix'); H.classList.remove('tk-vide'); } }
-  function ajuste(){ if(document.hidden) return; range();
+  function zones(){ var a={1:0,2:0}, L=$('zones-layout'); if(!L||typeof HD==='undefined') return; Object.keys(HD).forEach(function(k){ var h=HD[k]; if(h&&heatDay(h)===ACTIVE_DAY) a[heatZone(h)]=1; });
+    var s=a[1]&&!a[2]?1:a[2]&&!a[1]?2:0; L.classList.toggle('z1seule',s===1); L.classList.toggle('z2seule',s===2);
+    [1,2].forEach(function(z){ var e=L.querySelector('.zone.z'+z); if(!e) return; e.classList.toggle('large',s===z); e.classList.toggle('dort',!!s&&s!==z); }); }
+  function ajuste(){ if(document.hidden) return; range(); zones();
     if(innerWidth<=1200){ if(z!==1){ z=1; document.body.style.zoom=''; } window.tkZoom=1; return; }
-    for(var n=0;n<4;n++){ var L=$('zones-layout'); if(!L) return; var bas=(L.getBoundingClientRect().bottom+scrollY)/z+40, v=Math.max(MIN,Math.min(1,innerHeight/bas));
+    for(var n=0;n<4;n++){ var L=$('zones-layout'); if(!L) return; var a=$('tkAct'), bas=a&&a.classList.contains('plein')?0:(L.getBoundingClientRect().bottom+scrollY)/z+40, v=Math.max(MIN,Math.min(1,innerHeight/bas));
       if(v<z-.002||v>z+.03||(n&&Math.abs(v-z)>.004)){ z=Math.floor(v*500)/500; document.body.style.zoom=z; window.tkZoom=z; } else break; } }
   window.tkZoom=1; window.tkAjuste=ajuste; addEventListener('resize',ajuste); setTimeout(ajuste,300); setInterval(ajuste,2000);
 })();
