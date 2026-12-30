@@ -6247,7 +6247,9 @@ function _bpStretch(d,X,Y){ if(!d||(X===1&&Y===1)) return d;
   return d.replace(/<svg ([^>]*?)width="([\d.]+)" height="([\d.]+)"/g,function(m,a,w,h){ return /(^| )x="/.test(a)?m:'<svg '+a+'preserveAspectRatio="none" width="'+(w*X).toFixed(1)+'" height="'+(h*Y).toFixed(1)+'"'; })
     .replace(/height:26px/g,'height:'+(26*Y).toFixed(1)+'px'); }
 // matériel noir sur sol noir : traits et poignées passent en clair (les disques gardent leur couleur, avec un liseré)
-function _bpClair(o,d){ if(window.__bpPapier) return d; if(o.k==='wb'||o.k==='ergo'||o.cls==='fp-erg'||/^(row|bike|ski|assault|echobike|bikeerg|runner)$/.test(o.ico||o.k||'')) return d.replace(/#5b6b7e|#8793a1/g,'#e8edf2').replace(/#374152/g,'#0b0f16');
+function _bpClair(o,d){ if(window.__bpPapier) return d; if(o.k==='wb'||o.k==='ergo'||o.cls==='fp-erg'||/^(row|bike|ski|assault|echobike|bikeerg|runner)$/.test(o.ico||o.k||'')) return d
+    .replace(/stroke="#(5b6b7e|8793a1)"/g,'stroke="#6a747f"').replace(/fill="#(5b6b7e|8793a1)"/g,'fill="#d3dae1"')
+    .replace(/#(0b0f16|1b2430|374152|2b3542|2b2b2b|555|111)(?=")/g,'#f6f8fa').replace(/#1565c0/g,'#8cc6ff');   // ergos et wall ball : en blanc, détails couleur du sol
   d=d.replace(/#0a1322/g,'#eef2f6'); if(o.k==='bar') return d.replace(/#1565c0/g,'#4aa3ff').replace(/#e5398f/g,'#ff6bb3'); if(o.k==='plate') return d; if(o.k==='plates') return d.replace(/fill="#17202c">/g,'fill="#fff">');
   return d.replace(/#(17202c|2b3542|1b2430|0b0f16|1c1c1c|2b2b2b|1a1a1a)\b/g,'#eef2f6').replace(/#(374152|555|5b6b7e)\b/g,'#d5dce4'); }
 function _bpItemHTML(o){
