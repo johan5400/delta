@@ -4978,7 +4978,7 @@ function renderLanes(zone,hid,h){
     var _sep='';
     if(_tkMultiCat && r._grpFirst){
       _sep='<div class="tkcat-sep"'+(i>0?' style="margin-top:12px"':'')+'>'
-        +'<span class="tkcat-lbl" style="color:'+(r._grpColor||'#4DA6FF')+'"><span class="tkcat-dot" style="background:'+(r._grpColor||'#4DA6FF')+'"></span>'+esc(r._grpCat||'')+'</span>'
+        +'<span class="tkcat-lbl" style="color:#e6ebf5"><span class="tkcat-dot" style="background:'+(r._grpColor||'#4DA6FF')+'"></span>'+esc(r._grpCat||'')+'</span>'
         +'<span class="tkcat-line" style="background:linear-gradient(90deg,'+(r._grpColor||'#4DA6FF')+',transparent)"></span>'
         +'</div>';
     }
@@ -5004,7 +5004,7 @@ function renderLanes(zone,hid,h){
     return _sep+'<div class="lane not-clickable" style="border-color:'+laneBorder+';background:'+laneBg+'">'      // Rang + lane
       +'<div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:32px">'        +(_rk===0?'<div style="font-size:18px">🥇</div>':_rk===1?'<div style="font-size:18px">🥈</div>':_rk===2?'<div style="font-size:18px">🥉</div>':'<div style="font-family:var(--ff);font-size:20px;color:var(--muted)">'+(_rk+1)+'</div>')        +'<div class="lnum" style="font-size:18px">'+r.ln+'</div>'      +'</div>'      // Bloc central
       +'<div style="min-width:0;flex:1">'        // Nom + statut
-        +'<div class="ltop">'          +'<div class="lteam">'+esc(r.team)+(r.isGuest?'<span style="font-size:9px;color:'+(r.guestCatColor||'#888')+';font-weight:800;background:'+(r.guestCatColor||'#888')+'18;border:1px solid '+(r.guestCatColor||'#888')+'33;border-radius:999px;padding:2px 7px;white-space:nowrap;margin-left:6px;vertical-align:middle">Invitée · '+esc(r.guestCatName||'')+'</span>':'')+'</div>'          +'<div class="lstatus '+(r.ok?'ok':r.judge?'live':'alert')+'">'+(r.ok?'✓ validé':r.judge?'⏱ live':'⚠ sans juge')+'</div>'        +'</div>'        // Juge
+        +'<div class="ltop">'          +'<div class="lteam">'+esc(r.team)+(r.isGuest?'<span style="font-size:10px;color:#e6ebf5;font-weight:700;background:'+(r.guestCatColor||'#888')+'55;border:1px solid '+(r.guestCatColor||'#888')+';border-radius:999px;padding:0 7px;line-height:13px;display:inline-block;white-space:nowrap;margin-left:6px;vertical-align:1px">Invitée · '+esc(r.guestCatName||'')+'</span>':'')+'</div>'          +'<div class="lstatus '+(r.ok?'ok':r.judge?'live':'alert')+'">'+(r.ok?'✓ validé':r.judge?'⏱ live':'⚠ sans juge')+'</div>'        +'</div>'        // Juge
         +(r.judge?'<div class="lmeta">⚖ '+esc(r.judge)+_battBadge(r)+(r.ryt&&!r.ok?'<span class="tk-ryt"> · '+r.ryt+'</span>':'')+'</div>':'<div class="lmeta" style="color:var(--err)">Juge non connecté</div>')
         +'<div class="tk-cad" data-k="'+esc(hid+'_'+r.ln)+'">'+(window.tkCad?tkCad(hid+'_'+r.ln):'')+'</div>'        // Mouvement actif
         +(r.moveLine?'<div class="lmove" style="font-size:12px;margin-top:3px">▶ '+esc(r.moveLine)+'</div>':'')        // Barre progression mouvement courant
