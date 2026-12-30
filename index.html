@@ -5221,8 +5221,8 @@ function _buildEquipForCat(wod, catId, catNom){
   var GYM = [
     { re:rx('\\bring\\b|\\brings\\b|anneau'), ico:'rings', key:'rings', label:'Anneaux (plafond)', ceil:true },
     { re:rx('rope\\s*climb|mont[ée]e?\\s*(de\\s*)?corde|corde.*grimp|legless'), ico:'rope', key:'rope', label:'Corde (plafond)', ceil:true },
-    { re:rx('wall\\s*walk|handstand\\s*walk|hs\\s*walk|marche.*(sur|les)\\s*main|hspu|handstand\\s*push|handstand\\s*hold|pied.*mur|poirier'), ico:'wall', key:'wall_mur', label:'Mur (gymnastique)', wall:true },
-    { re:rx('muscle.?up|\\bmu\\b|pull.?up|pull up|traction|chin.?up|toes.?to.?bar|\\bt2b\\b|chest.?to.?bar|\\bc2b\\b|knee.?to.?elbow|\\bk2e\\b|bar\\s*hang|kipping|butterfly|\\bcftb\\b|\\bctb\\b'), ico:'rig', key:'rig', label:'Barre de traction (rig)' },
+    { re:rx('wall[\\s-]*walk|hspu|hand[\\s-]*stand[\\s-]*(push|hold)|pied.*mur|poirier'), ico:'wall', key:'wall_mur', label:'Mur (gymnastique)', wall:true },
+    { re:rx('muscle.?up|\\bmu\\b|pull.?up|pull up|traction|chin.?up|toes.?to.?bar|\\bt2b\\b|chest.?to.?bar|\\bc2b\\b|knee.?to.?elbow|\\bk2e\\b|bar\\s*hang|kipping|butterfly|\\bcftb\\b|\\bctb\\b|^(?!.*(\\bdb\\b|\\bkb\\b|dumb|kettle|halt|barre|barbell)).*pull.?over'), ico:'rig', key:'rig', label:'Barre de traction (rig)' },
     { re:rx('\\bghd\\b|back\\s*ext|hip\\s*ext|ghd\\s*sit'), ico:'ghd', key:'ghd', label:'GHD' },
     // Box : box jump (over), step-up, burpee box jump (BBJ/BBJO), saut de box…
     { re:rx('box\\s*jump|box\\s*step|step.?up|burpee.*box|box.*burpee|\\bbbjo?\\b|\\bbbj\\s*sync|saut.*box|\\bbox\\b|jump\\s*over\\s*box'), ico:'box', key:'box', label:'Box jump' },
@@ -6121,7 +6121,7 @@ function _bpLaneUnits(l){
   (eq.gear||[]).forEach(function(g,i){
     if(g.dup) return;                                   // même matériel déjà posé
     var id='gear_'+l.ln+'_'+i, v=vis(g), it, nm=_bpUniq(g.names&&g.names.length?g.names:[g.label]).join(' / ')+(g.gender==='H'||/♂/.test(g.label||'')?' ♂':(g.gender==='F'||/♀/.test(g.label||'')?' ♀':''));
-    if(g.type==='wb'){ it={id:id, cls:'fp-gear', k:'wb', ico:'wb', name:nm||'Wall ball', sub:_bpTxt(g.kg)}; count(it,'wb_'+nm,g); it.h=hOf(it.name,'x',28); P.wall.push(unit('wb',it,v)); return; }
+    if(g.type==='wb'){ it={id:id, cls:'fp-gear', k:'wb', ico:'wb', name:nm||'Wall ball', sub:_bpTxt(g.kg).replace(/^([\d.,]+)$/,'$1 kg')}; count(it,'wb_'+nm,g); it.h=hOf(it.name,'x',28); P.wall.push(unit('wb',it,v)); return; }
     if(g.type==='bar'){ it={id:id, cls:'fp-gear', k:'bar', kg:g.kg||0, barKg:g.barKg||20, name:nm||'Barre', sub:g.kg>0?'':_bpTxt(g.raw||'charge à définir')}; count(it,'bar_'+((g.names&&g.names[0])||nm)+(g.gender||'')+(eq.sep?'_'+(g.kg||0):''),g); it.h=hOf(it.name,'x',8+26*Math.min(it.nb,3));
       if(g.loads&&g.loads.length>1){ var lp=_bpLoadPlan(g.loads,it.barKg); it.kg=g.loads[0]; it.loads=g.loads.slice(); it.np=lp.on; if(lp.off.length) it.off=lp.off; } }
     else if(g.type==='kb'||g.type==='db'){ var c=_bpTxt(g.kg), isK=g.type==='kb', has=isK?/kb|kettle/i.test(c):/db|dumb|halt/i.test(c);
@@ -6137,7 +6137,7 @@ function _bpLaneUnits(l){
     var nm=names.length?names.join(' / '):_bpCap(base), sub=_bpTxt(s.sub);
     var lest=/\(lesté ([^)]*)\)/.exec(s.label||''); if(lest && !sub) sub='lesté '+_bpTxt(lest[1]);
     if(s.key==='rig'||s.ico==='rig'||s.ceil){ var r={id:id, cls:'fp-rig', k:'susp', mat:s.key==='rings'?'Anneaux':(s.key==='rope'?'Corde à grimper':''), name:nm+(sub?' · '+sub:''), sub:'', h:20, w:98}; P.rig.push(unit('rig',r,v)); return; }
-    if(s.wall||s.key==='wall_mur'){ var w={id:id, cls:'fp-stat', k:'stat', ico:'wall', name:nm, sub:sub}; w.h=hOf(nm,sub,20); P.wall.push(unit('gymwall',w,v)); return; }
+    if(s.wall||s.key==='wall_mur'){ var w={id:id, cls:'fp-stat', k:'stat', ico:'', name:nm, sub:sub, w:W}; w.h=(nm.length*6.1+20>W-18?34:22)+(sub?10:0); P.wall.push(unit('gymwall',w,v)); return; }
     if(!_fpStationSVG(s.ico) || s.ico==='mat'){           // poids de corps : une seule zone au sol
       var b={id:id, cls:'fp-stat', k:'stat', ico:'', name:nm, sub:sub, w:W, step:_bpSteps(v)}; b.h=(nm.length*6.1+(b.step?20:0)>W-18?34:22)+(sub?10:0);
       if(!bw){ bw={kind:'sol', items:[], h:0, visits:[]}; P.floor.push(bw); }
@@ -6170,7 +6170,7 @@ function _buildComputeAutoPos(ctx){
     var cL=left+sw+3, cW=ctx.laneW-sw-6;
     function cx(w){ return Math.round(cL+(cW-w)/2); }
     function put(u,y){ u.items.forEach(function(it){ pos[it.id]={x:cx(it.w), y:Math.round(y)}; y+=it.h+(u.kind==='sol'?5:4); }); }
-    var y=ctx.wallY+7; var yS=ctx.rackLineY+ctx.rigH-1;
+    var y=ctx.wallY+3; var yS=ctx.rackLineY+ctx.rigH-1;
     P.wall.forEach(function(u){ if(!_bpAuSol(u)){ put(u,y); y+=u.h+6; return; }
       yS-=u.h+3; put(u,yS); u.items.forEach(function(it){ pos[it.id].x=Math.round(left+(ctx.laneW-it.w)/2+3); }); });
     var pend=P.rig.some(function(u){ return /Anneaux|Corde/.test(u.items[0].mat||''); });   // corde ou anneaux à gauche : le texte se décale
@@ -6539,7 +6539,7 @@ function _bpRigSVG(f){
   X.forEach(function(x,i){ if(i<X.length-1) s+=gou(x+dx+3,y+dy+3,1);                                       // traverses avant-arrière
     s+='<path d="M'+(x-4)+' '+(y-3)+'L'+(x+dx-3.5)+' '+(y+dy-3)+'h7L'+(x+4.5)+' '+(y-3)+'Z" fill="'+A+'"/><path d="M'+(x-4)+' '+(y-3)+'L'+(x+dx-3.5)+' '+(y+dy-3)+'" stroke="'+Z+'" stroke-width="1.3"/>'; });
   // anneaux ou corde, sous la poutre du couloir concerné
-  f.lanes.forEach(function(l,i){ var cx=L[i]+f.laneW*.155, b=y+H-8; ((l.plan||{}).rig||[]).forEach(function(u){ var m=(u.items[0]||{}).mat;
+  f.lanes.forEach(function(l,i){ var cx=L[i]+f.laneW*.225, b=y+H-8; ((l.plan||{}).rig||[]).forEach(function(u){ var m=(u.items[0]||{}).mat;
     if(m==='Anneaux') [-9,9].forEach(function(d){ s+='<path d="M'+(cx+d)+' '+y+'V'+(b-22)+'" stroke="'+B+'" stroke-width="1.8"/><circle cx="'+(cx+d)+'" cy="'+(b-15)+'" r="6.5" fill="none" stroke="#b9782f" stroke-width="2.8"/>'; });
     if(m==='Corde à grimper') s+='<path d="M'+cx+' '+y+'V'+b+'" stroke="#a9824c" stroke-width="5"/><path d="M'+cx+' '+y+'V'+b+'" stroke="#6f5228" stroke-width="5" stroke-dasharray="1.2 4"/>'; }); });
   s+=pou(x0-5,x1+5,y+11,4.5,A);                                                         // barre de traction
