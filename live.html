@@ -406,6 +406,8 @@ body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-fami
   letter-spacing:-6px;line-height:1;color:#fff;position:relative;z-index:1;transition:filter .3s}
 .chrono-val.run{color:#FFB020;filter:drop-shadow(0 0 32px rgba(255,176,32,.55))}
 .chrono-val.hot{color:#FF3055;filter:drop-shadow(0 0 36px rgba(255,48,85,.65));animation:hf 1s infinite}
+.chrono-val.go{color:#1DFF9B;-webkit-text-fill-color:#1DFF9B;filter:drop-shadow(0 0 30px rgba(29,255,155,.6));animation:none;word-spacing:-.45em}
+body.light .chrono-val.go{color:#047A45!important;-webkit-text-fill-color:#047A45!important}
 .chrono-val.warn{color:var(--warn);filter:drop-shadow(0 0 30px rgba(255,176,32,.45))}
 .chrono-val.ih{color:#2D9CFF;filter:drop-shadow(0 0 32px rgba(45,156,255,.55))}
 .chrono-val.coup{color:var(--warn);filter:drop-shadow(0 0 30px rgba(255,176,32,.5))}
@@ -1503,7 +1505,17 @@ function getZoneClockState(zone){
     if(raw>0) return{val:fmt(raw),vcls:coup?'coup':'ih',lbl:coup?'✂️ COUPURE':'⏳ INTER-HEAT',bcls:'clr-ih'};
   }
 
-  // 3. Heat actif
+  // 3. « GO ! » au départ : … 2 · 1 · GO ! · chrono. Le chrono, lui, court déjà (rien n'est décalé).
+  //    a) l'inter-heat vient de finir et le départ du TK n'est pas encore arrivé ; b) 1re seconde du heat.
+  var _go={val:'GO !',vcls:'go',lbl:'🚀 DÉPART',bcls:'clr-run'}, _n=now();
+  if(d&&d.h){
+    var _st=d.h.status||'pending', _dep=parseInt(d.h.startTimestamp,10)||0;
+    if(_st==='live'&&_dep>0&&!d.h.premierDepart&&_n-_dep<1000&&_n-_dep>-1500) return _go;
+    var _fin=ih?(ih.active?ih.target:ih.fin):0;
+    if((_st==='pending'||_st==='pre')&&_fin&&_n-_fin>=0&&_n-_fin<2500) return _go;
+  }
+
+  // 4. Heat actif
   if(!d) return{val:'--:--',vcls:'idle',lbl:'⌛ EN ATTENTE',bcls:''};
   var h=d.h,hid=d.id,w=h.wodInfo||{};
   var st=h.status||'pending';
@@ -1807,7 +1819,7 @@ function startClock(z,hid,h,w){
         applyC(z,fmt(raw),coup?'coup':'ih',coup?'✂️ COUPURE':'⏳ INTER-HEAT','clr-ih');
       } else {
         applyC(z,'GO !','hot','🚀 DÉPART','clr-run');
-        if(raw<=-1){setHold(z,'GO !','🚀 DÉPART','hot','clr-run',150);stopClock(z);IH[String(z)]={active:false};scheduleRender();}
+        if(raw<=-1){setHold(z,'GO !','🚀 DÉPART','hot','clr-run',150);stopClock(z);IH[String(z)]={active:false,fin:ih.target};scheduleRender();}
       }
     },100);return;
   }
