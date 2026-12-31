@@ -505,16 +505,11 @@ body::before{
 
 <!-- ★ ACTIVITÉ & RÉSEAU : fil de la journée, réseau de chaque écran, public, débit reçu, état de chaque juge -->
 <div class="tk-act" id="tkAct">
-  <button class="tk-act-bar" onclick="tkActOuvre()" aria-expanded="false" aria-controls="tkActCorps" id="tkActBar">
-    <span class="tk-radar-chev" id="tkActChev">▸</span><span class="tk-radar-title">📈 ACTIVITÉ</span>
-    <canvas id="tkActMini" aria-hidden="true"></canvas>
-    <span class="tk-act-res" id="tkActRes">En attente</span>
-  </button>
   <div class="tk-act-corps" id="tkActCorps">
-    <div class="tk-act-c tk-act-fil"><div class="tk-act-h"><b id="tkFilTitre">Planning</b><span id="tkFilNote" style="color:#FFD48A"></span><span><i style="background:#7C87B4;height:4px;vertical-align:middle"></i>Prévu</span><span><i style="background:#EEF2FF"></i>Fait ou en cours</span><span><i style="border:1.5px solid #EEF2FF"></i>À venir, selon le retard actuel</span></div><canvas id="tkActFil" role="img" aria-label="Heats prévus et réels de la journée, par zone"></canvas></div>
+    <div class="tk-act-c tk-act-fil"><div class="tk-act-h"><b id="tkFilTitre">Planning</b><span id="tkFilNote" style="color:#FFD48A"></span><button class="tk-jour" onclick="tkActOuvre()" aria-expanded="false" aria-controls="tkActCorps" id="tkActBar">Voir toute la journée</button><span class="tk-leg"><i style="background:#7C87B4;height:4px;vertical-align:middle"></i>Prévu</span><span class="tk-leg"><i style="background:#EEF2FF"></i>Fait ou en cours</span><span class="tk-leg"><i style="border:1.5px solid #EEF2FF"></i>À venir, selon le retard actuel</span></div><canvas id="tkActFil" role="img" aria-label="Heats prévus et réels de la journée, par zone"></canvas></div>
     <div class="tk-act-g">
-      <div class="tk-act-c"><div class="tk-act-h"><b>Réseau orga</b><span id="tkActEcr"></span></div><canvas id="tkActOrga" role="img" aria-label="Temps de réponse de chaque écran de l'organisation, sur 5 minutes"></canvas></div>
-      <div class="tk-act-c"><div class="tk-act-h"><b>Public</b><span><i style="background:#FF8040"></i>Clics sur Actualiser</span><span><i style="background:#4DA6FF"></i>Horaires</span></div><canvas id="tkActPub" role="img" aria-label="Clics et consultations du public par minute, sur 30 minutes"></canvas><div class="tk-act-frein" id="tkActFrein"></div></div>
+      <div class="tk-act-c"><div class="tk-act-h"><b>Réseau orga</b><span id="tkActRes"></span><span id="tkActEcr"></span></div><canvas id="tkActOrga" role="img" aria-label="Temps de réponse de chaque écran de l'organisation, sur 5 minutes"></canvas></div>
+      <div class="tk-act-c"><div class="tk-act-h"><b>Public <em id="tkActPubN"></em></b><span><i style="background:#FF8040"></i>Clics</span><span><i style="background:#4DA6FF"></i>Horaires</span></div><canvas id="tkActPub" role="img" aria-label="Clics et consultations du public par minute, sur 30 minutes"></canvas><div class="tk-act-frein" id="tkActFrein"></div></div>
     </div>
     <div class="tk-act-j" id="tkActJuges"></div>
     <div id="tkActBulle"></div>
@@ -1173,7 +1168,7 @@ function updateDayOverview(){
     if(meta.nextTs) nextTsList.push(meta.nextTs);
   });
   if(g('dayJudges')) g('dayJudges').textContent=onJudges+' / '+totalJudges;
-  if(g('dayJudgesSub')){ var _sj=0; try{ _sj=tkSansJuge(); }catch(e){} g('dayJudgesSub').textContent=_sj?_sj+' ligne'+(_sj>1?'s':'')+' sans juge':'Zones actives J'+ACTIVE_DAY; g('dayJudgesSub').classList.toggle('tk-sj',!!_sj); }
+  if(g('dayJudgesSub')){ var _sj=0; try{ _sj=tkSansJuge(); }catch(e){} var _av=tkDayIsActive()&&window.tkAVerifier||0; g('dayJudgesSub').textContent=_av?'⚠ '+_av+' à vérifier':_sj?_sj+' ligne'+(_sj>1?'s':'')+' sans juge':'Zones actives J'+ACTIVE_DAY; g('dayJudgesSub').classList.toggle('tk-sj',!!(_av||_sj)); }
   // ★ Libellé du mode fondé sur les statuts RÉELS (pre = pas démarré → « PRÊT ») :
   //   EN COURS = au moins un live/timecap · PRÊT = des heats prêts/à venir (pre/pending)
   //   TERMINÉ = tous les heats sont done · ATTENTE = aucun heat.
@@ -5534,12 +5529,12 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
       for(var i=0;i<N;i++){ var o=SER[R[0]][b0+i]; if(!o){ pl=false; continue; } var X=G+(i+.5)*p, Y=o.c?haut:H-1-Math.min(1,o.ms/1000/max)*(H-haut-6)-(mini?0:Math.max(0,d+2)*.4); pl?x.lineTo(X,Y):x.moveTo(X,Y); pl=true; } x.stroke();
       for(i=0;i<N;i++){ o=SER[R[0]][b0+i]; if(!o||!o.c) continue; var f=i; while(f+1<N&&(SER[R[0]][b0+f+1]||{}).c) f++; x.fillStyle='rgba(255,59,92,.10)'; x.fillRect(G+i*p,haut,(f-i+1)*p,H-haut); x.fillStyle='#FF3B5C'; x.fillRect(G+i*p,haut-2,(f-i+1)*p,4);
         if(!mini){ x.font='700 12px Outfit,sans-serif'; x.fillStyle='#FFC2CC'; var t='✕ '+(o.n||R[1]), w=x.measureText(t).width; x.textAlign='left'; x.fillText(t,Math.min(G+i*p+4,T.w-w-2),haut+30+q*14%42); } i=f; } });
-    if(!mini){ seuil(T,H-1-LENT/1000/max*(H-haut-6),'Lent à partir de 1,5 s','#FFB020',G); seuil(T,haut,'','#FF3B5C',G); var tc='Coupé : 30 s sans réponse (juge : 1 min)'; x.font='700 11px Outfit,sans-serif'; x.fillStyle='#1B2044'; x.fillRect(G+4,haut+3,x.measureText(tc).width+6,13); x.fillStyle='#FF8DA0'; x.textAlign='left'; x.fillText(tc,G+7,haut+13); } }
+    if(!mini){ seuil(T,H-1-LENT/1000/max*(H-haut-6),plein?'Lent à partir de 1,5 s':'Lent','#FFB020',G); seuil(T,haut,'','#FF3B5C',G); var tc=plein?'Coupé : 30 s sans réponse (juge : 1 min)':'Coupé'; x.font='700 11px Outfit,sans-serif'; x.fillStyle='#151f2c'; x.fillRect(G+4,haut+3,x.measureText(tc).width+6,13); x.fillStyle='#FF8DA0'; x.textAlign='left'; x.fillText(tc,G+7,haut+13); } }
   /* ── PUBLIC : actualisations par minute (30 min), et frein du seul bouton du classement ── */
   function graphePub(){ var T=toile('tkActPub'); if(!T) return; var k0=Math.floor(serverNow()/60000)-29, x=T.x, m=0; for(var i=0;i<30;i++){ var o=PUB[k0+i]||{}; m=Math.max(m,+o.m||0,+o.p||0); }
     var max=Math.max(150,rond(m)), H=T.h-18, p=(T.w-34)/29.5; axe(T,max,'',34,[[0,'il y a 30 min','left'],[.5,'15 min','center'],[1,'maintenant','right']]);
     [['p','#4DA6FF'],['m','#FF8040']].forEach(function(c){ x.beginPath(); for(var i=0;i<30;i++){ var X=34+i*p, Y=H-(+(PUB[k0+i]||{})[c[0]]||0)/max*(H-10); i?x.lineTo(X,Y):x.moveTo(X,Y); } x.strokeStyle=c[1]; x.lineWidth=2; x.lineJoin='round'; x.stroke(); x.lineTo(34+29*p,H); x.lineTo(34,H); x.closePath(); x.globalAlpha=.14; x.fillStyle=c[1]; x.fill(); x.globalAlpha=1; });
-    var yf=function(v){ return H-v/max*(H-10); }; seuil(T,yf(CLICS_FORT),'Frein à '+CLICS_FORT+' clics/min','#FFB020',34); if(max>=CLICS_TROP) seuil(T,yf(CLICS_TROP),'Frein fort à '+CLICS_TROP,'#FF3B5C',34); }
+    var yf=function(v){ return H-v/max*(H-10); }; seuil(T,yf(CLICS_FORT),plein?'Frein à '+CLICS_FORT+' clics/min':'Frein','#FFB020',34); if(max>=CLICS_TROP) seuil(T,yf(CLICS_TROP),'Frein fort à '+CLICS_TROP,'#FF3B5C',34); }
   var CLICS_FORT=100, CLICS_TROP=250, CLICS_OK=60;   // clics par minute sur « Actualiser »
   function regleFrein(){ if(conn!==true) return; var k=Math.floor(serverNow()/60000), c=Math.max(+(PUB[k]||{}).m||0,+(PUB[k-1]||{}).m||0), t=Date.now(), s=c>CLICS_TROP?45:c>CLICS_FORT?20:0;
     if(s>frein||(frein&&!s&&c<CLICS_OK&&t-freinDep>180000)){ if(s) freinDep=t; frein=s; freinTs=0; tkLog('PUBLIC',s?'Trop de clics ('+c+'/min) : bouton Actualiser du classement freiné à '+s+' s':'Frein du classement retiré',s?'warn':'ok'); if(!s){ dbRef('system/frein').remove().catch(function(){}); } }
@@ -5574,7 +5569,7 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
     [1,2].forEach(function(z){ J[z].L.forEach(function(e){ a=Math.min(a,e.p,e.r||1/0); b=Math.max(b,e.p+e.d,(e.r||e.f||0)+e.d); }); });
     x.font='12px Outfit,sans-serif'; if(!b){ x.fillStyle='#9AA6D4'; x.fillText('Aucun horaire pour ce jour : lance le calcul du programme dans l’admin.',4,30); return; }
     /* replié : 2 h 30 autour de maintenant, pour que les heats soient lisibles ; ouvert (clic sur Activité) : toute la journée */
-    var FEN=9000000, coupe=!plein&&b-a>FEN*1.15, _ti=$('tkFilTitre'), _tt=coupe?'Planning · 2 h 30':'Planning · journée'; if(_ti&&_ti.textContent!==_tt) _ti.textContent=_tt;
+    var FEN=9000000, coupe=!plein&&b-a>FEN*1.15, _ti=$('tkFilTitre'), _tt=coupe?'Planning':'Planning de la journée'; if(_ti&&_ti.textContent!==_tt) _ti.textContent=_tt;
     if(coupe){ var _lance=[1,2].some(function(z){ return J[z].vu; });   // rien de lancé : on montre le début de la journée
       a=!_lance||now<a?a:now>b?b-FEN:Math.max(a,Math.min(now-1200000,b-FEN)); b=a+FEN; }
     var G=70,D=T.w-128, X=function(t){ return G+(t-a)/(b-a)*(D-G); }, pas=[15,30,60,120].filter(function(m){ return (b-a)/60000/m<=Math.min(12,(D-G)/46); })[0]||240, bas=T.h-18;
@@ -5625,13 +5620,14 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
   function dessine(){ try{ menage();
     releve(); regleFrein();
     if(document.hidden) return; var j=juges(), r=$('tkActRes'), mal=ROLES.filter(function(R){ var p=(ETAT[R[0]]||{}).pire; return p&&(p.c||p.l&&R[0]!=='juge'); }).map(function(R){ var p=ETAT[R[0]].pire; return p.n+(p.c?' coupé':' lent'); }), k=Math.floor(serverNow()/60000)-1, pu=PUB[k]||{};
-    r.textContent=conn===false?'✕ Internet coupé sur ce PC':(mal.length?'⚠ '+mal.join(', ')+' · ':'')+(j.pb?'⚠ '+j.pb+' juge'+(j.pb>1?'s':'')+' à vérifier · ':'')+(mal.length||j.pb?'':'Réseau OK · ')+(_pubC&&_pubC.on?'✕ PUBLIC COUPÉ':'public '+((+pu.c||0)+(+pu.p||0))+'/min'+(frein?', frein actif':''));
+    r.textContent=conn===false?'✕ Internet coupé sur ce PC':mal.length?'⚠ '+mal.join(', '):''; window.tkAVerifier=j.pb;   // rien à signaler = rien d'écrit
+    $('tkActPubN').textContent=_pubC&&_pubC.on?'✕ COUPÉ':((+pu.c||0)+(+pu.p||0))+'/min'+(frein?', frein actif':'');
     r.style.color=conn===false?'#FF8DA0':(j.pb||mal.length||(_pubC&&_pubC.on))?'#FFD48A':'';
     if(ouvert){ var h=listeEcrans(), z=$('tkActEcr'); if(z._v!==h){ z._v=h; z.innerHTML=h; } grapheOrga('tkActOrga'); graphePub(); bulle();
       var fr=$('tkActFrein'); var cp=_pubC&&_pubC.on; fr.className='tk-act-frein'+(frein||cp?' on':''); fr.textContent=cp?'✕ Public et athlètes coupés depuis le TK. Les horaires restent lisibles.':frein?'⚠ Trop de clics : 1 clic toutes les '+frein+' s sur Actualiser. Horaires jamais freinés.':'Bouton Actualiser libre. Horaires jamais freinés.'; } else grapheOrga('tkActMini',true);
   }catch(e){ if(window.BClog) BClog.warn('Activité TK',e.message); } }
   /* planning, réseau orga et public toujours visibles ; un clic les agrandit */
-  window.tkActOuvre=function(v){ plein=v===undefined?!plein:v; ouvert=true; $('tkAct').classList.add('ouvert'); $('tkAct').classList.toggle('plein',plein); $('tkActBar').setAttribute('aria-expanded',plein); $('tkActChev').textContent=plein?'▾':'▸'; try{ localStorage.setItem('tkAct',plein?'1':''); }catch(e){} dessine(); };
+  window.tkActOuvre=function(v){ plein=v===undefined?!plein:v; ouvert=true; $('tkAct').classList.add('ouvert'); $('tkAct').classList.toggle('plein',plein); $('tkActBar').setAttribute('aria-expanded',plein); $('tkActBar').textContent=plein?'Refermer':'Voir toute la journée'; try{ localStorage.setItem('tkAct',plein?'1':''); }catch(e){} dessine(); };
   tkActOuvre(false); setInterval(dessine,1000);
   /* Curseur du fil : redessiné pile au changement de seconde */
   var _sec=0; setInterval(function(){ if(!ouvert||document.hidden) return; var s=Math.floor(serverNow()/1000)+$('z1Timer').textContent+$('z2Timer').textContent; if(s===_sec) return; _sec=s; try{ grapheFil(); if(geste&&geste.id==='tkActFil') bulle(); }catch(e){} },100);
@@ -5853,6 +5849,46 @@ body{background:#0d141d!important}
  .tk-act:not(.plein) .tk-act-fil canvas{height:112px!important}.tk-act:not(.plein) .tk-act-g canvas{height:88px!important}
  .tk-act.deuxz:not(.plein) .tk-act-fil canvas{height:158px!important}.tk-act.deuxz:not(.plein) .tk-act-g canvas{height:132px!important}
  .zone:not(.large) .lane>div:nth-child(2){grid-template-columns:minmax(190px,1.3fr) minmax(0,.9fr) 58px 108px!important}
+}
+/* CADRES NETS, moins de texte (31/12) : un cadre par sujet, titre sur un bandeau */
+.tk-act{background:none!important;border:0!important}
+.tk-act-corps{padding:0!important}
+.tk-act-c{background:#151f2c;border:1.5px solid #40566f;border-radius:9px;overflow:hidden;padding:0 10px 5px}
+.tk-act-c>.tk-act-h{background:#223247;margin:0 -10px 5px!important;padding:2px 10px!important;min-height:30px;flex-wrap:nowrap!important;white-space:nowrap;box-sizing:border-box;border-bottom:1.5px solid #40566f}
+.tk-act-h em{font-style:normal;color:#9fb2c8;font-weight:600;margin-left:6px}
+#tkActRes{color:#FFD48A;font-weight:800}
+.tk-jour{order:9;font:700 12px/1 var(--fb);color:#fff;background:#2f6fd0;border:0;border-radius:6px;padding:5px 11px;cursor:pointer}
+.tk-act:not(.plein) .tk-leg,.tk-act:not(.plein) #tkActEcr .z,.tk-act:not(.plein) .tk-act-j{display:none!important}
+.tk-act.plein .tk-act-g{gap:10px}.tk-act.plein .tk-act-fil{margin-bottom:10px}
+.zone.z1{border:2px solid #b35a2d!important}.zone.z2{border:2px solid #356fae!important}
+.zone.dort{border-color:#2b3c50!important}
+.kpi,.tk-health-item,.rank,.lanes,.zone .hero{border-color:#40566f!important}
+@media (min-width:1201px){
+ .tk-act:not(.plein) .tk-act-corps{gap:0 10px!important;padding:0!important}
+ .tk-act:not(.plein) .tk-act-g{gap:10px!important;padding:0!important}
+ .tk-act:not(.plein) .tk-act-fil canvas,.tk-act:not(.plein) .tk-act-g canvas{height:108px!important}
+ .tk-act.deuxz:not(.plein) .tk-act-fil canvas,.tk-act.deuxz:not(.plein) .tk-act-g canvas{height:158px!important}
+ .tk-act .tk-act-h{font-size:12px!important}
+ /* « En cours » répétait le chrono juste à gauche : Prochain prend toute la largeur */
+ .zone .kpis .kpi:first-child{display:none!important}
+ .zone .body>.kpis{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)!important;grid-auto-flow:row!important}
+ .zone .kpis .kpi:nth-child(2){grid-column:1/-1}
+ .zone:not(.large) .kpis .kpi:nth-child(n+3) .kpi-l{width:38px}
+ .rank h3{background:#223247;margin:-5px -10px 5px!important;padding:3px 10px!important;border-bottom:1.5px solid #40566f}
+ .rank{overflow:hidden}.zone.large .rank h3{margin-top:-8px!important}
+}
+/* cadres blancs marqués autour des grands blocs ; gris clair à l'intérieur */
+.tk-act-c,.zone.z1,.zone.z2{border:3px solid #f2f6fb!important;border-radius:10px!important}
+.tk-act-c>.tk-act-h{border-bottom:2px solid #f2f6fb;background:#2a3d56}
+.zone.dort{border-color:#7f92a8!important}
+.zone .hero,.zone .kpi,.rank,.lanes{border:1.5px solid #8fa3ba!important}
+.rank h3{border-bottom:1.5px solid #8fa3ba!important}
+.zone-head{background:#1b2838!important;border-bottom:2px solid #f2f6fb!important}
+.lane,.rank-row{border-color:#33475e!important}
+@media (min-width:1201px){
+ .tk-health.tk-dix{border:3px solid #f2f6fb;border-radius:10px;gap:0!important;background:#151f2c;overflow:hidden}
+ .tk-dix>.kpi,.tk-dix>.tk-health-item{border:0!important;border-right:1.5px solid #8fa3ba!important;border-radius:0!important;background:none!important}
+ .tk-dix>:last-child{border-right:0!important}
 }
 </style>
 <script>
