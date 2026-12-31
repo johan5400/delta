@@ -503,16 +503,6 @@ body::before{
   </button>
 </div>
 
-<!-- ★ CENTRE DE CONTRÔLE TK — RADAR d'alertes (lecture seule, 0 BP, repliable) -->
-<div class="tk-radar collapsed" id="tkRadar">
-  <div class="tk-radar-bar ok" id="tkRadarBar" onclick="toggleTkRadar()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleTkRadar();}" role="button" tabindex="0" title="Plier / déplier le radar">
-    <span class="tk-radar-chev" id="tkRadarChev">▸</span>
-    <span class="tk-radar-title">📡 RADAR</span>
-    <span class="tk-radar-count" id="tkRadarCount">RAS</span>
-  </div>
-  <div class="tk-radar-list" id="tkRadarList"></div>
-</div>
-
 <!-- ★ ACTIVITÉ & RÉSEAU : fil de la journée, réseau de chaque écran, public, débit reçu, état de chaque juge -->
 <div class="tk-act" id="tkAct">
   <button class="tk-act-bar" onclick="tkActOuvre()" aria-expanded="false" aria-controls="tkActCorps" id="tkActBar">
@@ -1183,7 +1173,7 @@ function updateDayOverview(){
     if(meta.nextTs) nextTsList.push(meta.nextTs);
   });
   if(g('dayJudges')) g('dayJudges').textContent=onJudges+' / '+totalJudges;
-  if(g('dayJudgesSub')) g('dayJudgesSub').textContent='Zones actives J'+ACTIVE_DAY;
+  if(g('dayJudgesSub')){ var _sj=0; try{ _sj=tkSansJuge(); }catch(e){} g('dayJudgesSub').textContent=_sj?_sj+' ligne'+(_sj>1?'s':'')+' sans juge':'Zones actives J'+ACTIVE_DAY; g('dayJudgesSub').classList.toggle('tk-sj',!!_sj); }
   // ★ Libellé du mode fondé sur les statuts RÉELS (pre = pas démarré → « PRÊT ») :
   //   EN COURS = au moins un live/timecap · PRÊT = des heats prêts/à venir (pre/pending)
   //   TERMINÉ = tous les heats sont done · ATTENTE = aucun heat.
@@ -1312,170 +1302,9 @@ function tkDayIsActive(){
   }catch(e){ return false; }
 }
 
-/* ── RADAR d'alertes (tri criticité, max 8), 0 BP ── */
-function tkComputeAlerts(){
-  var al=[], now=serverNow();
-  var dayActive=tkDayIsActive();
-  Object.keys(HD).forEach(function(hid){
-    var h=HD[hid]; if(!h||heatDay(h)!==ACTIVE_DAY) return;
-    var st=heatStatus(h), z=heatZone(h);
-    var lanes=h.lanes||{};
-    var lns=Object.keys(lanes);
-    // (1) Lane sans juge — crit si LIVE, warn si prochain (pre/pending)
-    if(st==='live'||st==='timecap'||st==='pre'||st==='pending'){
-      lns.forEach(function(ln){
-        var lane=lanes[ln]; if(!lane||!lane.teamName||lane.teamAbsent) return;
-        var sc=tkLaneScore(hid,ln);
-        var hasJudge=(sc&&sc.judgePrenom)||tkLaneHasAssignedJudge(lane);
-        if(!hasJudge){
-          var live=(st==='live'||st==='timecap');
-          al.push({lv:live?'crit':'warn', ic:'🚩', t:'Lane sans juge'+(live?' (LIVE)':' (à venir)'),
-            d:'Zone '+z+' · Heat '+(h.catHeatNum||h.globalNum||heatNum(hid))+' · <b>Lane '+ln+'</b> ('+esc(lane.teamName)+') a une équipe mais aucun juge.',
-            fix:'→ Assigne un juge ou un renfort', tag:live?'live':'à venir'});
-        }
-      });
-    }
-    // (2) Pendant le live : juge silencieux + heat sans saisie + flux de la lane
-    if(st==='live'||st==='timecap'){
-      var elapsed=h.startTimestamp?Math.floor((now-h.startTimestamp)/1000):0;
-      var anyEntry=false, lastHeatTs=0;
-      lns.forEach(function(ln){
-        var lane=lanes[ln]; if(!lane||!lane.teamName||lane.teamAbsent) return;
-        var sc=tkLaneScore(hid,ln);
-        if(sc && (sc.reps!=null||sc.finalTime>0||sc.load>0||sc.dist>0||sc.distance>0)) anyEntry=true;
-        if(sc && sc.ts){ var t=parseInt(sc.ts,10)||0; if(t>lastHeatTs) lastHeatTs=t; }
-        // juge présent (a saisi au moins une fois) mais silencieux
-        if(sc && sc.judgePrenom && sc.ts){
-          var age=now-(parseInt(sc.ts,10)||0);
-          if(age>TK_SILENT_MS){
-            al.push({lv: age>TK_SILENT_CRIT_MS?'crit':'warn', ic:'⚠️', t:'Juge silencieux (live)',
-              d:'<b>'+esc(sc.judgePrenom)+'</b> · Zone '+z+' · Lane '+ln+' : aucune activité depuis <b>'+Math.round(age/1000)+'s</b>.',
-              fix:'→ Vérifie son tel / envoie un renfort', tag:'silence'});
-          }
-        }
-      });
-      // heat live sans AUCUNE saisie depuis > 150s
-      if(elapsed>Math.round(TK_NO_ENTRY_MS/1000) && !anyEntry){
-        al.push({lv:'warn', ic:'⏱️', t:'Heat live sans saisie',
-          d:'Zone '+z+' · Heat '+(h.catHeatNum||h.globalNum||heatNum(hid))+' tourne depuis <b>'+fmtS(elapsed)+'</b> et <b>aucune lane</b> n\'a saisi.',
-          fix:'→ Vérifie que les juges voient le compteur', tag:fmtS(elapsed)});
-      }
-    }
-    // (3) [RETIRÉ] L'alerte « Heat en retard de départ » a été SUPPRIMÉE du radar :
-    //     l'horaire théorique (ex. 10:39) est comparé à l'heure courante sans borne de DATE,
-    //     donc un jour sans compét (ou en test/préparation) chaque heat paraissait en retard
-    //     de plusieurs heures → le radar crachait des dizaines de fausses lignes. Le
-    //     retard/avance utile reste affiché (borné) dans les cadres « RETARD ZONE 1/2 » et le
-    //     hero. NE PAS réintroduire ce bloc sans gérer la date réelle de la compétition.
-  });
-  // (4) Écart entre les 2 zones > 15 min (projection fin de chaque zone)
-  try{
-    var e1=zoneDayEndTs(1), e2=zoneDayEndTs(2);
-    if(e1 && e2){
-      var gap=Math.abs(e1-e2);
-      if(gap>TK_ZONE_GAP_MS){
-        var lateZone=(e1>e2)?1:2;
-        al.push({lv:'warn', ic:'↔️', t:'Écart entre zones',
-          d:'Projection : la Zone '+lateZone+' finit <b>'+Math.round(gap/60000)+' min</b> après l\'autre.',
-          fix:'→ Rééquilibre les juges / l\'enchaînement', tag:Math.round(gap/60000)+'min'});
-      }
-    }
-  }catch(e){}
-  // (5) Flux coupé : aucun score reçu depuis > 300s pendant un jour actif
-  try{
-    if(dayActive){
-      var last=tkLastScoreTs();
-      // n'alerter que s'il y a au moins un heat live (sinon normal : aucune saisie en attente)
-      var anyLive=Object.keys(HD).some(function(hid){var h=HD[hid]; return h&&heatDay(h)===ACTIVE_DAY&&(heatStatus(h)==='live'||heatStatus(h)==='timecap');});
-      if(anyLive && last>0 && (now-last)>TK_FEED_DEAD_MS){
-        al.push({lv:'crit', ic:'📡', t:'Flux de scores coupé',
-          d:'Aucun score reçu depuis <b>'+Math.round((now-last)/1000)+'s</b> alors qu\'un heat est en cours.',
-          fix:'→ Vérifie le réseau / les tablettes juges', tag:'coupé'});
-      }
-    }
-  }catch(e){}
-  al.sort(function(a,b){var o={crit:0,warn:1,info:2};return (o[a.lv]-o[b.lv]);});
-  return al;
-}
-
-/* ── RADAR REPLIABLE ──────────────────────────────────────────────────────
-   - barre fine TOUJOURS visible (couleur = pire criticité), cliquable ;
-   - replié par défaut quand pas de crit → écran dégagé (zones remontent) ;
-   - AUTO-DÉPLIÉ dès qu'une alerte 🔴 crit existe (prioritaire sur la préférence) ;
-   - mémoire de l'état manuel dans localStorage (tk_radar_collapsed), sauf override crit ;
-   - contenu déplié compact : 1 ligne par alerte (icône + titre + lieu + action discrète). */
-var TK_RADAR_LS='tk_radar_collapsed';
-var _tkRadarUserPref=null; // null=non défini, true=plié voulu, false=déplié voulu
-try{ var _lsv=localStorage.getItem(TK_RADAR_LS); if(_lsv==='1')_tkRadarUserPref=true; else if(_lsv==='0')_tkRadarUserPref=false; }catch(e){}
-var _tkRadarHasCrit=false; // dernier état calculé (pour toggleTkRadar)
-
-// Détruit le texte HTML riche d'une alerte pour n'en garder qu'un résumé court (lieu).
-function _tkAlertShort(a){
-  // a.d contient déjà « Zone X · … » ; on retire les <b> et on garde une ligne.
-  var d=String(a.d||'').replace(/<[^>]+>/g,'');
-  // raccourcir : garder la partie « Zone X · Heat Y · Lane Z … » jusqu'au 1er point-phrase.
-  return d;
-}
-
-function renderTkRadar(){
-  var box=g('tkRadarList'), bar=g('tkRadarBar'), cnt=g('tkRadarCount'), chev=g('tkRadarChev'), wrap=g('tkRadar');
-  if(!box||!wrap) return;
-  var al;
-  try{ al=tkComputeAlerts(); }catch(e){ al=[]; }
-  var nCrit=0, nWarn=0;
-  al.forEach(function(a){ if(a.lv==='crit')nCrit++; else if(a.lv==='warn')nWarn++; });
-  _tkRadarHasCrit=nCrit>0;
-  var worst = nCrit?'crit':(nWarn?'warn':'ok');
-  // Barre : couleur + libellé + compteur
-  if(bar) bar.className='tk-radar-bar '+worst;
-  if(cnt){ cnt.textContent=al.length?(al.length+(al.length>1?' alertes':' alerte')):'RAS'; }
-  // État plié/déplié : une crit FORCE le dépliage ; sinon préférence manuelle ; sinon plié.
-  var collapsed;
-  if(nCrit>0) collapsed=false;                       // override crit (prioritaire)
-  else if(_tkRadarUserPref!==null) collapsed=_tkRadarUserPref; // choix utilisateur
-  else collapsed=true;                                // défaut : replié (calme)
-  wrap.classList.toggle('collapsed', collapsed);
-  if(chev) chev.textContent=collapsed?'▸':'▾';
-  // Contenu (compact, 1 ligne) — rendu même si replié (masqué en CSS) pour affichage instantané.
-  if(!al.length){
-    box.innerHTML='<div class="tk-alert ok"><div class="tk-ai">✅</div><div class="tk-ab"><div class="tk-at">Tout est sous contrôle</div><div class="tk-ad">Aucune anomalie détectée.</div></div></div>';
-    return;
-  }
-  var MAXN=8;
-  var html=al.slice(0,MAXN).map(function(a){
-    return '<div class="tk-alert '+a.lv+'">'
-      +'<span class="tk-ai">'+a.ic+'</span>'
-      +'<span class="tk-ab"><span class="tk-at">'+esc(a.t)+'</span>'
-        +'<span class="tk-ad">'+_tkAlertShort(a)+'</span></span>'
-      +(a.fix?'<span class="tk-af">'+esc(a.fix)+'</span>':'')
-      +'<span class="tk-atime">'+esc(a.tag||'')+'</span></div>';
-  }).join('');
-  if(al.length>MAXN) html+='<div class="tk-alert-more">+'+(al.length-MAXN)+' autre'+((al.length-MAXN)>1?'s':'')+'…</div>';
-  box.innerHTML=html;
-}
-
-// Clic sur la barre → plier/déplier + mémoriser. Une crit en cours ne peut pas être masquée.
-function toggleTkRadar(){
-  var wrap=g('tkRadar'), chev=g('tkRadarChev');
-  if(!wrap) return;
-  var isCollapsed=wrap.classList.contains('collapsed');
-  if(isCollapsed){
-    // déplier (toujours possible)
-    wrap.classList.remove('collapsed'); _tkRadarUserPref=false;
-    if(chev) chev.textContent='▾';
-  } else {
-    // tenter de plier : refusé s'il y a une crit en cours (on la garde visible)
-    if(_tkRadarHasCrit){
-      wrap.classList.remove('collapsed'); _tkRadarUserPref=false;
-      // petit feedback visuel : flash de la barre (sans bloquer)
-      var bar=g('tkRadarBar'); if(bar){ bar.style.transition='filter .1s'; bar.style.filter='brightness(1.4)'; setTimeout(function(){ try{ bar.style.filter=''; }catch(e){} },160); }
-      return;
-    }
-    wrap.classList.add('collapsed'); _tkRadarUserPref=true;
-    if(chev) chev.textContent='▸';
-  }
-  try{ localStorage.setItem(TK_RADAR_LS, _tkRadarUserPref?'1':'0'); }catch(e){}
-}
+/* Radar retiré le 31/12 (doublons). Reste sa seule info unique : les lignes du jour, pas encore finies, sans juge prévu. */
+function tkSansJuge(){ var n=0; Object.keys(HD).forEach(function(hid){ var h=HD[hid]; if(!h||heatDay(h)!==ACTIVE_DAY) return; var st=heatStatus(h); if(st!=='live'&&st!=='timecap'&&st!=='pre'&&st!=='pending') return; var L=h.lanes||{};
+  Object.keys(L).forEach(function(ln){ var la=L[ln]; if(!la||!la.teamName||la.teamAbsent) return; var sc=tkLaneScore(hid,ln); if(!(sc&&sc.judgePrenom)&&!tkLaneHasAssignedJudge(la)) n++; }); }); return n; }
 
 /* ── Bandeau santé : pouls dernier score, juges actifs, scores attendus, retard/zone ── */
 function tkScoreStats(){
@@ -1624,7 +1453,6 @@ function renderTkHealth(){
 
 // Rendu complet du centre de contrôle (radar + santé). Debounce ~120ms.
 function renderTkControlCenter(){
-  try{ renderTkRadar(); }catch(e){}
   try{ renderTkHealth(); }catch(e){}
 }
 var _tkCcTimer=null;
@@ -6014,6 +5842,17 @@ body{background:#0d141d!important}
  .zone:not(.large) .body>.hero{padding:5px 12px!important}
  .zone:not(.large) .lane .lteam{font-size:16px!important}.zone:not(.large) .tk-est b{font-size:16px!important}
  .zone:not(.large) .lane .lmeta{font-size:13px!important}
+}
+.kpi-s.tk-sj{color:#FFB020!important;font-weight:700}
+@media (min-width:1201px){
+ /* sans Radar : le planning monte tout en haut à gauche, Activité garde la moitié droite */
+ .tk-act:not(.plein) .tk-act-bar{position:absolute!important;top:0;right:0;width:50%!important;z-index:1}
+ .tk-act:not(.plein) .tk-act-corps{padding-top:7px!important;align-items:start}
+ .tk-act:not(.plein) .tk-act-g .tk-act-h{flex-wrap:nowrap;white-space:nowrap}.tk-act:not(.plein) #tkActEcr{flex-wrap:nowrap}
+ .tk-act:not(.plein) .tk-act-g{padding-top:24px}
+ .tk-act:not(.plein) .tk-act-fil canvas{height:112px!important}.tk-act:not(.plein) .tk-act-g canvas{height:88px!important}
+ .tk-act.deuxz:not(.plein) .tk-act-fil canvas{height:158px!important}.tk-act.deuxz:not(.plein) .tk-act-g canvas{height:132px!important}
+ .zone:not(.large) .lane>div:nth-child(2){grid-template-columns:minmax(190px,1.3fr) minmax(0,.9fr) 58px 108px!important}
 }
 </style>
 <script>
