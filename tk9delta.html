@@ -839,13 +839,20 @@ var _tkSessionActive=false;
       if(d.type === 'ih_start') {
         // Afficher le banner inter-heat sur les autres onglets
         if(d.zone && d.seconds > 0) {
-          startInterheat(d.zone, d.seconds, d.ihType||'interheat', d.label||'');
+          // ★ 2 TK ouverts (31/12) : on AFFICHE l'inter-heat de l'autre TK, sans le renvoyer ni l'écrire.
+          //   Avant, chacun le relançait chez l'autre sans fin : il repartait toujours au début.
+          var _zs=zoneState[d.zone], _tg=+d.target||(serverNow()+d.seconds*1000);
+          if(_zs.ihIv && Math.abs((_zs._ihTarget||0)-_tg)<3000) return;
+          if(d.hid) _zs._lastDoneHid=d.hid;
+          startInterheat(d.zone, d.seconds, d.ihType||'interheat', d.label||'', _tg);
         }
       }
       if(d.type === 'ih_end') {
         if(d.zone) {
           _wkTimer.clear(zoneState[d.zone].ihIv);
+          zoneState[d.zone].ihIv=null;   // sinon le chrono du heat suivant ne reprenait pas (figé à 0:01)
           zoneState[d.zone].ihRem=0;
+          setTimeout(refreshAll,400);
           var banner=g('z'+d.zone+'IhBanner');
           if(banner) banner.classList.remove('show');
           // ★ FIX FLASH "--:--" : ne PAS reset le timer ici. Le prochain refreshAll()
@@ -3118,6 +3125,8 @@ function launchHeat(zone,hid){
   //   tourne, on ne démarre aucun heat (sinon le chrono WOD part trop tôt).
   if(_mcdCountdownActive()) return;
   var CD=AUTO_COUNTDOWN_SECS; // secondes countdown
+  // départ forcé pendant un inter-heat : l'arrêter, sinon il relançait le heat à zéro en finissant
+  _wkTimer.clear(zoneState[zone].ihIv); zoneState[zone].ihIv=null; zoneState[zone].ihRem=null; try{ g('z'+zone+'IhBanner').classList.remove('show'); if(window._tkChannel) window._tkChannel.postMessage({type:'ih_end',zone:zone}); }catch(e){}
   var target=serverNow()+CD*1000;
   dbRef('system/interheat/'+zone).set({active:false,zone:zone,ts:serverNow()});
   // Countdown par zone — live.html et judge.html écoutent system/countdown/z1 et z2
@@ -3411,7 +3420,7 @@ function zoneTimecap(zone){
           ts:serverNow(), token:'foc2026zk'
         });
         // Sync aux autres onglets TK immédiatement
-        _broadcastTabUpdate('ih_start', {zone:zone, seconds:_totalPre, ihType:'interheat', label:_delayPre.label||''});
+        _broadcastTabUpdate('ih_start', {zone:zone, seconds:_totalPre, ihType:'interheat', label:_delayPre.label||'', target:_targetPre, hid:hid});
       }
     }catch(e){}
   }
@@ -3727,10 +3736,10 @@ function zoneForceDone(zone){
   zoneDone(zone);
 }
 function zoneReset(zone){var hid=currentHeat(zone)||zoneSelectedHeat(zone); if(!hid)return; var h=HD[hid]||{}, _run=+h.startTimestamp||0; _lite.raz[hid]=1; setStatus(hid,'pending',{startTimestamp:null,countdownTarget:null,curRound:null,roundPhase:null,premierDepart:null,resetRun:_run||h.resetRun||null}); Object.keys(h.lanes||{}).forEach(function(ln){var lane=h.lanes[ln]; if(!lane||!lane.teamName)return; var empty={reps:0,noReps:0,judgeOk:false,heat:parseInt(hid)||hid,lane:parseInt(ln)||ln,teamName:lane.teamName,ts:Date.now(),resetBy:'TKX',resetRun:_run}; dbRef('scores/'+hid+'_'+ln).set(empty); dbRef('heats/'+hid+'/scores/'+ln).set(empty);});}
-function startInterheat(zone, seconds, type, label){
+function startInterheat(zone, seconds, type, label, echo){   // echo = heure de fin donnée par un autre TK ouvert : affichage seul
   // ★ Pendant le décompte du matin, aucun inter-heat (un reste de la veille lançait une zone en avance et bloquait l'autre).
   if(_mcdCountdownActive()) return;
-  _wkTimer.clear(zoneState[zone].ihIv);
+  _wkTimer.clear(zoneState[zone].ihIv); zoneState[zone].ihIv=null;
   // ★ FIX BUG INTER-HEAT : couper toute tickFn résiduelle du heat précédent
   // pour qu'elle n'écrive plus dans z{N}Timer en parallèle du countdown IH.
   zoneState[zone].tickFn=null;
@@ -3802,15 +3811,19 @@ function startInterheat(zone, seconds, type, label){
     : (serverNow()+total*1000);
   // Recalculer total depuis le target réel (si override)
   if(_overrideCoupureTarget&&_overrideCoupureTarget[zone]) total=Math.max(1,Math.round((target-serverNow())/1000));
+  if(echo){ target=echo; total=Math.max(1,seconds); }
+  zoneState[zone]._ihTarget=target;
   zoneState[zone].ihRem=total;
   zoneState[zone].counting=false;
+  if(!echo){
   dbRef('system/interheat/'+zone).set({active:true,zone:zone,seconds:total,target:target,ihType:type||'interheat',label:label||'',ts:serverNow(),token:'foc2026zk'});
   // Sync autres onglets
-  _broadcastTabUpdate('ih_start', {zone:zone, seconds:total, ihType:type, label:label});
+  _broadcastTabUpdate('ih_start', {zone:zone, seconds:total, ihType:type, label:label, target:target, hid:zoneState[zone]._lastDoneHid||null});
   // ★ FLUX : UNE seule écriture par inter-heat. Avant, elle était dans renderInterheat() (tick 100 ms)
   //   → ~20 écritures/s par zone, rediffusées à tous les téléphones pendant tout l'inter-heat.
   dbRef('system/countdown').set({active:false,zone:zone,ts:serverNow()});
   dbRef('system/countdown/z'+zone).set({active:false,zone:zone,ts:serverNow()});
+  }
   function renderInterheat(rem){
     rem=Math.max(0,Math.ceil((target-serverNow())/1000));
     var pct=total>0?(rem/total)*100:0;
@@ -3850,6 +3863,7 @@ function startInterheat(zone, seconds, type, label){
     renderInterheat(rem);
 
     if(rem<=0){
+      if(echo && serverNow()<target+4000) return;   // l'autre TK lance le heat ; on ne prend le relais que s'il a disparu
       _wkTimer.clear(zoneState[zone].ihIv);
       zoneState[zone].ihIv=null;
       zoneState[zone].ihRem=0;
@@ -3857,6 +3871,13 @@ function startInterheat(zone, seconds, type, label){
       if(banner) banner.classList.remove('show');
       if(timerEl){ timerEl.textContent='GO !'; timerEl.className='timer'; }
       if(AUTO){
+        // Un heat tourne déjà dans la zone (lancé à la main ou par un autre TK) : ne pas lancer le suivant par-dessus.
+        var _dj=currentHeat(zone);
+        if(_dj && heatStatus(HD[_dj]||{})==='live'){
+          zoneState[zone].selected=_dj; zoneState[zone].timerIv=null; zoneState[zone]._timerHid='';
+          if(!echo) dbRef('system/interheat/'+zone).set({active:false,zone:zone,ts:serverNow()});
+          drawZone(zone); updateZoneTimer(zone,_dj,HD[_dj]); return;
+        }
         var n=nextHeatAfter(zone, zoneState[zone]._lastDoneHid)||nextHeat(zone);
         if(n){
           var stN=heatStatus(HD[n]||{});
