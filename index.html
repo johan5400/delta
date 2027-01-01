@@ -1913,6 +1913,20 @@ function checkPassword(){
       <div style="font-size:11px;color:var(--ink3);margin-top:3px;font-weight:600">Envoi mail sans passer par le bouton du header</div>
     </div>
   </div>
+  <!-- Mail groupé aux équipes. Les adresses restent dans CE navigateur (localStorage) : la base est lisible par tous, rien n'y est écrit. -->
+  <style>.meq{display:grid;grid-template-columns:minmax(260px,5fr) 7fr;gap:16px}@media (max-width:900px){.meq{grid-template-columns:1fr}}
+  .meq label{display:block;font-size:13px;font-weight:700;color:var(--ink);margin-bottom:6px}.meq textarea{width:100%;box-sizing:border-box;height:290px;border:1.5px solid var(--brd2);border-radius:10px;padding:12px 14px;font-family:inherit;font-size:14px!important;line-height:1.5;color:var(--ink);background:#fff;resize:vertical}</style>
+  <div class="card" style="margin-bottom:14px">
+    <div style="font-size:17px;font-weight:800;color:var(--ink);margin-bottom:12px">Mail aux équipes</div>
+    <div class="meq">
+      <div><label for="meq-adr">Colle ici les adresses des équipes</label><textarea id="meq-adr" placeholder="equipe1@mail.fr&#10;equipe2@mail.fr" oninput="meqCompte()" spellcheck="false"></textarea><div id="meq-nb" role="status" style="font-size:13px;color:var(--ink2);margin-top:6px"></div></div>
+      <div><label for="meq-msg">Message (tu peux le modifier)</label><textarea id="meq-msg" oninput="meqGarde()"></textarea></div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button onclick="meqGmail()" style="padding:12px 20px;background:#1565C0;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer">Ouvrir dans Gmail</button><button onclick="meqCopie()" style="padding:12px 18px;background:#EEF2F7;color:#334155;border:1px solid #CBD5E1;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">Copier le mail</button></div>
+    <div style="display:flex;align-items:center;gap:16px;margin-top:16px;padding-top:16px;border-top:1px solid var(--brd2);flex-wrap:wrap"><img src="./assets/qr-horaires.png" alt="QR code des horaires des équipes" width="110" height="110" style="display:block;border-radius:8px">
+      <div style="flex:1;min-width:220px;font-size:14px;line-height:1.6;color:var(--ink2)">Ce QR code prend la place de la ligne <b>[QR code]</b> dans le mail.<br>Quand Gmail s’ouvre, clique dans la grande zone vide et fais <b>Ctrl + V</b> : le texte et le QR code arrivent ensemble.</div></div>
+  </div>
+  <div style="font-size:17px;font-weight:800;color:var(--ink);margin:22px 2px 10px">Mail aux bénévoles</div>
   <div class="card" style="margin-bottom:14px">
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <button onclick="sendMailAll()" style="padding:9px 18px;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap">📧 Gmail — envoyer à tous</button>
@@ -11778,6 +11792,7 @@ function renderMailList(){
 }
 
 function renderMailCenter(){
+  meqMaj();
   var slotEl = document.getElementById('mail-center-slot-filter');
   var dayEl  = document.getElementById('mail-center-day-filter');
   var listEl = document.getElementById('mail-center-list');
@@ -23940,6 +23955,41 @@ function copyGroupEmails(slotF, dayF){
 }
 function _copyFallback(txt){
   try{ var ta=document.createElement('textarea'); ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); }catch(e){}
+}
+/* ── MAIL AUX ÉQUIPES : adresses collées par l'organisateur, gardées dans ce navigateur seulement ── */
+// Lien public des horaires = celui du QR code assets/qr-horaires.png (à refaire si l'adresse du site change)
+var MEQ_LIEN='https://johan5400.github.io/delta/planning.html', MEQ_QR='https://johan5400.github.io/delta/assets/qr-horaires.png';
+// Mail complet, avec le QR code à la place de la ligne [QR code]. Gmail n'accepte pas d'image dans son lien : on passe par un seul collage.
+function meqHtml(){ var e=function(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  return '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">'+document.getElementById('meq-msg').value.split('\n').map(function(l){
+    if(/^\s*\[QR code\]\s*$/i.test(l)) return '<div><img src="'+MEQ_QR+'" alt="QR code des horaires" width="220" height="220"></div>';
+    return '<div>'+(e(l).replace(/(https?:\/\/[^\s]+)/g,'<a href="$1">$1</a>')||'<br>')+'</div>'; }).join('')+'</div>'; }
+function meqBrut(){ return document.getElementById('meq-msg').value.replace(/^\s*\[QR code\]\s*\n?/gim,''); }
+function meqCopieMail(){ try{ return navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([meqHtml()],{type:'text/html'}),'text/plain':new Blob([meqBrut()],{type:'text/plain'})})]); }catch(e){ return Promise.reject(e); } }
+function meqListe(){ var t=(document.getElementById('meq-adr')||{}).value||'', vu={}; return (t.match(/[^\s<>,;"'()]+@[^\s<>,;"'()]+\.[a-z]{2,}/gi)||[]).filter(function(a){ a=a.toLowerCase(); return vu[a]?false:(vu[a]=1); }); }
+function meqCompte(){ var n=meqListe().length, e=document.getElementById('meq-nb'); if(e) e.textContent=n?n+' adresse'+(n>1?'s':'')+'. Elles restent sur cet ordinateur.':'Elles restent sur cet ordinateur, personne d’autre ne les voit.'; try{ localStorage.setItem('bc_mails_equipes',document.getElementById('meq-adr').value); }catch(x){} }
+function meqTexte(){
+  var v=function(id){ return ((document.getElementById(id)||{}).value||'').trim(); };
+  var jour=function(d){ var p=d.split('-'); return p.length===3?new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):''; };
+  var a=jour(v('ev-date1')), b=jour(v('ev-date2')), nom=v('ev-nom')||'la compétition', lieu=v('ev-lieu'), resp=v('ev-resp');
+  return 'Salut à tous !\n\nOn se retrouve'+(a&&b&&a!==b?' '+a+' et '+b:a?' '+a:' bientôt')+' pour '+nom+(lieu?', à '+lieu:'')+'.\n\n'
+    +'Vos horaires de passage :\n'+MEQ_LIEN+'\n\n[QR code]\n\nChoisissez votre équipe dans la liste : vous verrez l’heure, la zone et la ligne de chaque WOD. Le classement est sur la même page, avec le bouton « Classement » en bas.\n\n'
+    +'Les horaires peuvent encore bouger un peu : rouvrez la page le matin même.\n\nÀ très vite !'+(resp?'\n'+resp:'');
+}
+// Le texte écrit par l'organisateur est gardé sur cet ordinateur ; case vidée = retour au texte d'origine
+function meqGarde(){ var t=document.getElementById('meq-msg'); try{ if(t.value.trim()) localStorage.setItem('bc_msg_equipes',t.value); else localStorage.removeItem('bc_msg_equipes'); }catch(x){} }
+function meqMaj(){ var t=document.getElementById('meq-msg'), a=document.getElementById('meq-adr'); if(!t||!a) return;
+  if(!a.dataset.lu){ a.dataset.lu=1; try{ t.value=localStorage.getItem('bc_msg_equipes')||''; }catch(x){} try{ a.value=localStorage.getItem('bc_mails_equipes')||''; }catch(x){} meqCompte(); }
+  if(document.activeElement===t) return; var n=meqTexte(); if(!t.value||t.value===t.dataset.auto){ t.value=n; t.dataset.auto=n; } }   // un texte retouché n'est pas écrasé
+function meqPresse(txt,msg){ var ok=function(){ toast(msg); }; if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok).catch(function(){ _copyFallback(txt); ok(); }); else { _copyFallback(txt); ok(); } }
+function meqCopie(){ meqCopieMail().then(function(){ toast('Mail copié avec le QR code : Ctrl + V'); },function(){ meqPresse(meqBrut(),'Texte copié, sans le QR code'); }); }
+function meqGmail(){
+  var l=meqListe(), obj='Vos horaires : '+(((document.getElementById('ev-nom')||{}).value||'').trim()||'la compétition');
+  if(!l.length){ toast('Colle d’abord les adresses des équipes','#E65100'); document.getElementById('meq-adr').focus(); return; }
+  var adr=l.join(',');
+  if(_gmailComposeUrl(adr,obj,'').length>7000){   // trop d'adresses pour tenir dans le lien
+    openGmailGroup('',obj,meqBrut()); meqPresse(l.join(', '),l.length+' adresses copiées : colle-les dans Cci, puis reviens cliquer sur « Copier le mail »'); return; }
+  meqCopieMail().then(function(){ openGmailGroup(adr,obj,''); toast('Gmail ouvert : clique dans le mail et fais Ctrl + V'); },function(){ openGmailGroup(adr,obj,meqBrut()); });
 }
 // Ouvre Gmail web (tous en BCC) dans un nouvel onglet.
 function openGmailGroup(bccEmails, subject, body){
