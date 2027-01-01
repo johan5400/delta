@@ -1943,17 +1943,9 @@ function checkPassword(){
 <div class="ben-dash-wrap" style="max-width:1320px;margin:0 auto">
 
   <!-- ══════════ TABLEAU DE BORD 2 COLONNES ══════════ -->
-  <style>
-  @media (min-width:900px){.ben-fiche{position:sticky;top:132px;max-height:calc(100vh - 190px);overflow-y:auto!important}}
-  .ben-row.actif{outline:3px solid #FF6A13!important;outline-offset:-2px}
-  .fb-titre{font-size:14px;font-weight:800;color:#11181F;margin:4px 0 8px}.fb-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:18px}
-  .fb-ch{display:block;margin:0}.fb-ch>span{display:block;font-size:12px;font-weight:700;color:#55687C;margin-bottom:4px;text-transform:none;letter-spacing:0}
-  .fb-ch input,.fb-ch select{width:100%;box-sizing:border-box;height:44px;padding:0 11px;border:1.5px solid #C9D5E4;border-radius:9px;background:#fff;color:#11181F;font:700 14.5px inherit;font-family:inherit}
-  .fb-ch input:focus,.fb-ch select:focus{outline:3px solid #FF6A13;outline-offset:-1px}
-  .fb-ch.oui select{background:#E9F8EF!important;border-color:#1E9E5A!important;color:#0E5C33!important}.fb-ch.non select{background:#FDECEC!important;border-color:#D64545!important;color:#9B1C1C!important}
-  .ben-pas{display:grid;grid-template-columns:58px 1fr auto;gap:10px;align-items:center;padding:8px 11px;border-bottom:1px solid #E6EDF7;font-size:13px;color:#33475B}
-  .ben-pas:last-child{border-bottom:0}.ben-pas b{color:#11181F}.ben-pas span{font-size:12px;color:#55687C;white-space:nowrap}
-  </style>
+  <style>.ben-row-dispo{font-size:12.5px;line-height:1.5;color:#33475B;width:150px;flex-shrink:0}@media (max-width:1100px){.ben-row-dispo{display:none}}
+  #ben-modal [id^="ben-tab-"]{position:relative}#ben-modal [id^="ben-tab-"][aria-current="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:#FF6A13}
+  #ben-modal label:has(input[name^="dispo-j"]:checked),#ben-modal label:has(input[name^="dispo-j"]:checked)>*{background:#fff!important}#ben-modal label:has(input[name^="dispo-j"]:checked){outline:4px solid #FF6A13!important;outline-offset:-2px;border-radius:11px}</style>
   <div class="ben-dashboard" style="display:grid;grid-template-columns:minmax(330px,35%) 1fr;gap:18px;align-items:start;margin-bottom:18px;">
 
     <!-- ───────── COLONNE GAUCHE : ajout rapide + import + liste ───────── -->
@@ -1986,6 +1978,11 @@ function checkPassword(){
         <div style="font-size:9.5px;color:var(--mid);font-weight:600;margin-top:8px;line-height:1.5">Astuce : Prénom, <b>Entrée</b>, Nom, <b>Entrée</b> pour enchaîner. J1 + J2 et zone 1 par défaut. Le <b>＋</b> ouvre la fiche complète.</div>
       </div>
 
+
+    </div>
+
+    <!-- ───────── COLONNE DROITE : la liste (un clic ouvre la fiche) ───────── -->
+    <div class="ben-col-right" style="min-width:0;">
       <!-- Liste compacte des bénévoles -->
       <div style="background:#FFFFFF;border:1px solid var(--brd);border-radius:14px;padding:12px 12px 14px;box-shadow:var(--shadow-xs);">
         <!-- Compteur juges + seuil pré-flight -->
@@ -2013,14 +2010,8 @@ function checkPassword(){
           <span style="font-size:10px;font-weight:900;color:var(--ink3);text-transform:uppercase;letter-spacing:1px;">Bénévoles</span>
           <span id="ben-list-summary" style="margin-left:auto;font-size:10px;color:var(--mid);font-weight:600;white-space:nowrap;text-align:right"></span>
         </div>
-        <div id="ben-list-grid" style="display:flex;flex-direction:column;gap:6px;max-height:620px;overflow-y:auto;"></div>
+        <div id="ben-list-grid" style="display:flex;flex-direction:column;gap:6px;"></div>
       </div>
-
-    </div>
-
-    <!-- ───────── COLONNE DROITE : panneau détail ───────── -->
-    <div class="ben-col-right ben-fiche" style="background:#FFFFFF;border:1px solid var(--brd);border-radius:14px;box-shadow:var(--shadow-sm);min-height:420px;overflow:hidden;">
-      <div id="ben-detail-pane"></div>
     </div>
 
   </div>
@@ -9181,10 +9172,10 @@ function renderBenList(){
     // Pastille couleur (zone) + initiales
     var dot=zone==='2'?'#16A34A':zone==='1'?'#1565C0':'#94A3B8';
     var qColor=isRx?'#B91C1C':(parseInt(b.qualif,10)||0)>=4?'#B45309':'#64748B';
-    return '<div class="ben-row'+(isActive?' actif':'')+'" data-benid="'+b.id+'" onclick="selectBen('+b.id+')" '
+    return '<div class="ben-row" data-benid="'+b.id+'" onclick="selectBen('+b.id+')" '
       +'style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;cursor:pointer;'
       +'background:'+(isActive?'rgba(21,101,192,.08)':'var(--s2,#F5F8FF)')+';'
-      +'border:1.5px solid '+(isActive?'#FF6A13':'var(--brd,#EBF0FA)')+';'+'">'
+      +'border:1.5px solid '+(isActive?'rgba(21,101,192,.4)':'var(--brd,#EBF0FA)')+';transition:background .12s,border-color .12s;">'
       +'<div style="width:9px;height:9px;border-radius:3px;background:'+dot+';flex-shrink:0;box-shadow:0 1px 4px '+dot+'66;"></div>'
       +'<div style="flex:1;min-width:0;">'
         +'<div style="display:flex;align-items:center;gap:6px;">'
@@ -9193,10 +9184,11 @@ function renderBenList(){
         +'</div>'
         +'<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:3px;">'+badges+'</div>'
       +'</div>'
+      +'<div class="ben-row-dispo">'+[1,2].map(function(n){ var v=b['slotJ'+n]; return 'Jour '+n+' : <b>'+(!v||v==='absent'?'absent':escBen(String(v).toLowerCase()))+'</b>'; }).join('<br>')+'</div>'
       +'<span class="ben-row-q" style="font-size:12px;font-weight:900;color:'+qColor+';font-family:monospace;flex-shrink:0;" title="Qualification">'+(parseInt(b.qualif,10)||0)+'</span>'
       +'<div class="ben-row-actions" style="display:flex;gap:3px;flex-shrink:0;">'
         +'<button onclick="event.stopPropagation();duplicateBen('+b.id+')" title="Dupliquer" style="width:30px;height:30px;border-radius:7px;background:#fff;border:1px solid var(--brd2);color:#1565C0;cursor:pointer;font-size:13px;line-height:1;font-weight:900;">⧉</button>'
-        +'<button onclick="event.stopPropagation();selectBen('+b.id+')" title="Modifier sur la fiche" style="width:30px;height:30px;border-radius:7px;background:#fff;border:1px solid var(--brd2);color:var(--ink2);cursor:pointer;font-size:13px;line-height:1;">✏️</button>'
+        +'<button onclick="event.stopPropagation();editBen('+b.id+')" title="Éditer en détail" style="width:30px;height:30px;border-radius:7px;background:#fff;border:1px solid var(--brd2);color:var(--ink2);cursor:pointer;font-size:13px;line-height:1;">✏️</button>'
         +'<button onclick="event.stopPropagation();deleteBen('+b.id+')" title="Supprimer" style="width:30px;height:30px;border-radius:7px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.22);color:#EF4444;cursor:pointer;font-size:12px;line-height:1;">🗑</button>'
       +'</div>'
     +'</div>';
@@ -9210,16 +9202,13 @@ function filterBenList(){ renderBenList(); }
 function selectBen(id){
   _activeBenId = id;
   renderBenList();          // pour mettre à jour le surlignage
-  renderBenDetailPane();
+  editBen(id);              // ouvre la fiche d'origine (Infos, Jour 1, Jour 2, Planning QR)
 }
 
 // ── Panneau détail (colonne droite) : essentiel + accès au modal complet ──
 function renderBenDetailPane(){
   var pane=document.getElementById("ben-detail-pane");
   if(!pane) return;
-  // on est en train d'écrire dans cette fiche : ne pas la redessiner sous ses doigts
-  var _ae=document.activeElement;
-  if(!window._ficheForce && _ae && _ae.dataset && _ae.dataset.k && pane.contains(_ae) && pane.dataset.ben===String(_activeBenId)) return;
   var b = _activeBenId!=null ? (BENEVOLES||[]).find(function(x){return x.id===_activeBenId;}) : null;
   if(!b){
     pane.innerHTML='<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:420px;padding:40px;color:var(--ink3);">'
@@ -9236,6 +9225,15 @@ function renderBenDetailPane(){
   var initials=((b.prenom||'?').charAt(0)+(b.nom||'').charAt(0)).toUpperCase();
   var roleShort=benRoleShort(b);
   var qv=parseInt(b.qualif,10)||0;
+  // Dispos J1 / J2
+  function dispoChip(slot, label, col){
+    var abs=(!slot||slot==='absent');
+    return '<div style="flex:1;min-width:120px;background:'+(abs?'#F8FAFC':'#fff')+';border:1px solid '+(abs?'var(--brd2)':col+'44')+';border-radius:9px;padding:9px 11px;">'
+      +'<div style="font-size:9px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px;">'+label+'</div>'
+      +(abs?'<div style="font-size:12px;font-weight:800;color:#94A3B8;">✕ Absent</div>'
+           :'<div style="font-size:12px;font-weight:800;color:'+col+';">'+(typeof slotEmoji==='function'?slotEmoji(slot):'')+' '+escBen(slot)+'</div>')
+    +'</div>';
+  }
   var html='';
   // En-tête
   html+='<div style="display:flex;align-items:center;gap:13px;padding:16px 20px;border-bottom:1px solid var(--brd,#EBF0FA);background:linear-gradient(180deg,'+dot+'0D,transparent);">'
@@ -9254,74 +9252,35 @@ function renderBenDetailPane(){
   +'</div>';
   // Corps
   html+='<div style="padding:16px 20px;">';
-  // ★ Tout se modifie ici, sur la fiche : chaque changement s'enregistre tout seul (ficheChange)
-  var O=function(l){ return l.map(function(x){ return Array.isArray(x)?x:[x,x]; }); };
-  var modalOpts=function(id){ var e=document.getElementById(id); return e?[].map.call(e.options,function(o){ return [o.value,o.textContent]; }):[]; };
-  var champ=function(k,label,val,o){ o=o||{}; val=val==null?'':String(val);
-    var at=' data-k="'+k+'" aria-label="'+label+'" onchange="ficheChange(this)"', c;
-    if(o.opts){ var l=o.opts.slice(); if(!l.some(function(x){return String(x[0])===val;})) l.unshift([val,val||'—']);
-      c='<select'+at+'>'+l.map(function(x){ return '<option value="'+escBen(String(x[0]))+'"'+(String(x[0])===val?' selected':'')+'>'+escBen(String(x[1]))+'</option>'; }).join('')+'</select>'; }
-    else c='<input type="'+(o.type||'text')+'"'+(o.attr||'')+at+' value="'+escBen(val)+'" autocomplete="off">';
-    return '<label class="fb-ch '+(o.cls||'')+'"><span>'+label+'</span>'+c+'</label>'; };
-  var bloc=function(titre,corps){ return '<div class="fb-titre">'+titre+'</div><div class="fb-grille">'+corps+'</div>'; };
-  var _r=String(b.role||'Juge'), _rl=_r.toLowerCase();
-  var _rv=/principal|chef|head/.test(_rl)?'Juge principal':/juge|judge/.test(_rl)?'Juge':_r;
-  html+=bloc('Infos',champ('prenom','Prénom',b.prenom)+champ('nom','Nom',b.nom)
-    +champ('email','Mail',b.email,{type:'email'})+champ('tel','Téléphone',b.tel,{type:'tel'})
-    +champ('tshirt','T-shirt',b.tshirt||'M',{opts:modalOpts('m-tshirt')})+champ('repas','Repas',b.repas,{opts:modalOpts('m-repas')})
-    +champ('role','Fonction',_rv,{opts:modalOpts('m-fonction')})
-    +(head?champ('hjZone','Zone supervisée',b.hjZone||zone||'1',{opts:[['1','Zone 1'],['2','Zone 2']]}):champ('zoneAssign','Zone',zone||'1',{opts:[['1','Zone 1'],['2','Zone 2']]}))
-    +champ('qualif','Qualification',qv,{opts:[1,2,3,4,5,6,7,8,9,10].map(function(n){ return [n,n+' / 10, '+(n>=7?'expert':n>=4?'intermédiaire':'débutant')]; })})
-    +champ('linkedId','À placer avec',b.linkedId||'',{opts:[['','Personne']].concat((BENEVOLES||[]).filter(function(x){return x.id!==b.id;}).map(function(x){return [x.id,(x.prenom||'')+' '+(x.nom||'')];}))})
-    +champ('exp','Expérience',b.exp)+champ('notes','Notes',b.notes));
-  var dispo=function(n,v){ v=v||'absent'; return champ('slotJ'+n,'Jour '+n,v,{cls:v==='absent'?'non':'oui',opts:[['Journée','Présent toute la journée'],['Matin','Présent le matin'],['Après-Midi','Présent l’après-midi'],['absent','Absent']]}); };
-  var _actif=function(n){ var e=document.getElementById('ev-day'+n+'-active'); return !!(e&&e.checked); };
-  html+=bloc('Disponibilités',dispo(1,b.slotJ1)+dispo(2,b.slotJ2)+(_actif(3)?dispo(3,b.slotJ3):'')+(_actif(4)?dispo(4,b.slotJ4):''));
-  html+=bloc('Il court aussi ?',champ('isAthlete','Participe à la compétition',b.isAthlete?'1':'',{opts:[['','Non'],['1','Oui']]})
-    +(b.isAthlete?champ('wave','Catégorie',b.wave,{opts:[['','À choisir']].concat((CATEGORIES||[]).map(function(c){ var n=c&&(c.nom||c.name||c.catName)||''; return [n,n]; }).filter(function(x){return x[0];}))})
-      +champ('raceDay','Jour de course',b.raceDay||'1',{opts:[['1','Jour 1'],['2','Jour 2'],['12','Les 2 jours']]})
-      +champ('dossard','Dossard',b.dossard)+champ('raceDur','Heat n°',b.raceDur,{type:'number',attr:' min="1" max="50"'})+champ('ligne','Ligne n°',b.ligne||'',{type:'number',attr:' min="1" max="20"'}):''));
-  // QR nominatif, puis passages (même source que le Planning juge)
-  if(isJudgeQrRole(b)&&!head){
-    var _qu=location.href.split('#')[0].split('?')[0].split('/').slice(0,-1).join('/')+'/entry.html?id='+encodeURIComponent(b.id);
-    html+='<div style="display:flex;align-items:center;gap:14px;border:1px solid var(--brd2);border-radius:9px;padding:11px;margin-bottom:16px;"><img alt="QR code de '+escBen(b.prenom||'')+'" width="110" height="110" style="display:block;border-radius:6px;" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&color=0D1B2A&bgcolor=FFFFFF&margin=6&ecc=L&data='+encodeURIComponent(_qu)+'"><div style="font-size:13px;line-height:1.5;color:var(--ink2);"><b style="color:var(--ink);">Son QR code</b><br>Il le scanne pour ouvrir son appli juge.</div></div>';
+  // Infos clés (grille)
+  html+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px;">';
+  html+='<div style="background:var(--s2,#F8FAFF);border:1px solid var(--brd2);border-radius:9px;padding:10px 12px;"><div style="font-size:9px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px;">Qualification</div><div style="font-size:13px;font-weight:900;color:'+(isRx?'#B91C1C':qv>=4?'#B45309':'#64748B')+';">'+qv+' / 10 <span style="font-size:10px;font-weight:700;color:var(--mid);">'+(typeof qLabel==='function'?escBen(qLabel(qv)):'')+'</span></div></div>';
+  html+='<div style="background:var(--s2,#F8FAFF);border:1px solid var(--brd2);border-radius:9px;padding:10px 12px;"><div style="font-size:9px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px;">Fonction</div><div style="font-size:12.5px;font-weight:800;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+escBen(b.role||'Juge')+'">'+escBen(b.role||'Juge')+'</div></div>';
+  if(head){
+    html+='<div style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:9px;padding:10px 12px;"><div style="font-size:9px;font-weight:800;color:#C2410C;text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px;">Zone supervisée</div><div style="font-size:12.5px;font-weight:800;color:#9A3412;">Zone '+(typeof headJudgeZone==='function'?headJudgeZone(b):zone||'1')+'</div></div>';
   }
-  var _pas=[]; try{ _pas=getJudgeAssignmentRows(b.id)||[]; }catch(e){}
-  if(_pas.length||(isJudgeQrRole(b)&&!head)){
-    html+='<div style="font-size:13px;font-weight:900;color:var(--ink2);margin-bottom:8px;">Ses passages'+(_pas.length?' ('+_pas.length+')':'')+'</div>';
-    html+=_pas.length?'<div style="border:1px solid var(--brd2);border-radius:9px;margin-bottom:16px;">'+_pas.map(function(x){ return '<div class="ben-pas"><b>'+escBen(String(x.heure||'—').slice(0,5))+'</b><div><b>'+escBen(x.team||'')+'</b><br>'+escBen(x.wod||'')+'</div><span>J'+(x.jour||1)+', zone '+(x.zone||1)+', ligne '+(x.ligne||'')+'</span></div>'; }).join('')+'</div>'
-      :'<div style="font-size:13px;color:var(--ink3);margin-bottom:16px;">Aucun passage pour l’instant.</div>';
-  }
-  html+='<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><button onclick="sendMailTo('+b.id+')" title="Envoyer un email à ce bénévole" style="padding:12px 16px;border:1px solid var(--brd2);border-radius:10px;background:#fff;color:var(--ink2);font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;">Envoyer un mail</button></div>';
   html+='</div>';
-  var _sc=pane.closest('.ben-fiche'), _st=_sc&&pane.dataset.ben===String(b.id)?_sc.scrollTop:0;
-  pane.dataset.ben=String(b.id);
+  // Dispos
+  html+='<div style="font-size:10px;font-weight:900;color:var(--ink2);text-transform:uppercase;letter-spacing:.7px;margin-bottom:8px;">📅 Disponibilités</div>';
+  html+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">'+dispoChip(b.slotJ1,'Jour 1','#1E88E5')+dispoChip(b.slotJ2,'Jour 2','#059669')+'</div>';
+  // Contact
+  html+='<div style="font-size:10px;font-weight:900;color:var(--ink2);text-transform:uppercase;letter-spacing:.7px;margin-bottom:8px;">📇 Contact</div>';
+  html+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">'
+    +'<div style="flex:1;min-width:150px;background:var(--s2,#F8FAFF);border:1px solid var(--brd2);border-radius:9px;padding:9px 11px;"><div style="font-size:9px;font-weight:800;color:var(--ink3);text-transform:uppercase;margin-bottom:3px;">✉️ Email</div><div style="font-size:12px;font-weight:700;color:'+(b.email?'var(--blue)':'#94A3B8')+';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="'+escBen(b.email||'—')+'">'+escBen(b.email||'—')+'</div></div>'
+    +'<div style="flex:1;min-width:130px;background:var(--s2,#F8FAFF);border:1px solid var(--brd2);border-radius:9px;padding:9px 11px;"><div style="font-size:9px;font-weight:800;color:var(--ink3);text-transform:uppercase;margin-bottom:3px;">📞 Téléphone</div><div style="font-size:12px;font-weight:700;color:'+(b.tel?'var(--ink)':'#94A3B8')+';">'+escBen(b.tel||'—')+'</div></div>'
+  +'</div>';
+  // Notes (si présentes)
+  if(b.notes){
+    html+='<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:9px;padding:9px 12px;margin-bottom:16px;"><div style="font-size:9px;font-weight:800;color:#92400E;text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px;">📝 Notes</div><div style="font-size:11.5px;font-weight:600;color:#78350F;line-height:1.5;white-space:pre-wrap;">'+escBen(b.notes)+'</div></div>';
+  }
+  // Actions : modal détaillé + mail
+  html+='<div style="display:flex;gap:9px;flex-wrap:wrap;">'
+    +'<button onclick="editBen('+b.id+')" style="flex:1;min-width:180px;padding:12px 16px;border:none;border-radius:10px;background:linear-gradient(135deg,#1565C0,#1E88E5);color:#fff;font-size:13px;font-weight:900;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:7px;box-shadow:0 4px 12px rgba(21,101,192,.22);">✏️ Modifier en détail</button>'
+    +'<button onclick="sendMailTo('+b.id+')" title="Envoyer un email à ce bénévole" style="padding:12px 16px;border:1px solid var(--brd2);border-radius:10px;background:#fff;color:var(--ink2);font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;">📧 Mail</button>'
+  +'</div>';
+  html+='<div style="font-size:9.5px;color:var(--mid);font-weight:600;margin-top:10px;line-height:1.5;">Les réglages avancés (head judge, athlète-juge, repas, t-shirt, QR nominatif, lien…) sont dans « Modifier en détail ».</div>';
+  html+='</div>';
   pane.innerHTML=html;
-  if(_sc) _sc.scrollTop=_st;
-}
-// Enregistre le champ modifié sur la fiche (mêmes règles que l'ancienne fenêtre « Modifier »)
-var _ficheT=null;
-function ficheChange(el){
-  var pane=document.getElementById('ben-detail-pane'), id=pane.dataset.ben, k=el.dataset.k, v=String(el.value||'').trim();
-  var b=(BENEVOLES||[]).find(function(x){ return String(x.id)===id; }); if(!b) return;
-  if((k==='prenom'||k==='nom')&&!v){ el.value=b[k]||''; toast('Prénom et nom requis','#D32F2F'); return; }
-  var d={};
-  if(k==='qualif'){ d.qualif=d.qualification=+v; }
-  else if(k==='isAthlete') d.isAthlete=!!v;
-  else if(k==='linkedId') d.linkedId=parseInt(v)||null;
-  else if(k==='ligne') d.ligne=parseInt(v)||null;
-  else if(k==='raceDur') d.raceDur=parseInt(v)||12;
-  else d[k]=v;
-  if(/^slotJ/.test(k)){ var s1=k==='slotJ1'?v:(b.slotJ1||'absent'), s2=k==='slotJ2'?v:(b.slotJ2||'absent');
-    d.slot=s1!=='absent'?s1:s2!=='absent'?s2:'Journée'; d.jours=(s1!=='absent'&&s2!=='absent')?'12':s1!=='absent'?'1':'2'; }
-  BENEVOLES=BENEVOLES.map(function(x){ return String(x.id)===id?normalizeBenevoleRecord(Object.assign({},x,d)):x; });
-  // un choix qui change la fiche (fonction, dispo, course…) la redessine ; une saisie de texte non, pour ne pas couper le curseur
-  if(el.tagName==='SELECT'){ window._ficheForce=true; try{ renderBenDetailPane(); }finally{ window._ficheForce=false; }
-    var n=pane.querySelector('[data-k="'+k+'"]'); if(n) n.focus({preventScroll:true}); }
-  toast('Enregistré');
-  syncBenevolesToFirebase();
-  // décalé : sinon la liste se redessine pendant le clic suivant et ce clic se perd
-  clearTimeout(_ficheT); _ficheT=setTimeout(function(){ reactiveUpdate(); },450);
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -10906,6 +10865,7 @@ function printHeadJudgePlanning(){
 }
 
 function benTab(tab){
+  [].forEach.call(document.querySelectorAll('#ben-modal [id^="ben-tab-"]'),function(x){ x.setAttribute('aria-current', x.id==='ben-tab-'+tab); });
   var colMap={info:"#D32F2F",j1:"#1E88E5",j2:"#2E7D32",j3:"#E65100",j4:"#880E4F",qr:"#7C3AED"};
   ["info","j1","j2","j3","j4","qr"].forEach(function(t){
     var pane=document.getElementById("ben-pane-"+t);
