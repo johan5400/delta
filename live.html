@@ -953,7 +953,7 @@ body.light .chrono-val.go{color:#047A45!important;-webkit-text-fill-color:#047A4
     #sponsors-overlay.une-zone .sp-name{font-size:min(12cqw,14cqh)}
     /* décompte du matin : paillettes tout le long, DERRIÈRE ; un fond sombre flou garde les logos propres */
     #sponsors-overlay>#mcd-canvas{z-index:0}
-    #or-video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;pointer-events:none;opacity:0;transition:opacity .2s}body.en-or #or-video{opacity:1}#sponsors-overlay>#or-video{z-index:0}
+    #or-video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;pointer-events:none;opacity:0;transition:opacity .2s}body.en-or #or-video{opacity:1}body.en-or #mcd-canvas{visibility:hidden}#sponsors-overlay>#or-video{z-index:0}
     body.en-or #sponsors-overlay.matin-fin #sp-ov-title,body.en-or #morning-cd>div:not(.mcd-stage):not(.mcd-val){display:none}
     body.en-or #sponsors-overlay.matin-fin #sp-ov-clock,body.en-or .mcd-val{color:transparent!important;text-shadow:none!important;animation:none!important}
     #sponsors-overlay.matin .sp-spot-lbl,#sponsors-overlay.matin .sp-strip-lbl{position:relative;z-index:2}
@@ -4449,18 +4449,25 @@ var decompteOr=(function(){
     v=document.createElement('video'); v.id='or-video'; v.muted=true; v.playsInline=true; v.preload='auto'; v.setAttribute('muted',''); v.setAttribute('aria-hidden','true');
     fetch('assets/decompte-or.mp4').then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){ v.src=URL.createObjectURL(b); v.load(); }).catch(function(){ charge=false; });
   }
-  function cache(){ montre=false; document.body.classList.remove('en-or'); if(v) try{ v.pause(); }catch(e){} }
+  function cache(){ montre=false; document.body.classList.remove('en-or'); if(v) try{ v.pause(); v.playbackRate=1; v.currentTime=0; }catch(e){} }
   return function(n){
     if(n==null){ if(montre) cache(); return; }
     if(!v&&Math.min(screen.width,screen.height)<600) return; // téléphone : chiffres habituels, pas de film à télécharger
     prepare(); var par=document.getElementById('mcd-canvas');
-    if(par&&par.nextSibling!==v){ cache(); par.parentNode.insertBefore(v,par.nextSibling); }
+    if(par&&v.nextElementSibling!==par) par.parentNode.insertBefore(v,par); // juste AVANT les paillettes : sinon les deux se déplacent sans fin et le film se coupe
     if(n!=='go'&&n>10) return;
-    if(!v||v.readyState<2||v.error){ if(montre) cache(); return; }
-    var t=n==='go'?10.02:10-n;
-    if(!montre){ v.currentTime=t; montre=true; document.body.classList.add('en-or'); }
-    else if(Math.abs(v.currentTime-t)>(n==='go'?.12:.18)) v.currentTime=t;
-    if(v.paused) v.play().catch(cache);
+    if(v.error){ if(montre) cache(); return; }
+    var t=n==='go'?10.02:10-n, ecart;
+    if(!montre){ // départ : seulement si le film est prêt ; ensuite il reste affiché jusqu'au bout
+      if(v.readyState<3||v.seeking) return;
+      if(t>.3) v.currentTime=t;
+      montre=true; document.body.classList.add('en-or');
+    } else if(!v.seeking){ // petit retard : on accélère à peine, sans à-coup ; gros retard : on recale
+      ecart=t-v.currentTime;
+      if(Math.abs(ecart)>.7) v.currentTime=t+.05;
+      else { var r=Math.abs(ecart)<.06?1:Math.max(.8,Math.min(1.35,1+ecart)); if(Math.abs(v.playbackRate-r)>.01) v.playbackRate=r; }
+    }
+    if(v.paused) v.play().catch(function(){});
   };
 })();
 // Les paillettes (un seul dessin) passent sous la page sponsors, puis reviennent à leur place.
