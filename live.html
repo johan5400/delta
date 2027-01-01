@@ -951,6 +951,20 @@ body.light .chrono-val.go{color:#047A45!important;-webkit-text-fill-color:#047A4
     #sponsors-overlay.une-zone #sp-ov-clock{font-size:min(24cqw,20cqh)}
     #sponsors-overlay.une-zone #sp-ov-spotlight{width:86cqw;height:26cqh}
     #sponsors-overlay.une-zone .sp-name{font-size:min(12cqw,14cqh)}
+    /* décompte du matin : paillettes tout le long, DERRIÈRE ; un fond sombre flou garde les logos propres */
+    #sponsors-overlay>#mcd-canvas{z-index:0}
+    #sponsors-overlay.matin .sp-spot-lbl,#sponsors-overlay.matin .sp-strip-lbl{position:relative;z-index:2}
+    #sponsors-overlay.matin #sp-ov-spotlight::before{content:"";position:absolute;inset:-4vh -5vw;background:#040608;filter:blur(3vh);border-radius:6vh}
+    #sponsors-overlay.matin #sp-ov-strip{position:relative}
+    #sponsors-overlay.matin #sp-ov-strip::before{content:"";position:absolute;inset:-1.5vh 4vw;background:#040608;filter:blur(2vh);z-index:-1}
+    #sponsors-overlay #sp-ov-strip .sp-s{display:flex;align-items:center}
+    /* décompte du matin, 10 dernières secondes : gros chrono au milieu, tous les sponsors restent en bas */
+    #sponsors-overlay.matin-fin .sp-spot-wrap,#sponsors-overlay.matin-fin #sp-ov-sub,#sponsors-overlay.matin-fin #sp-ov-kicker{display:none}
+    #sponsors-overlay.matin-fin .sp-top{flex:1 1 auto;justify-content:center}
+    #sponsors-overlay.matin-fin #sp-ov-clock{font-size:min(30vw,52vh)}
+    #sponsors-overlay.matin-fin #sp-ov-clock.go{color:#1DFF9B;word-spacing:-.45em;position:relative;left:.067em}
+    #sponsors-overlay.matin #sp-ov-title{margin-right:-.3vw}#sponsors-overlay.matin .sp-spot-lbl{margin-right:-.4vw}#sponsors-overlay.matin .sp-strip-lbl{margin-right:-.35vw}
+    #sponsors-overlay.matin-fin #sp-ov-strip .sp-s{height:clamp(34px,9vh,96px)}
     #sponsors-overlay .sp-mini{font-family:'Bebas Neue',sans-serif;font-size:clamp(16px,2.8vw,30px);letter-spacing:.04em}
   </style>
   <div class="sp-wrap">
@@ -4409,17 +4423,21 @@ function _placeSponsors(ou){
   Object.keys(st).forEach(function(k){ if(ov.style[k]!==st[k]) ov.style[k]=st[k]; });
   ov.classList.toggle('une-zone',!!b);
 }
-// ★ DÉCOMPTE DU MATIN : même page sponsors que la coupure, jusqu'aux 10 dernières secondes (ensuite : gros chrono et GO).
+// ★ DÉCOMPTE DU MATIN : même page sponsors que la coupure, jusqu'au GO. 10 dernières secondes : gros chrono, les sponsors restent en bas.
 //   Aucun sponsor dans l'admin = écran de décompte habituel.
 var _spMatin=false;
+// Les paillettes (un seul dessin) passent sous la page sponsors, puis reviennent à leur place.
+function _paillettes(ou){ var c=document.getElementById('mcd-canvas'), x=ou==='mcd-stage'?document.getElementById(ou):document.querySelector('#sponsors-overlay>.sp-wrap'); if(c&&x&&c.nextElementSibling!==x) x.parentNode.insertBefore(c,x); }
 function sponsorsMatin(rem){
-  var voir=rem>10&&(LIVE_SPONSORS||[]).length>0;
-  if(!voir){ if(_spMatin){ _spMatin=false; hideSponsorsOverlay(); } return; }
-  _spMatin=true; if(!showSponsorsOverlay()){ _spMatin=false; return; } _placeSponsors('tout');
+  var go=rem==='go', voir=(go?_spMatin:rem>0)&&(LIVE_SPONSORS||[]).length>0;
+  if(!voir){ if(_spMatin){ _spMatin=false; document.getElementById('sponsors-overlay').classList.remove('matin','matin-fin'); hideSponsorsOverlay(); _paillettes('mcd-stage'); } return; }
+  _spMatin=true; if(!showSponsorsOverlay()){ _spMatin=false; return; } _placeSponsors('tout'); _paillettes(); document.getElementById('sponsors-overlay').classList.add('matin');
   function T(id,t){ var e=document.getElementById(id); if(e&&e.textContent!==t) e.textContent=t; }
   var m=Math.floor(rem/60), x=rem%60, c=document.getElementById('sp-ov-clock'), ov=document.getElementById('sponsors-overlay');
-  ov.classList.remove('resuming'); c.className=rem<=30?'warn':'';
-  T('sp-ov-clock',(m<10?'0':'')+m+':'+(x<10?'0':'')+x); T('sp-ov-title','DÉBUT DE JOURNÉE'); T('sp-ov-kicker','\u00a0'); T('sp-ov-sub','Premier départ au décompte');
+  ov.classList.remove('resuming'); ov.classList.toggle('matin-fin',go||rem<=10);
+  if(go){ c.className='go'; T('sp-ov-clock','GO !'); return; }
+  c.className=rem<=10?'hot':rem<=30?'warn':'';
+  T('sp-ov-clock',rem<=10?String(rem):(m<10?'0':'')+m+':'+(x<10?'0':'')+x); T('sp-ov-title','DÉBUT DE JOURNÉE'); T('sp-ov-kicker','\u00a0'); T('sp-ov-sub','Premier départ au décompte');
 }
 function updateSponsorsOverlay(){
   if(_spMatin) return;   // le décompte du matin tient la page
@@ -4912,7 +4930,7 @@ if(db){
   function _mcdPlayGoThenClose(){
     if(_mcdGoPlaying) return;
     _mcdGoPlaying=true;
-    clearInterval(_mcdIv); sponsorsMatin(0);
+    clearInterval(_mcdIv); sponsorsMatin('go');
     var el=document.getElementById('morning-cd');
     var val=document.getElementById('mcd-val');
     var sub=document.getElementById('mcd-sub');
@@ -4922,6 +4940,7 @@ if(db){
     if(sub) sub.textContent='C\'est parti !';
     _dh[1]=null;_dh[2]=null;
     setTimeout(function(){
+      sponsorsMatin(0);
       if(el)el.className='';
       try{ mcdParticles.stop(); }catch(e){}
       if(val){ val.className='mcd-val'; }
@@ -4940,7 +4959,7 @@ if(db){
     // Si morningCountdown n'est plus actif → si l'overlay était ouvert, on JOUE LE GO
     //   d'abord (puis fermeture) ; sinon on ferme directement.
     if(!d.active||!d.target){
-      sponsorsMatin(0);
+      if(!(el&&el.className==='on')) sponsorsMatin(0);
       if(el && el.className==='on'){ _mcdPlayGoThenClose(); }
       else { if(el)el.className=''; mcdParticles.stop(); _dh[1]=null;_dh[2]=null; scheduleRender(); }
       return;
