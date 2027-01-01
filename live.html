@@ -1525,7 +1525,8 @@ function getZoneClockState(zone){
   // 3. « GO ! » au départ : … 2 · 1 · GO ! · chrono. Le chrono, lui, court déjà (rien n'est décalé).
   //    a) l'inter-heat vient de finir et le départ du TK n'est pas encore arrivé ; b) 1re seconde du heat.
   var _go={val:'GO !',vcls:'go',lbl:'🚀 DÉPART',bcls:'clr-run'}, _n=now();
-  if(d&&d.h){
+  //    Pas au premier départ de la journée : le GO du décompte du matin vient d'être affiché en grand.
+  if(d&&d.h&&!(window._goMatin&&Math.abs(Date.now()-window._goMatin)<15000)){
     var _st=d.h.status||'pending', _dep=parseInt(d.h.startTimestamp,10)||0;
     if(_st==='live'&&_dep>0&&!d.h.premierDepart&&_n-_dep<1000&&_n-_dep>-1500) return _go;
     var _fin=ih?(ih.active?ih.target:ih.fin):0;
@@ -4919,7 +4920,7 @@ if(db){
   //   paillettes, très bref (~700 ms) PUIS bascule live immédiate. Pas de hold qui traîne.
   function _mcdPlayGoThenClose(){
     if(_mcdGoPlaying) return;
-    _mcdGoPlaying=true;
+    _mcdGoPlaying=true; window._goMatin=Date.now();
     clearInterval(_mcdIv); sponsorsMatin('go'); try{ decompteOr('go'); }catch(e){ document.body.classList.remove('en-or'); }
     var el=document.getElementById('morning-cd');
     var val=document.getElementById('mcd-val');
