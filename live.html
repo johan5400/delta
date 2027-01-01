@@ -4690,13 +4690,12 @@ if(db){
   var mcdParticles = (function(){
     var DEFAULT_LOGO_SRC = './assets/boxcrew-logo-glow-dark.png';
     var LOGO_SRC = DEFAULT_LOGO_SRC; // petit logo du haut (par défaut BOX CREW ; peut devenir un dataURL custom)
-    var MAX_PARTICLES = 4200;        // assez de paillettes pour remplir le chiffre
     var cv=null, ctx=null, revealImg=null;
     var DPR=Math.min(window.devicePixelRatio||1, 2);
     var W=0, H=0;
     var particles=[], raf=null, running=false, built=false;
     var _resizeTimer=null, _count=0;
-    var _curText='';   // texte actuellement formé par les paillettes ('' = nuage libre)
+
 
     function rand(a,b){ return a+Math.random()*(b-a); }
 
@@ -4716,76 +4715,36 @@ if(db){
       cv.style.width=cssW+'px'; cv.style.height=cssH+'px';
     }
 
-    // Crée le nuage de paillettes (positions de départ + errance individuelle). Chaque
-    //   particule a une cible (tx,ty) et un drapeau active : active → elle file sur sa
-    //   cible (forme le chiffre) ; sinon elle erre dans le nuage.
+    // ★ POUSSIÈRE D'OR (ambiance écran d'accueil de console) : une vague lente de grains lumineux,
+    //   des grains nets et fins au milieu, de gros grains flous devant, le tout à la dérive.
+    var NB=2300, _spr=null;
+    function gauss(){ return (Math.random()+Math.random()+Math.random()+Math.random()-2)*.87; }
+    function sprite(stops){
+      var c=document.createElement('canvas'); c.width=c.height=64; var x=c.getContext('2d'), g=x.createRadialGradient(32,32,0,32,32,32);
+      stops.forEach(function(s){ g.addColorStop(s[0],s[1]); }); x.fillStyle=g; x.fillRect(0,0,64,64); return c;
+    }
     function buildParticles(){
+      if(!_spr) _spr=[
+        sprite([[0,'rgba(255,250,232,1)'],[.16,'rgba(255,226,160,.95)'],[.34,'rgba(240,176,84,.32)'],[1,'rgba(200,130,40,0)']]),   // grain net
+        sprite([[0,'rgba(255,214,140,.55)'],[.55,'rgba(236,170,86,.42)'],[.8,'rgba(214,142,60,.16)'],[1,'rgba(190,120,40,0)']])      // grain flou
+      ];
       particles=[];
-      for(var i=0;i<MAX_PARTICLES;i++){
+      for(var i=0;i<NB;i++){
+        var flou=i<NB*.05, libre=!flou&&i<NB*.38, t=Math.pow(Math.random(),3.2);
         particles.push({
-          x:rand(0,W), y:rand(0,H),
-          tx:rand(0,W), ty:rand(0,H), active:false, set:0,
-          rx:rand(W*0.10,W*0.90), ry:rand(H*0.14,H*0.82),
-          ax:rand(W*0.08,W*0.22), ay:rand(H*0.06,H*0.18),
-          f1:rand(0.05,0.14), f2:rand(0.06,0.16), p1:rand(0,6.283), p2:rand(0,6.283),
-          sz:rand(1.6,3.0)*DPR, ph:rand(0,6.283), sp:rand(.5,1.3)
+          flou:flou, libre:libre, u:Math.random(), v:libre||flou?rand(-.5,.5):gauss(),
+          vit:flou?rand(.010,.020):rand(.004,.012),
+          sz:(flou?rand(9,26):rand(3,5.2)+t*10)*DPR, al:flou?rand(.12,.38):rand(.5,1),
+          a:rand(.004,.022), f:rand(.10,.35), p:rand(0,6.283), sp:rand(.5,1.7), ph:rand(0,6.283)
         });
       }
       _count=particles.length;
-    }
-
-    // Échantillonne un texte (chiffre ou 'GO') → points cibles sur une GRILLE RÉGULIÈRE.
-    //   Une grille (pas d'espacement constant) donne des PAILLETTES DISTINCTES bien
-    //   alignées qui dessinent le chiffre, au lieu d'une masse pleine qui bave.
-    //   Taille réduite + garde-fou largeur → le chiffre (et 'GO') tient ENTIER, jamais coupé.
-    function glyphPoints(text){
-      var c=document.createElement('canvas'); c.width=W; c.height=H;
-      var x=c.getContext('2d'); if(!x) return [];
-      x.clearRect(0,0,W,H);
-      x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle';
-      var fs=Math.min(H*0.40, W*0.34);
-      if(text.length>=2) fs=Math.min(H*0.34, (W*0.62)/text.length);
-      x.font='900 '+fs+'px system-ui, Arial, sans-serif';
-      // garde-fou largeur : le texte ne dépasse jamais 72% de la largeur (marge → jamais coupé)
-      var tw=x.measureText(text).width, maxw=W*0.72;
-      if(tw>maxw){ fs=fs*maxw/tw; x.font='900 '+fs+'px system-ui, Arial, sans-serif'; }
-      x.fillText(text, W/2, H*0.44);
-      var d;
-      try{ d=x.getImageData(0,0,W,H).data; }catch(e){ return []; }
-      // GRILLE régulière : un point tous les ~gap px s'il y a de l'encre dans la cellule.
-      //   gap plus grand = paillettes bien séparées (effet pointillé), pas de masse.
-      var pts=[], gap=Math.max(7, Math.round(8*DPR));
-      for(var yy=0; yy<H; yy+=gap){
-        for(var xx=0; xx<W; xx+=gap){
-          if(d[(yy*W+xx)*4+3]>110){
-            // grille STRICTE : pastilles parfaitement alignées → chiffre net
-            pts.push([ xx, yy ]);
-          }
-        }
-      }
-      return pts;
-    }
-
-    // Assigne les cibles : les premières particules forment le glyphe, le reste erre.
-    function retarget(text){
-      _curText = text || '';
-      if(!W||!H||!particles.length) return;
-      if(!_curText){ for(var k=0;k<particles.length;k++){ particles[k].active=false; } return; }
-      var pts=glyphPoints(_curText);
-      // mélange pour une pose organique
-      for(var i=particles.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=particles[i]; particles[i]=particles[j]; particles[j]=t; }
-      for(var n=0;n<particles.length;n++){
-        var p=particles[n];
-        if(n<pts.length){ p.tx=pts[n][0]; p.ty=pts[n][1]; p.active=true; }
-        else { p.active=false; }
-      }
     }
 
     function build(){
       if(!grab()) return false;
       resizeCanvas();
       buildParticles();
-      if(_curText) retarget(_curText);
       built=true;
       return true;
     }
@@ -4801,41 +4760,25 @@ if(db){
       raf=requestAnimationFrame(frame);
       if(!ctx){ return; }
       if(!built){ if(!build()){ return; } }
-      var tt=performance.now()*0.001;
-      ctx.clearRect(0,0,W,H);
-      // halo doré d'ambiance au centre
-      var intens = _curText ? 0.14 : 0.08;
-      var bg=ctx.createRadialGradient(W/2,H*0.46,0,W/2,H*0.46,Math.max(W,H)*0.55);
-      bg.addColorStop(0,'rgba(201,151,0,'+intens+')');
-      bg.addColorStop(0.6,'rgba(201,151,0,'+(intens*0.3)+')');
-      bg.addColorStop(1,'rgba(4,6,10,0)');
+      var tt=performance.now()*0.001, k=Math.max(1,Math.min(W,H*1.78)/(1920*DPR));
+      ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1; ctx.clearRect(0,0,W,H);
+      var bg=ctx.createRadialGradient(W*.5,H*.55,0,W*.5,H*.55,W*.6);
+      bg.addColorStop(0,'rgba(190,125,40,.13)'); bg.addColorStop(.55,'rgba(90,60,40,.05)'); bg.addColorStop(1,'rgba(4,6,10,0)');
       ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
-
-      // Dessin NORMAL (pas 'lighter') → chaque paillette reste un point doré DISTINCT,
-      //   le chiffre est net et ne bave pas en masse blanche.
+      ctx.globalCompositeOperation='lighter';
       for(var i=0;i<particles.length;i++){
-        var p=particles[i];
-        // formation RAPIDE (set monte vite) pour que le chiffre apparaisse franchement
-        if(p.active){ p.set=Math.min(1,p.set+0.09); } else { p.set=Math.max(0,p.set-0.10); }
-        var set=p.set;
-        var es=set*set*(3-2*set); // smoothstep
-        var rx=p.rx + Math.cos(tt*p.f1+p.p1)*p.ax*(1-es);
-        var ry=p.ry + Math.sin(tt*p.f2+p.p2)*p.ay*(1-es);
-        var mx=rx + (p.tx-rx)*es;
-        var my=ry + (p.ty-ry)*es;
-        var jamp=5*DPR*(1-es);
-        mx+=Math.cos(tt*p.sp+p.ph)*jamp; my+=Math.sin(tt*p.sp+p.ph*1.3)*jamp;
-        var lerp=0.18 + es*0.5;
-        p.x+=(mx-p.x)*lerp; p.y+=(my-p.y)*lerp;
-        // Paillette dorée. Formée (set→1) : taille FIXE identique pour toutes → pastilles
-        //   régulières et chiffre net. Nuage de fond (set→0) : paillettes bien visibles
-        //   (plus grosses et lumineuses qu'avant) pour animer l'écran avant les 10 s.
-        var al, sz;
-        if(set>0.15){ al=0.80+set*0.20; sz=2.0*DPR; }
-        else        { al=0.45+0.25*Math.abs(Math.sin(tt*p.sp+p.ph)); sz=1.5*DPR; } // scintille
-        ctx.fillStyle='rgba(255,'+Math.round(205+set*30)+',75,'+al.toFixed(3)+')';
-        ctx.beginPath(); ctx.arc(p.x,p.y,sz,0,6.283); ctx.fill();
+        var p=particles[i], u=(p.u+tt*p.vit)%1, y;
+        if(p.libre||p.flou) y=.5+p.v*1.1;
+        else {
+          var onde=.55-.17*Math.sin(u*5.2+tt*.13)+.06*Math.sin(u*11-tt*.19), larg=.055+.10*(.5+.5*Math.sin(u*6.1-tt*.16+1));
+          y=onde+p.v*larg;
+        }
+        var x=(u*1.1-.05+Math.cos(tt*p.f+p.p)*p.a)*W; y=(y+Math.sin(tt*p.f*.9+p.p*1.7)*p.a*1.6)*H;
+        var sc=.5+.5*Math.sin(tt*p.sp+p.ph); if(!p.flou) sc=.4+.6*sc*sc;
+        ctx.globalAlpha=p.al*(p.flou?.6+.4*sc:sc)*Math.min(1,u*12,(1-u)*12);
+        var z=p.sz*k*(p.flou?2:1.5); ctx.drawImage(_spr[p.flou?1:0],x-z/2,y-z/2,z,z);
       }
+      ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
     }
 
     // chargement du petit logo du haut (détouré auto à l'upload → jamais de pavé)
@@ -4857,13 +4800,12 @@ if(db){
       },
       // Arrête la boucle à la fermeture (zéro CPU quand fermé).
       stop:function(){
-        running=false; _curText='';
+        running=false;
         if(raf){ cancelAnimationFrame(raf); raf=null; }
         window.removeEventListener('resize', onResize);
         if(ctx && W && H){ try{ ctx.clearRect(0,0,W,H); }catch(e){} }
       },
-      // Fait former un texte par les paillettes ('10','9',…,'GO' ; '' = nuage libre).
-      setDigit:function(text){ retarget(text==null?'':String(text)); },
+
       // Change la source du PETIT logo du haut (dataURL custom ou retour au défaut).
       setLogoSrc:function(src){
         var next=(typeof src==='string' && src) ? src : DEFAULT_LOGO_SRC;
@@ -4874,8 +4816,7 @@ if(db){
       },
       // Pour le test.
       count:function(){ return _count; },
-      srcNow:function(){ return LOGO_SRC; },
-      curText:function(){ return _curText; }
+      srcNow:function(){ return LOGO_SRC; }
     };
   })();
 
@@ -5002,7 +4943,6 @@ if(db){
     //   · Chrono numérique COLORÉ (vrais chiffres lisibles) pendant TOUT le décompte.
     //   · Paillettes dorées en NUAGE de fond (scintillant) du début à la fin.
     //   · 0 : « GO ! » bref (départ au signal) puis bascule live immédiate.
-    var _cloudSet=false;      // les paillettes sont mises en nuage une seule fois
     function tick(){
       var rem=Math.max(0,Math.ceil((d.target-now())/1000));
       setReveal();
@@ -5012,7 +4952,6 @@ if(db){
         return;
       }
       // paillettes en fond permanent (jamais de chiffres formés par les paillettes)
-      if(!_cloudSet){ try{ mcdParticles.setDigit(''); }catch(e){} _cloudSet=true; }
       // chrono numérique coloré, visible tout du long
       if(val){
         var m=Math.floor(rem/60),ss=rem%60;
