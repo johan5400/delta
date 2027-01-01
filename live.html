@@ -4452,6 +4452,7 @@ var decompteOr=(function(){
   function cache(){ montre=false; document.body.classList.remove('en-or'); if(v) try{ v.pause(); }catch(e){} }
   return function(n){
     if(n==null){ if(montre) cache(); return; }
+    if(!v&&Math.min(screen.width,screen.height)<600) return; // téléphone : chiffres habituels, pas de film à télécharger
     prepare(); var par=document.getElementById('mcd-canvas');
     if(par&&par.nextSibling!==v){ cache(); par.parentNode.insertBefore(v,par.nextSibling); }
     if(n!=='go'&&n>10) return;

@@ -25,7 +25,6 @@ const CORE_FILES_TO_CACHE = [
   './habillage.css',
   './habillage.js',
   './assets/icones.woff2',
-  './assets/decompte-or.mp4',
   './assets/accueil-salle.webp',
   './assets/vue-rack.webp',
   './assets/vue-barres.webp',
