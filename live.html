@@ -4456,9 +4456,9 @@ var decompteOr=(function(){
     if(t>.3) v.currentTime=t;
     montre=true; document.body.classList.add('en-or'); v.play().catch(function(){});
   }
+  setTimeout(prepare,4000);   // chargé dès l'ouverture du live (jamais ouvert sur un téléphone) : prêt même pour un décompte d'1 min
   return function(n){
     if(n==null){ if(montre||depart) cache(); return; }
-    if(!v&&Math.min(screen.width,screen.height)<600) return; // téléphone : chiffres habituels, pas de film à télécharger
     prepare(); var par=document.getElementById('mcd-canvas');
     if(par&&v.nextElementSibling!==par) par.parentNode.insertBefore(v,par); // juste AVANT les paillettes : sinon les deux se déplacent sans fin et le film se coupe
     // départ programmé pile à 10 s : le film n'a ensuite presque plus besoin d'être recalé
