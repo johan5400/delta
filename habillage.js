@@ -5,7 +5,7 @@ var COUL={g0:'#66727f',g1:'#2F6FE0',g2:'#16906A',g3:'#B9770E',g4:'#CC3B50'};   /
 var EMO=/[\u2300-\u27BF\u2B00-\u2BFF]|\p{Extended_Pictographic}/u;
 var MOT={'Imprimer scorecards de ce WOD':'Imprimer','Configurer les tiebreaks':'Tiebreak','Dupliquer':'Dupliquer','Supprimer':'Supprimer','Éditer en détail':'Modifier','Ouvrir la fiche du bénévole':'Fiche complète','Inverser':'Échanger','Retirer du live':'Retirer','Monter':'Monter','Descendre':'Descendre','Qui a modifié ce score ?':'Historique'};
 var DES={'🔄':'Actualiser','✓':'Présent','⏰':'Retard','✗':'Absent','🗑':'Supprimer','⧉':'Dupliquer','✏':'Modifier','✏️':'Modifier'};
-var HORS='.acc-hero,.acc-steps,.acc-jx,.bande,#build,#guide,#trophees,.an-vues,script,style,option,svg,canvas,iframe';
+var HORS='#ben-modal,#ben-modal *,.acc-hero,.acc-steps,.acc-jx,.bande,#build,#guide,#trophees,.an-vues,script,style,option,svg,canvas,iframe';
 var T='g0', OBS=null, attente=new Set(), prevu=0;
 function H(c){var m=(c||'').match(/[\d.]+/g);if(!m)return{a:0,l:0,s:0,h:0,d:0};var r=m[0]/255,g=m[1]/255,b=m[2]/255,a=m[3]===undefined?1:+m[3],M=Math.max(r,g,b),n=Math.min(r,g,b),d=M-n,l=(M+n)/2,h=0;if(d)h=M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4;return{h:h*60,s:d?d/(1-Math.abs(2*l-1)):0,l:l,a:a,d:d};}
 function nom(t){return t.replace(/[^\p{L} ]/gu,'').trim();}

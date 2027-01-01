@@ -1944,8 +1944,16 @@ function checkPassword(){
 
   <!-- ══════════ TABLEAU DE BORD 2 COLONNES ══════════ -->
   <style>.ben-row-dispo{font-size:12.5px;line-height:1.5;color:#33475B;width:150px;flex-shrink:0}@media (max-width:1100px){.ben-row-dispo{display:none}}
-  #ben-modal [id^="ben-tab-"]{position:relative}#ben-modal [id^="ben-tab-"][aria-current="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:#FF6A13}
-  #ben-modal label:has(input[name^="dispo-j"]:checked),#ben-modal label:has(input[name^="dispo-j"]:checked)>*{background:#fff!important}#ben-modal label:has(input[name^="dispo-j"]:checked){outline:4px solid #FF6A13!important;outline-offset:-2px;border-radius:11px}</style>
+  #ben-modal [id^="ben-tab-"]{font-size:13px!important}#ben-modal [id^="ben-tab-"][aria-current="true"]{box-shadow:inset 0 -3px 0 currentColor}
+  #ben-modal .form-group label{font-family:inherit!important;font-size:12.5px!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;color:#1E3A5F!important}
+  #ben-modal .form-group input:not([type=range]):not([type=checkbox]),#ben-modal .form-group select{background:#F4F8FF!important;border:1.5px solid #BBD3F2!important;font-size:14px!important}
+  #ben-modal #ben-info-qr{background:#EFFBF3!important;border:2px solid #8FD3A6!important}#ben-info-qr b{color:#14683A!important}
+  #ben-modal label:has(input[name^="dispo-j"]:checked),#ben-modal label:has(input[name^="dispo-j"]:checked)>*{background:#DDF5E5!important}
+  #ben-modal label:has(input[name^="dispo-j"]:checked){outline:4px solid #1E9E5A!important;outline-offset:-2px;border-radius:11px}
+  #ben-modal label:has(input[value="Matin"]:checked),#ben-modal label:has(input[value="Matin"]:checked)>*{background:#FFF3CF!important}#ben-modal label:has(input[value="Matin"]:checked){outline-color:#E0A100!important}
+  #ben-modal label:has(input[value="Après-Midi"]:checked),#ben-modal label:has(input[value="Après-Midi"]:checked)>*{background:#FFE7D6!important}#ben-modal label:has(input[value="Après-Midi"]:checked){outline-color:#FF6A13!important}
+  #ben-modal label:has(input[value="absent"]:checked),#ben-modal label:has(input[value="absent"]:checked)>*{background:#FDE1E1!important}#ben-modal label:has(input[value="absent"]:checked){outline-color:#D64545!important}
+  .ben-row-dispo b.journée{color:#14753F!important}.ben-row-dispo b.matin{color:#8F6400!important}.ben-row-dispo b.après-midi{color:#B84300!important}.ben-row-dispo b.absent{color:#C02626!important}</style>
   <div class="ben-dashboard" style="display:grid;grid-template-columns:minmax(330px,35%) 1fr;gap:18px;align-items:start;margin-bottom:18px;">
 
     <!-- ───────── COLONNE GAUCHE : ajout rapide + import + liste ───────── -->
@@ -9184,7 +9192,7 @@ function renderBenList(){
         +'</div>'
         +'<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:3px;">'+badges+'</div>'
       +'</div>'
-      +'<div class="ben-row-dispo">'+[1,2].map(function(n){ var v=b['slotJ'+n]; return 'Jour '+n+' : <b>'+(!v||v==='absent'?'absent':escBen(String(v).toLowerCase()))+'</b>'; }).join('<br>')+'</div>'
+      +'<div class="ben-row-dispo">'+[1,2].map(function(n){ var v=b['slotJ'+n]; v=!v||v==='absent'?'absent':escBen(String(v).toLowerCase()); return 'Jour '+n+' : <b class="'+v+'">'+v+'</b>'; }).join('<br>')+'</div>'
       +'<span class="ben-row-q" style="font-size:12px;font-weight:900;color:'+qColor+';font-family:monospace;flex-shrink:0;" title="Qualification">'+(parseInt(b.qualif,10)||0)+'</span>'
       +'<div class="ben-row-actions" style="display:flex;gap:3px;flex-shrink:0;">'
         +'<button onclick="event.stopPropagation();duplicateBen('+b.id+')" title="Dupliquer" style="width:30px;height:30px;border-radius:7px;background:#fff;border:1px solid var(--brd2);color:#1565C0;cursor:pointer;font-size:13px;line-height:1;font-weight:900;">⧉</button>'
