@@ -953,7 +953,7 @@ body.light .chrono-val.go{color:#047A45!important;-webkit-text-fill-color:#047A4
     #sponsors-overlay.une-zone .sp-name{font-size:min(12cqw,14cqh)}
     /* décompte du matin : paillettes tout le long, DERRIÈRE ; un fond sombre flou garde les logos propres */
     #sponsors-overlay>#mcd-canvas{z-index:0}
-    #or-video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;pointer-events:none;opacity:0;transition:opacity .2s}body.en-or #or-video{opacity:1}body.en-or #mcd-canvas{visibility:hidden}#sponsors-overlay>#or-video{z-index:0}
+    #or-video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;pointer-events:none;opacity:0;transition:opacity .2s}body.en-or #or-video{opacity:1}body.en-or #mcd-canvas{display:none}body.en-or #or-video{will-change:transform;transform:translateZ(0)}body.en-or #sponsors-overlay.matin #sp-ov-strip::before{filter:none;inset:-3vh -100vw -20vh;background:linear-gradient(rgba(4,6,8,0),rgba(4,6,8,.94) 4vh)}#sponsors-overlay>#or-video{z-index:0}
     body.en-or #sponsors-overlay.matin-fin #sp-ov-title,body.en-or #morning-cd>div:not(.mcd-stage):not(.mcd-val){display:none}
     body.en-or #sponsors-overlay.matin-fin #sp-ov-clock,body.en-or .mcd-val{color:transparent!important;text-shadow:none!important;animation:none!important}
     #sponsors-overlay.matin .sp-spot-lbl,#sponsors-overlay.matin .sp-strip-lbl{position:relative;z-index:2}
@@ -4443,29 +4443,33 @@ var _spMatin=false;
 //   Le film passe DERRIÈRE les sponsors du bas et reste calé sur la vraie heure. Pas encore chargé ou illisible = chiffres habituels.
 //   decompteOr(secondes restantes, avec décimales | 'go' | null = arrêt)
 var decompteOr=(function(){
-  var v=null,charge=false,montre=false;
+  var v=null,charge=false,montre=false,depart=null,corrige=false;
   function prepare(){
     if(charge) return; charge=true;
     v=document.createElement('video'); v.id='or-video'; v.muted=true; v.playsInline=true; v.preload='auto'; v.setAttribute('muted',''); v.setAttribute('aria-hidden','true');
     fetch('assets/decompte-or.mp4').then(function(r){ if(!r.ok) throw 0; return r.blob(); }).then(function(b){ v.src=URL.createObjectURL(b); v.load(); }).catch(function(){ charge=false; });
   }
-  function cache(){ montre=false; document.body.classList.remove('en-or'); if(v) try{ v.pause(); v.playbackRate=1; v.currentTime=0; }catch(e){} }
+  function cache(){ montre=false; corrige=false; clearTimeout(depart); depart=null; document.body.classList.remove('en-or'); if(v) try{ v.pause(); v.playbackRate=1; v.currentTime=0; }catch(e){} }
+  function lance(t){ // seulement si le film est prêt ; ensuite il reste affiché jusqu'au bout
+    if(montre||v.error||v.readyState<3||v.seeking) return;
+    if(t>.3) v.currentTime=t;
+    montre=true; document.body.classList.add('en-or'); v.play().catch(function(){});
+  }
   return function(n){
-    if(n==null){ if(montre) cache(); return; }
+    if(n==null){ if(montre||depart) cache(); return; }
     if(!v&&Math.min(screen.width,screen.height)<600) return; // téléphone : chiffres habituels, pas de film à télécharger
     prepare(); var par=document.getElementById('mcd-canvas');
     if(par&&v.nextElementSibling!==par) par.parentNode.insertBefore(v,par); // juste AVANT les paillettes : sinon les deux se déplacent sans fin et le film se coupe
-    if(n!=='go'&&n>10) return;
+    // départ programmé pile à 10 s : le film n'a ensuite presque plus besoin d'être recalé
+    if(n!=='go'&&n>10){ if(n<11&&!depart&&!montre) depart=setTimeout(function(){ depart=null; lance(0); },(n-10)*1000); return; }
     if(v.error){ if(montre) cache(); return; }
-    var t=n==='go'?10.02:10-n, ecart;
-    if(!montre){ // départ : seulement si le film est prêt ; ensuite il reste affiché jusqu'au bout
-      if(v.readyState<3||v.seeking) return;
-      if(t>.3) v.currentTime=t;
-      montre=true; document.body.classList.add('en-or');
-    } else if(!v.seeking){ // petit retard : on accélère à peine, sans à-coup ; gros retard : on recale
-      ecart=t-v.currentTime;
-      if(Math.abs(ecart)>.7) v.currentTime=t+.05;
-      else { var r=Math.abs(ecart)<.06?1:Math.max(.8,Math.min(1.35,1+ecart)); if(Math.abs(v.playbackRate-r)>.01) v.playbackRate=r; }
+    var t=n==='go'?10.02:10-n;
+    if(!montre){ if(!depart) lance(t); return; }
+    if(!v.seeking){ // on ne touche à rien sous 0,3 s d'écart : chaque réglage de vitesse fait un petit à-coup
+      var ecart=t-v.currentTime, e=Math.abs(ecart);
+      if(e>1) v.currentTime=t+.05;
+      else if(e>.3&&!corrige){ corrige=true; v.playbackRate=ecart>0?1.15:.88; }
+      else if(e<.06&&corrige){ corrige=false; v.playbackRate=1; }
     }
     if(v.paused) v.play().catch(function(){});
   };
@@ -4794,6 +4798,7 @@ if(db){
       raf=requestAnimationFrame(frame);
       if(!ctx){ return; }
       if(!built){ if(!build()){ return; } }
+      if(document.body.classList.contains('en-or')) return; // le film 3D est devant : on ne dessine rien, le PC souffle
       var tt=performance.now()*0.001, k=Math.max(1,Math.min(W,H*1.78)/(1920*DPR));
       ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1; ctx.clearRect(0,0,W,H);
       var bg=ctx.createRadialGradient(W*.5,H*.55,0,W*.5,H*.55,W*.6);
