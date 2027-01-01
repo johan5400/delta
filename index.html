@@ -10371,6 +10371,16 @@ function getPlanningQrBenevoles(){
   return (BENEVOLES||[]).filter(function(b){ return !b.isAthlete; });
 }
 
+// QR code visible dès l'onglet Infos (juge ou speaker ; un head judge n'en a pas)
+function renderBenInfoQR(ben){
+  var box=document.getElementById('ben-info-qr'); if(!box) return;
+  var speaker=!!ben&&!isJudgeQrRole(ben)&&isSpeakerQrRole(ben), ok=!!ben&&!isHeadJudge(ben)&&(speaker||isJudgeQrRole(ben));
+  box.style.display=ok?'flex':'none'; box.innerHTML=''; if(!ok) return;
+  var url=location.href.split('#')[0].split('?')[0].split('/').slice(0,-1).join('/')+'/'+(speaker?'speaker.html':'entry.html?id='+encodeURIComponent(ben.id));
+  box.style.cssText='display:flex;align-items:center;gap:16px;border:1.5px solid #DCE3EE;border-radius:10px;padding:10px 14px;margin-bottom:14px';
+  box.innerHTML='<img alt="QR code de '+escHtml((ben.prenom||'')+' '+(ben.nom||''))+'" width="120" height="120" style="display:block;border-radius:6px;flex-shrink:0" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&color=0D1B2A&bgcolor=FFFFFF&margin=12&ecc=L&data='+encodeURIComponent(url)+'">'
+    +'<div style="font-size:14px;line-height:1.5;color:#33475B"><b style="font-size:16px;color:#11181F">Son QR code</b><br>'+(speaker?'Il le scanne pour ouvrir l’écran speaker.':'Il le scanne pour ouvrir son appli juge.')+'</div>';
+}
 function renderBenQRPane(){
   var pane=document.getElementById('ben-qr-content');
   if(!pane)return;
@@ -10911,6 +10921,7 @@ function openAddBen(){
   var hiddenId=document.getElementById("m-ben-id");
   if(hiddenId) hiddenId.value="";
   var _mt=document.getElementById("modal-title");if(_mt)_mt.textContent="Nouveau bénévole";
+  renderBenInfoQR(null);
   // Remplir select station préférée
   var mp2=document.getElementById("m-pref-station");
   if(mp2){mp2.innerHTML='<option value="">Aucune</option>';(STATIONS||[]).forEach(function(s){mp2.innerHTML+='<option value="'+s.name+'">'+s.name+'</option>';});}
@@ -10967,6 +10978,7 @@ function editBen(id){
     if(hjZoneEl) hjZoneEl.value=(b.hjZone!=null&&b.hjZone!==""?String(b.hjZone):(b.zoneAssign!=null&&b.zoneAssign!==""?String(b.zoneAssign):"1"));
     if(typeof toggleHjZone==="function") toggleHjZone();
     updQLabel();
+    renderBenInfoQR(b);
     // Dispos J1/J2
     var _sj1=b.slotJ1||(b.jours==="2"?"absent":(b.slot||"Journée"));
     var _sj2=b.slotJ2||(b.jours==="1"?"absent":(b.slot||"Journée"));
@@ -33873,6 +33885,7 @@ function printClassementPDF(){
     <!-- ONGLET INFOS -->
     <div id="ben-pane-info" style="padding:16px 18px;overflow-y:auto;flex:1">
       <input id="m-ben-id" type="hidden" value="">
+      <div id="ben-info-qr" style="display:none"></div>
       <div class="form-row">
         <div class="form-group"><label>Prénom *</label><input id="m-prenom"></div>
         <div class="form-group"><label>Nom *</label><input id="m-nom"></div>
