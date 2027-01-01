@@ -217,7 +217,7 @@ var _allHeats={},_dayFilter=null,_catFilter='all',_searchTerm='',_cats={};
     if(!db) return;
     db.ref('system/config').once('value').then(function(snap){
       try{
-        var cfg=snap.val()||{}; var nom=cfg.eventNom;
+        var cfg=snap.val()||{}; var nom=cfg.eventNom; _retientDates(cfg);
         if(!nom || typeof nom!=='string') return;
         nom=nom.trim(); if(!nom) return;
         var h=document.getElementById('hdr-ev-name'); if(h) h.textContent=nom;
@@ -267,6 +267,7 @@ function _fmtDelta(mins){                // "~23 min", "~1 h 05", "<1 min"
   mins=Math.round(mins);
   if(mins<=0) return 'maintenant';
   if(mins<60) return '~'+mins+' min';
+  if(mins>=1440){ var _j=Math.round(mins/1440); return _j+' jour'+(_j>1?'s':''); }
   var h=Math.floor(mins/60),mn=mins%60;
   return '~'+h+' h'+(mn>0?' '+(mn<10?'0':'')+mn:'');
 }
@@ -283,7 +284,22 @@ function _planningDays(){
 //   - sinon (tout est passé pour l'heure courante) → le dernier jour.
 //   Évite de marquer tous les heats du J1 comme "terminés" si on ouvre la page le matin du J2
 //   (chaque jour est évalué contre la même heure du téléphone, qui est l'heure du jour réel).
+// ★ Vraies dates de la compétition (Config de l'admin, déjà lues avec le nom) : deux jours avant, rien n'est
+//   « en cours » ni « terminé ». Sans date remplie, on garde l'ancien calcul à l'heure seule.
+var _dates=null; try{ _dates=JSON.parse(localStorage.getItem('bc_dates_v1')||'null'); }catch(e){}
+function _retientDates(cfg){
+  var ok=function(x){ return /^\d{4}-\d\d-\d\d$/.test(String(x||''))?String(x):''; }, d={a:ok(cfg.eventDate1),b:ok(cfg.eventDate2)}, av=JSON.stringify(_dates);
+  _dates=d; try{ localStorage.setItem('bc_dates_v1',JSON.stringify(d)); }catch(e){}
+  if(av!==JSON.stringify(d)&&typeof _allHeats!=='undefined'&&Object.keys(_allHeats||{}).length) render();
+}
+function _jourReel(){
+  if(!_dates||!_dates.a) return null;
+  var n=new Date(_nowMs()), j=function(t){ var x=t.split('-'); return Date.UTC(+x[0],x[1]-1,+x[2])/864e5; }, auj=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())/864e5;
+  if(_dates.b&&j(_dates.b)>j(_dates.a)&&auj>=j(_dates.b)) return 2+auj-j(_dates.b);
+  return 1+auj-j(_dates.a);
+}
 function _liveDayContext(){
+  var _jr=_jourReel(); if(_jr!=null) return _jr;
   var now=nowMinuteOfDay(), days=_planningDays();
   if(!days.length) return null;
   var liveDay=null, nextDay=null;
@@ -652,7 +668,7 @@ function _myPassages(){
 }
 // Minute "absolue" sur l'axe multi-jours : (jour-1)*1440 + minute. Permet de comparer des
 // passages de jours différents à l'heure courante du jour-contexte pertinent.
-function _absMin(jour, minOfDay, ctxDay){ return ((jour-(ctxDay||jour)))*1440 + minOfDay; }
+function _absMin(jour, minOfDay, ctxDay){ return (jour-(ctxDay==null?jour:ctxDay))*1440 + minOfDay; }
 function _renderBanner(){
   var el=document.getElementById('nextBanner'); if(!el) return;
   // pas d'équipe choisie → petite invitation (le badge EN COURS de la grille suffit).
@@ -706,7 +722,7 @@ function _renderBanner(){
         +'<span class="nb-at">(départ à '+fmtMin(nextP.startMin)+')</span>';
     } else {
       kicker='⏱️ Prochain passage';
-      countInner='<span class="nb-count" id="nbCount">'+_fmtDelta(delta)+'<span class="nb-unit">restantes</span></span>'
+      countInner='<span class="nb-count" id="nbCount">'+_fmtDelta(delta)+'<span class="nb-unit">avant ton passage</span></span>'
         +'<span class="nb-at">(à '+fmtMin(nextP.startMin)+')</span>';
     }
     el.innerHTML='<div class="nb-card nb-soon"><div class="nb-kicker">'+kicker+'</div>'
@@ -834,6 +850,21 @@ function render(){
   if(_searchTerm){var fh=content.querySelector('.lane.hit');if(fh)fh.scrollIntoView({behavior:'smooth',block:'center'});}
 }
 loadPlanning();
+// Téléphone rallumé : on vérifie si l'organisateur a republié (quelques octets), au plus une fois par minute.
+document.addEventListener('visibilitychange',function(){ if(!document.hidden&&Date.now()-_verif>60000) loadPlanning(); });
 </script>
+<!-- Un seul QR code : deux boutons pour passer des horaires au classement (téléphone) -->
+<style>
+.onglets{display:none}
+@media (max-width:760px){
+  body{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
+  .onglets{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#0A1017;border-top:1px solid #2B3949}
+  .onglets a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;background:#18222E;color:#E6EEF6;text-decoration:none;font:700 16px 'Plus Jakarta Sans','Inter',system-ui,sans-serif}
+  .onglets a[aria-current]{background:#FF6A1A;color:#1E0B00}
+  .onglets a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+}
+@media print{.onglets{display:none!important}}
+</style>
+<nav class="onglets" aria-label="Pages"><a href="./planning.html" aria-current="page">Horaires</a><a href="./classement.html">Classement</a></nav>
 </body>
 </html>

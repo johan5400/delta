@@ -286,7 +286,7 @@ td.mine-cell{
   .wl{display:grid;grid-template-columns:1fr auto auto;column-gap:12px;row-gap:3px;padding:11px 0;border-top:1px solid #2F3E4F;font-size:15px;align-items:baseline}
   .wn{grid-column:1/-1;font-size:13px;font-weight:600;color:#A9BACB}.ws{font-weight:800;color:#fff}.ws em{font-style:normal;font-size:12px;color:#FFB84D}
   .wr{font-weight:700;color:#fff}.wp{font-weight:700;color:#fff;min-width:60px;text-align:right}
-  .wl.att{grid-template-columns:1fr auto}.wl.att .wn{grid-column:auto}.wa{font-size:13px;color:#8FA2B5}
+  .wl.att{grid-template-columns:1fr auto}.wl.att .wn{grid-column:auto}.wa{font-size:14px;font-weight:500;color:#A9BACB;white-space:nowrap}.wa b{font-size:17px;font-weight:800;color:#FFB84D;font-variant-numeric:tabular-nums}
   .eqc.srch-dim{display:none}.eqc.srch-hit{outline:3px solid #FF6A1A;outline-offset:-3px}
   @media (prefers-reduced-motion:reduce){.ch{transition:none}}
 }
@@ -1063,6 +1063,29 @@ function renderWodNav(names){
 }
 
 /* ═══ TÉLÉPHONE : une carte par équipe ; on touche la carte pour voir ses WODs ═══ */
+/* Heure de passage à la place de « à venir ». Même planning que la page des horaires (et même mémoire du
+   téléphone) : lu une seule fois par publication, puis plus rien tant que planning_public/v ne change pas. */
+var _heures={}, _heuresV=null, _heuresJ=1, _heuresOcc=false;
+function _cleH(eq,w){ return String(eq||'').trim()+'|'+String(w||'').trim(); }
+function _metHeures(hs,v){
+  var m={}, js={};
+  Object.keys(hs||{}).forEach(function(k){ var h=hs[k]; if(!h) return;
+    var ho=h.ho||h.horaires||{}, id=h.wid||h.wodId||(h.wodInfo&&h.wodInfo.id), x=(id!=null&&ho[id])||ho[Object.keys(ho)[0]]||{};
+    var d=parseInt(h.estimatedStartMin!=null?h.estimatedStartMin:h.es!=null?h.es:x.debut,10), w=h.w||h.wodNom||(h.wodInfo&&h.wodInfo.nom), j=parseInt(h.j||h.catJour||h.jour,10)||1, L=h.ln||h.lanes||{};
+    if(!isFinite(d)) return; js[j]=1;
+    Object.keys(L).forEach(function(n){ var l=L[n], t=l&&(l.t||l.teamName); if(t) m[_cleH(t,w)]=[j,d]; }); });
+  _heures=m; _heuresV=String(v); _heuresJ=Object.keys(js).length;
+}
+function chargeHeures(v){
+  if(v==null||_heuresOcc||_heuresV===String(v)) return;
+  try{ var c=JSON.parse(localStorage.getItem('boxcrew_planning_cache_v1')||'null'); if(c&&String(c.v)===String(v)&&c.h){ _metHeures(c.h,v); if(Object.keys(_heures).length){ render(); return; } } }catch(e){}
+  try{ var c2=JSON.parse(localStorage.getItem('bc_heures_v1')||'null'); if(c2&&String(c2.v)===String(v)){ _heures=c2.m||{}; _heuresJ=c2.j||1; _heuresV=String(v); render(); return; } }catch(e){}
+  _heuresOcc=true;
+  db.ref('planning_public/heats').once('value').then(function(s){ _heuresOcc=false; _metHeures(s.val(),v);
+    try{ localStorage.setItem('bc_heures_v1',JSON.stringify({v:v,m:_heures,j:_heuresJ})); }catch(e){} render(); }).catch(function(){ _heuresOcc=false; });
+}
+function heureDe(eq,w){ var h=_heures[_cleH(eq,w)]; if(!h) return 'à venir';
+  var t=String(Math.floor(h[1]/60)).padStart(2,'0')+':'+String(h[1]%60).padStart(2,'0'); return (_heuresJ>1?'Jour '+h[0]+', ':'')+'<b>'+t+'</b>'; }
 function _ordre(l){ return l.slice().sort(function(a,b){ return String(a).trim().localeCompare(String(b).trim(),'fr',{numeric:true}); }); }
 function carteWod(catName,wodName){
   var rk=rankWod(catName,wodName,SEL_ZONE), par={}, prec=null, j=rk.filter(function(x){return x.sc&&x.sc.judgeOk;}).length;
@@ -1072,7 +1095,7 @@ function carteWod(catName,wodName){
     var ok=x.sc&&x.sc.judgeOk, eg=prec&&ok&&prec.x.val===x.val&&JSON.stringify(tbArrCl(prec.x.sc))===JSON.stringify(tbArrCl(x.sc)), g=ok?(eg?prec.g:i+1):0, t=par[x.teamName];
     if(ok) prec={x:x,g:g};
     h+='<div class="eqc'+(g&&g<4?' p'+g:'')+'" data-team="'+escA(x.teamName)+'"><div class="eql">'+(g?'<span class="rg">'+g+'</span>':'')+'<span class="eqn">'+escH(x.teamName)+(ok?'<small>'+((t&&t.points||{})[wodName]||0)+' pts</small>':'')+'</span>'
-      +(ok?'<span class="pt"><b>'+escH(scoreDisplay(x.sc,x.wod||{},x.h,x.heat))+'</b></span>':'<span class="wa">à venir</span>')+'</div></div>';
+      +(ok?'<span class="pt"><b>'+escH(scoreDisplay(x.sc,x.wod||{},x.h,x.heat))+'</b></span>':'<span class="wa">'+heureDe(x.teamName,wodName)+'</span>')+'</div></div>';
   });
   return h+'</div>';
 }
@@ -1093,7 +1116,7 @@ function cartesTel(catName,wodNames,wodMap,teamData,teamOrder,totalRes,validated
       var x=teamData[n]&&teamData[n][w], ok=x&&x.sc&&x.sc.judgeOk, wod=(x&&x.wod)||wodMap[w]||{};
       var tc=ok&&(String(wod.wodFormat||wod.type||'').toLowerCase()==='fortime'||wod.scoreFinale==='time')&&!x.sc.finalTime&&x.sc.reps>0;
       h+='<div class="wl'+(ok?'':' att')+'"><span class="wn">'+escH(String(w).trim())+'</span>'
-        +(ok?'<span class="ws">'+escH(scoreDisplay(x.sc,wod,x.h,x.heat))+(tc?' <em>TC</em>':'')+'</span><span class="wr">'+x.rank+(x.rank===1?'er':'e')+'</span><span class="wp">'+((t.points||{})[w]||0)+' pts</span>':'<span class="wa">à venir</span>')+'</div>';
+        +(ok?'<span class="ws">'+escH(scoreDisplay(x.sc,wod,x.h,x.heat))+(tc?' <em>TC</em>':'')+'</span><span class="wr">'+x.rank+(x.rank===1?'er':'e')+'</span><span class="wp">'+((t.points||{})[w]||0)+' pts</span>':'<span class="wa">'+heureDe(n,w)+'</span>')+'</div>';
     });
     h+='</div></div>';
   });
@@ -1884,7 +1907,7 @@ function _clsCacheHasData(c){ return !!(c && c.lite && c.lite.heats && Object.ke
     window.__clsCache();   // d'abord ce que le téléphone a déjà (réseau absent ou lent)
     // 1) Lire UNIQUEMENT la version (quelques octets).
     Promise.all([db.ref('classementLite/v').once('value'),_litPv()]).then(function(r){
-      var v=r[0].val(); _pv=r[1];
+      var v=r[0].val(); _pv=r[1]; setTimeout(function(){ chargeHeures(r[1]); },50);
       _lastSeenV=v;
       var c=_clsReadCache();
       if(v==null){
@@ -2377,5 +2400,18 @@ function toggleFS(){
   }catch(e){}
 })();
 </script>
+<!-- Un seul QR code : deux boutons pour passer des horaires au classement (téléphone) -->
+<style>
+.onglets{display:none}
+@media (max-width:760px){
+  body{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
+  .onglets{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#0A1017;border-top:1px solid #2B3949}
+  .onglets a{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;background:#18222E;color:#E6EEF6;text-decoration:none;font:700 16px 'Plus Jakarta Sans','Inter',system-ui,sans-serif}
+  .onglets a[aria-current]{background:#FF6A1A;color:#1E0B00}
+  .onglets a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+}
+@media print{.onglets{display:none!important}}
+</style>
+<nav class="onglets" aria-label="Pages"><a href="./planning.html">Horaires</a><a href="./classement.html" aria-current="page">Classement</a></nav>
 </body>
 </html>
