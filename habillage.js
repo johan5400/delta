@@ -5,7 +5,7 @@ var COUL={g0:'#66727f',g1:'#2F6FE0',g2:'#16906A',g3:'#B9770E',g4:'#CC3B50'};   /
 var EMO=/[\u2300-\u27BF\u2B00-\u2BFF]|\p{Extended_Pictographic}/u;
 var MOT={'Imprimer scorecards de ce WOD':'Imprimer','Configurer les tiebreaks':'Tiebreak','Dupliquer':'Dupliquer','Supprimer':'Supprimer','Éditer en détail':'Modifier','Ouvrir la fiche du bénévole':'Fiche complète','Inverser':'Échanger','Retirer du live':'Retirer','Monter':'Monter','Descendre':'Descendre','Qui a modifié ce score ?':'Historique'};
 var DES={'🔄':'Actualiser','✓':'Présent','⏰':'Retard','✗':'Absent','🗑':'Supprimer','⧉':'Dupliquer','✏':'Modifier','✏️':'Modifier'};
-var HORS='#ben-modal,#ben-modal *,.acc-hero,.acc-steps,.acc-jx,.bande,#build,#guide,#trophees,.an-vues,script,style,option,svg,canvas,iframe';
+var HORS='#mail-choix,#ben-modal,#ben-modal *,.acc-hero,.acc-steps,.acc-jx,.bande,#build,#guide,#trophees,.an-vues,script,style,option,svg,canvas,iframe';
 var FORT='#1F5FCC';   // boutons et choix actifs : bleu partout
 /* Étiquettes et textes : on garde la teinte d'origine, en version douce (fond pâle) ou foncée (texte lisible) */
 function pale(x){return 'hsl('+Math.round(x.h)+',75%,92%)';}

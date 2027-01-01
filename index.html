@@ -1910,14 +1910,20 @@ function checkPassword(){
   <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;padding-bottom:14px;border-bottom:2px solid var(--brd2)">
     <div style="flex:1">
       <div style="font-size:20px;font-weight:900;color:var(--ink);letter-spacing:.3px">📧 Centre mails</div>
-      <div style="font-size:11px;color:var(--ink3);margin-top:3px;font-weight:600">Envoi mail sans passer par le bouton du header</div>
+      <div style="font-size:11px;color:var(--ink3);margin-top:3px;font-weight:600">Choisis à qui tu écris</div>
     </div>
   </div>
+  <style>#mail-choix{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  #mail-choix button{min-height:64px;border-radius:12px;border:2px solid #C9D5E4;background:#fff;color:#33475B;font-size:19px!important;font-weight:800!important;font-family:inherit;cursor:pointer}
+  #mail-choix button[aria-pressed="true"]{color:#fff;background:#1F5FCC;border-color:#1F5FCC}#mail-choix button[aria-pressed="true"].eq{background:#FF6A1A;border-color:#FF6A1A;color:#1E0B00}
+  #mail-choix button:focus-visible{outline:3px solid #11181F;outline-offset:2px}
+  #mail-sans>summary{cursor:pointer;padding:13px 16px;font-size:14px;font-weight:700;color:#8A3200}</style>
+  <div id="mail-choix" role="group" aria-label="À qui écrire ?"><button type="button" onclick="mailChoix('ben')" aria-pressed="true">Mail bénévoles</button><button type="button" class="eq" onclick="mailChoix('eq')" aria-pressed="false">Mail équipes</button></div>
+  <div id="mail-eq" style="display:none">
   <!-- Mail groupé aux équipes. Les adresses restent dans CE navigateur (localStorage) : la base est lisible par tous, rien n'y est écrit. -->
   <style>.meq{display:grid;grid-template-columns:minmax(260px,5fr) 7fr;gap:16px}@media (max-width:900px){.meq{grid-template-columns:1fr}}
   .meq label{display:block;font-size:13px;font-weight:700;color:var(--ink);margin-bottom:6px}.meq textarea{width:100%;box-sizing:border-box;height:290px;border:1.5px solid var(--brd2);border-radius:10px;padding:12px 14px;font-family:inherit;font-size:14px!important;line-height:1.5;color:var(--ink);background:#fff;resize:vertical}</style>
   <div class="card" style="margin-bottom:14px">
-    <div style="font-size:17px;font-weight:800;color:var(--ink);margin-bottom:12px">Mail aux équipes</div>
     <div class="meq">
       <div><label for="meq-adr">Colle ici les adresses des équipes</label><textarea id="meq-adr" placeholder="equipe1@mail.fr&#10;equipe2@mail.fr" oninput="meqCompte()" spellcheck="false"></textarea><div id="meq-nb" role="status" style="font-size:13px;color:var(--ink2);margin-top:6px"></div></div>
       <div><label for="meq-msg">Message (tu peux le modifier)</label><textarea id="meq-msg" oninput="meqGarde()"></textarea></div>
@@ -1926,10 +1932,11 @@ function checkPassword(){
     <div style="display:flex;align-items:center;gap:16px;margin-top:16px;padding-top:16px;border-top:1px solid var(--brd2);flex-wrap:wrap"><img src="./assets/qr-horaires.png" alt="QR code des horaires des équipes" width="110" height="110" style="display:block;border-radius:8px">
       <div style="flex:1;min-width:220px;font-size:14px;line-height:1.6;color:var(--ink2)">Ce QR code prend la place de la ligne <b>[QR code]</b> dans le mail.<br>Quand Gmail s’ouvre, clique dans la grande zone vide et fais <b>Ctrl + V</b> : le texte et le QR code arrivent ensemble.</div></div>
   </div>
-  <div style="font-size:17px;font-weight:800;color:var(--ink);margin:22px 2px 10px">Mail aux bénévoles</div>
+  </div>
+  <div id="mail-ben">
   <div class="card" style="margin-bottom:14px">
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <button onclick="sendMailAll()" style="padding:9px 18px;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap">📧 Gmail — envoyer à tous</button>
+      <button id="mail-ben-tous" onclick="sendMailAll()" style="padding:12px 20px;background:#1565C0;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer">Ouvrir dans Gmail</button>
       <button onclick="copyMailAll()" title="Copier toutes les adresses (selon le filtre)" style="padding:9px 14px;background:#EEF2F7;color:#475569;border:1px solid #CBD5E1;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap">📋 Copier les adresses</button>
       <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
         <select id="mail-center-slot-filter" onchange="renderMailCenter()" style="background:#F0F9FF;border:1px solid var(--brd2);border-radius:7px;color:var(--ink);padding:7px 10px;font-size:11px;outline:none;font-family:inherit">
@@ -1943,6 +1950,7 @@ function checkPassword(){
     <div id="mail-center-info" style="font-size:10px;color:#888;margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"></div>
   </div>
   <div id="mail-center-list" style="border:1.5px solid #E2E8F0;border-radius:12px;background:#fff;overflow:hidden"></div>
+  </div>
 </div>
 
 <!-- BÉNÉVOLES -->
@@ -11791,44 +11799,24 @@ function renderMailList(){
   }).join('') : '<div style="text-align:center;padding:30px;color:var(--ink2);font-size:12px">Aucun bénévole dans ce filtre</div>';
 }
 
+function mailChoix(q){ var eq=q==='eq', b=document.querySelectorAll('#mail-choix button'); if(!b.length) return;
+  document.getElementById('mail-eq').style.display=eq?'':'none'; document.getElementById('mail-ben').style.display=eq?'none':'';
+  b[0].setAttribute('aria-pressed',!eq); b[1].setAttribute('aria-pressed',eq); }
 function renderMailCenter(){
   meqMaj();
-  var slotEl = document.getElementById('mail-center-slot-filter');
-  var dayEl  = document.getElementById('mail-center-day-filter');
-  var listEl = document.getElementById('mail-center-list');
-  if(!slotEl || !dayEl || !listEl) return;
-  var slotF = slotEl.value || 'Tous';
-  var dayF  = dayEl.value || 'all';
-  var list  = getFilteredMailList(slotF, dayF);
-  var avecEmail = list.filter(function(b){ return !!b.email; }).length;
-  var sansEmail = list.filter(function(b){ return !b.email; }).length;
-  var infoEl = document.getElementById('mail-center-info');
-  if(infoEl){
-    infoEl.innerHTML =
-      '<span style="background:#EFF7FF;color:var(--blue);padding:2px 8px;border-radius:10px;font-weight:700">📧 '+avecEmail+' avec email</span>'
-      + (sansEmail ? ' <span style="background:#FFF5F5;color:#C62828;padding:2px 8px;border-radius:10px;font-weight:700">✗ '+sansEmail+' sans email</span>' : '')
-      + ' <span style="background:#F8FAFC;color:#475569;padding:2px 8px;border-radius:10px;font-weight:700">'+list.length+' affichés</span>';
-  }
-  listEl.innerHTML = list.length ? list.map(function(b){
-    var hasEmail = !!b.email;
-    return '<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #F1F5F9;background:#fff;">'
-      + '<div style="flex:1;min-width:0">'
-      +   '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">'
-      +     '<span style="font-size:12px;font-weight:800;color:#1A3A6B">'+escHtml(b.prenom)+' '+escHtml(b.nom)+'</span>'
-      +     (b.role ? '<span style="font-size:9px;background:#E0F2FE;color:#0369A1;border-radius:4px;padding:1px 6px;font-weight:700">'+b.role+'</span>' : '')
-      +     (b.isAthlete ? '<span style="font-size:9px;background:#F3E8FF;color:var(--purple);border-radius:4px;padding:1px 6px;font-weight:700">Athlète</span>' : '')
-      +   '</div>'
-      +   '<div style="font-size:10px;color:var(--ink2);margin-top:3px">'
-      +     (hasEmail ? '<span style="color:var(--blue)">'+b.email+'</span>' : '<span style="color:#EF4444;font-weight:700">Aucun email</span>')
-      +     ' · '+joursLabel(b.jours)+' · '+(b.slot||'—')
-      +   '</div>'
-      + '</div>'
-      + '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">'
-      +   (hasEmail ? '<button onclick="mailtoBenevole('+b.id+')" style="padding:6px 12px;font-size:11px;font-weight:800;border-radius:8px;border:none;background:linear-gradient(135deg,#1565C0,#1E88E5);color:#fff;cursor:pointer">📧 Mail</button>' : '')
-      +   '<button onclick="openVolunteerPrintFromCenter('+b.id+')" style="padding:6px 12px;font-size:11px;font-weight:800;border-radius:8px;border:1px solid rgba(77,166,255,.22);background:#EFF7FF;color:var(--blue);cursor:pointer">🖨️ Fiche</button>'
-      + '</div>'
-      + '</div>';
-  }).join('') : '<div style="text-align:center;padding:30px;color:var(--ink2);font-size:12px">Aucun bénévole dans ce filtre</div>';
+  var slotEl=document.getElementById('mail-center-slot-filter'), dayEl=document.getElementById('mail-center-day-filter'), listEl=document.getElementById('mail-center-list');
+  if(!slotEl||!dayEl||!listEl) return;
+  var list=getFilteredMailList(slotEl.value||'Tous',dayEl.value||'all'), avec=list.filter(function(b){ return !!b.email; }), sans=list.filter(function(b){ return !b.email; });
+  var bt=document.getElementById('mail-ben-tous'); if(bt) bt.textContent=avec.length>1?'Écrire aux '+avec.length+' bénévoles':avec.length?'Écrire au bénévole':'Aucune adresse';
+  var infoEl=document.getElementById('mail-center-info'); if(infoEl) infoEl.textContent='';
+  var ligne=function(b){ var nom=escHtml((b.prenom||'')+' '+(b.nom||''));
+    return '<div style="display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid #E6EDF7;background:#fff"><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700;color:var(--ink)">'+nom+'</div><div style="font-size:13px;color:#33475B;margin-top:2px;overflow-wrap:anywhere">'+(b.email?escHtml(b.email):escHtml(b.role||'Juge'))+'</div></div>'
+      +(b.email?'<button onclick="mailtoBenevole('+b.id+')" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:8px;border:none;background:#1565C0;color:#fff;cursor:pointer">Écrire</button>'
+        +'<button onclick="openVolunteerPrintFromCenter('+b.id+')" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:8px;border:1px solid #CBD5E1;background:#EEF2F7;color:#334155;cursor:pointer">Imprimer sa fiche</button>'
+        :'<button onclick="editBen('+b.id+')" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:8px;border:1px solid #CBD5E1;background:#EEF2F7;color:#334155;cursor:pointer">Ajouter son adresse</button>')+'</div>'; };
+  var ouv=(document.getElementById('mail-sans')||{}).open;
+  listEl.innerHTML=(avec.length?avec.map(ligne).join(''):'<div style="padding:20px 16px;font-size:14px;color:#33475B">Aucun bénévole n’a d’adresse mail pour l’instant. Ajoute-les ci-dessous.</div>')
+    +(sans.length?'<details id="mail-sans"'+(ouv||!avec.length?' open':'')+'><summary>'+sans.length+' bénévole'+(sans.length>1?'s':'')+' sans adresse mail</summary>'+sans.map(ligne).join('')+'</details>':'');
 }
 
 function sendMailTo(benId){
