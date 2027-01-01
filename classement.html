@@ -75,6 +75,10 @@ body{display:flex;flex-direction:column}
 
 /* Main card */
 .main-card{background:linear-gradient(160deg,var(--panel),var(--panel2));border:1px solid var(--brd);border-radius:18px;padding:16px;animation:fade-in .4s ease}
+.pill.coul{border:2px solid var(--cc);color:#fff}
+.pill.coul.active{background:var(--cc);border-color:#fff;box-shadow:none}
+#main-card.coul{border-top:8px solid var(--cc)!important}
+#main-card.coul .cat-name{display:inline-block;background:var(--cc);color:#fff;padding:7px 14px 5px;border-radius:9px;margin-bottom:6px}
 .cat-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:18px}
 .cat-name{font-family:var(--ff);font-size:26px;line-height:1;letter-spacing:1px}
 .cat-sub{font-family:var(--fc);font-size:14px;font-weight:600;color:var(--ink2);margin-top:4px;letter-spacing:.5px}
@@ -981,10 +985,29 @@ function renderZoneNav(){
   }).join('');
 }
 
+/* Couleur de chaque catégorie (réglée dans l'admin). Lecture minuscule : une couleur par catégorie,
+   au plus une fois par heure et par téléphone, gardée dans le téléphone pour s'afficher tout de suite. */
+var CAT_COUL={}, _coulVu={};
+try{ CAT_COUL=JSON.parse(localStorage.getItem('bc_cat_coul')||'{}')||{}; }catch(e){ CAT_COUL={}; }
+var _coulFrais=false; try{ _coulFrais=Date.now()-(+localStorage.getItem('bc_cat_coul_t')||0)<3600000; }catch(e){}
+function catCoul(name){ var c=CAT_COUL[name]; return /^#[0-9a-f]{3,8}$/i.test(String(c||''))?c:''; }
+function chargeCoul(){
+  if(typeof db==='undefined'||!db) return;
+  var ids={};
+  Object.keys(HEATS||{}).forEach(function(k){ var h=HEATS[k]; if(!h) return; if(h.catId&&h.catName) ids[h.catId]=h.catName;
+    (Array.isArray(h.lanes)?h.lanes:Object.values(h.lanes||{})).forEach(function(l){ if(l&&l.teamCatId&&l.teamCatName) ids[l.teamCatId]=l.teamCatName; }); });
+  Object.keys(ids).forEach(function(id){
+    if(_coulVu[id]||(catCoul(ids[id])&&_coulFrais)||/[.#$\[\]\/]/.test(id)) return; _coulVu[id]=1;
+    db.ref('categories/'+id+'/couleur').once('value',function(s){ var c=s.val(), n=ids[id]; try{ localStorage.setItem('bc_cat_coul_t',Date.now()); }catch(e){} if(!c||CAT_COUL[n]===c) return;
+      CAT_COUL[n]=c; try{ localStorage.setItem('bc_cat_coul',JSON.stringify(CAT_COUL)); }catch(e){}
+      clearTimeout(chargeCoul.t); chargeCoul.t=setTimeout(render,120); },function(){});
+  });
+}
 function renderCatNav(catNames){
   if(!Array.isArray(catNames)) catNames=[];
   document.getElementById('cat-nav').innerHTML=catNames.map(function(name){
-    return '<button class="pill'+(name===SEL_CAT?' active':'')+'" onclick="selectCat(\''+escQ(name)+'\')">'+escH(name)+'</button>';
+    var c=catCoul(name);
+    return '<button class="pill'+(name===SEL_CAT?' active':'')+(c?' coul" style="--cc:'+c:'')+'" onclick="selectCat(\''+escQ(name)+'\')">'+escH(name)+'</button>';
   }).join('');
 }
 
@@ -1042,7 +1065,7 @@ function renderByTeam(catName){
   // ── Header catégorie ──
   var html='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding:12px 16px;background:rgba(255,255,255,.03);border:1px solid var(--brd);border-radius:12px">'
     +'<div>'
-    +'<div style="font-family:var(--ff);font-size:26px;letter-spacing:1px">'+escH(catName)+'</div>'
+    +'<div class="cat-name" style="font-family:var(--ff);font-size:26px;letter-spacing:1px">'+escH(catName)+'</div>'
     +'<div style="font-size:11px;color:var(--ink2);margin-top:2px">Classement par équipe · maj '+LAST_UPDATE+'</div>'
     +'</div>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
@@ -1444,6 +1467,7 @@ function render(){
   else if(SEL_WOD==='__total__') mainHtml=renderTotal(SEL_CAT);
   else mainHtml=renderSingle(SEL_CAT,SEL_WOD);
   document.getElementById('main-card').innerHTML=mainHtml;
+  var _mc=document.getElementById('main-card'),_cc=catCoul(SEL_CAT); _mc.classList.toggle('coul',!!_cc); _mc.style.setProperty('--cc',_cc||'transparent');
 }
 
 /* Classement WOD Final — par heat uniquement, pas par catégorie */
@@ -1726,6 +1750,7 @@ function _clsCacheHasData(c){ return !!(c && c.lite && c.lite.heats && Object.ke
     checkHeatDone(HEATS);
     updateStamp();
     render();
+    chargeCoul();
     _attachHeats();
   }
 

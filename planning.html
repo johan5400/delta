@@ -86,6 +86,11 @@ body{min-height:100vh;overflow-x:hidden}
 .lane.hit{background:linear-gradient(90deg,rgba(255,87,34,.16),rgba(255,87,34,.03));box-shadow:inset 3px 0 0 var(--fire)}
 .lane-num{width:30px;height:30px;border-radius:8px;background:var(--card3);display:flex;align-items:center;justify-content:center;font-family:var(--fm);font-size:14px;font-weight:800;color:var(--ink2);flex-shrink:0}
 .lane.hit .lane-num{background:var(--fire);color:#fff}
+/* couleur de la catégorie : bord du heat, bandeau, numéro de ligne */
+.heat-group{border-left:6px solid var(--hc,#4DA6FF);border-radius:12px;overflow:hidden}
+.heat-group .heat-bar:not(.hb-live){background:linear-gradient(90deg,color-mix(in srgb,var(--hc) 42%,var(--card2)),var(--card))}
+.lane:not(.hit) .lane-num{background:var(--lc,var(--card3));color:#fff}
+.lane-team .tcat{font-size:12px!important;color:var(--ink2)!important}.lane-team .tcat .cdot{width:10px!important;height:10px!important}
 .lane-team{flex:1;min-width:0}
 .lane-team .tname{font-size:15px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lane-team .tcat{font-size:10px;color:var(--ink3);margin-top:1px;display:flex;align-items:center;gap:5px}
@@ -299,6 +304,7 @@ function _liveDayContext(){
 //   - jour < jour-contexte  → 'past'   (définitivement terminé : on a dépassé ce jour)
 //   - jour > jour-contexte  → 'future' (pas encore : aucun marquage trompeur)
 //   - jour === jour-contexte → comparaison [debut,fin[ à l'heure courante
+function _coulOk(c){ return /^#[0-9a-f]{3,8}$/i.test(String(c||''))?String(c):''; }
 function _heatTimeState(h, ctxDay){
   if(!h) return 'future';
   var j=parseInt(h.catJour||h.jour||1,10)||1;
@@ -810,12 +816,13 @@ function render(){
       var barCls='heat-bar'+(st==='live'?' hb-live':'');
       var liveBadge=(st==='live')?'<span class="hb-badge"><span class="lv"></span> En cours</span>':'';
       var doneBadge=(st==='past')?'<span class="hb-done">✓ Terminé</span>':'';
-      html+='<div class="'+grpCls+'" data-hid="'+esc(ht.hid)+'" data-jour="'+j+'" style="animation-delay:'+(Math.min(di*0.03,0.4))+'s">';
+      var hc=_coulOk((_allHeats[ht.hid]||{}).catCouleur)||_coulOk((ht.lanes[0]||{}).catColor)||'#4DA6FF';
+      html+='<div class="'+grpCls+'" data-hid="'+esc(ht.hid)+'" data-jour="'+j+'" style="--hc:'+hc+';animation-delay:'+(Math.min(di*0.03,0.4))+'s">';
       html+='<div class="'+barCls+'">'+liveBadge+'<span class="htime">'+fmtMin(ht.startMin)+'</span><span class="hzone">Zone '+esc(ht.zone)+'</span><span class="hwod">'+esc(ht.wod)+'</span>'+doneBadge+'<span class="hnum">'+heatNumLbl+'</span></div>';
       html+='<div class="lanes">';
       ht.lanes.forEach(function(l){
         var hit=_searchTerm&&l.team.toLowerCase().indexOf(_searchTerm)>=0;
-        html+='<div class="lane'+(hit?' hit':'')+'"><div class="lane-num">'+esc(l.ln)+'</div><div class="lane-team"><div class="tname">'+esc(l.team)+'</div><div class="tcat"><span class="cdot" style="background:'+l.catColor+'"></span>'+esc(l.catName)+'</div></div></div>';
+        html+='<div class="lane'+(hit?' hit':'')+'" style="--lc:'+(_coulOk(l.catColor)||hc)+'"><div class="lane-num">'+esc(l.ln)+'</div><div class="lane-team"><div class="tname">'+esc(l.team)+'</div><div class="tcat"><span class="cdot" style="background:'+l.catColor+'"></span>'+esc(l.catName)+'</div></div></div>';
       });
       html+='</div></div>';
     });
