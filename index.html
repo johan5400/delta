@@ -23926,9 +23926,12 @@ function openMailtoUrl(mailtoUrl){
 // ★ ENVOI GROUPÉ — helpers « zéro inscription ».
 //   Gmail web IGNORE le bcc d'un mailto: → le bouton « envoyer à tous » s'ouvrait vide.
 //   On ouvre donc directement la fenêtre de rédaction Gmail, qui elle gère le bcc.
+// adresse de l'organisateur (Config, case Email) : mise en destinataire principal des envois groupés
+function _mailOrga(){ var v=((document.getElementById('ev-email')||{}).value||'').trim(); return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v)?v:''; }
 function _gmailComposeUrl(bccEmails, subject, body){
   return 'https://mail.google.com/mail/?view=cm&fs=1'
-    + '&bcc=' + encodeURIComponent(bccEmails)
+    // une seule adresse : destinataire normal ; plusieurs : copie cachée, pour que personne ne voie les adresses des autres
+    + (/[,;]/.test(bccEmails)?(_mailOrga()?'&to='+encodeURIComponent(_mailOrga()):'')+'&bcc=':'&to=') + encodeURIComponent(bccEmails)
     + '&su='  + encodeURIComponent(subject)
     + '&body='+ encodeURIComponent(body);
 }
