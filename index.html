@@ -1930,7 +1930,7 @@ function checkPassword(){
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button onclick="meqGmail()" style="padding:12px 20px;background:#1565C0;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer">Ouvrir dans Gmail</button><button onclick="meqCopie()" style="padding:12px 18px;background:#EEF2F7;color:#334155;border:1px solid #CBD5E1;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">Copier le mail</button></div>
     <div style="display:flex;align-items:center;gap:16px;margin-top:16px;padding-top:16px;border-top:1px solid var(--brd2);flex-wrap:wrap"><img src="./assets/qr-horaires.png" alt="QR code des horaires des équipes" width="110" height="110" style="display:block;border-radius:8px">
-      <div style="flex:1;min-width:220px;font-size:14px;line-height:1.6;color:var(--ink2)">Ce QR code prend la place de la ligne <b>[QR code]</b> dans le mail.<br>Quand Gmail s’ouvre, clique dans la grande zone vide et fais <b>Ctrl + V</b> : le texte et le QR code arrivent ensemble.</div></div>
+      <div style="flex:1;min-width:220px;font-size:14px;line-height:1.6;color:var(--ink2)">Quand Gmail s’ouvre, le texte y est déjà.<br>Clique à la fin du texte et fais <b>Ctrl + V</b> pour ajouter le QR code.</div></div>
   </div>
   </div>
   <div id="mail-ben">
@@ -1947,7 +1947,10 @@ function checkPassword(){
         </select>
       </div>
     </div>
-    <div id="mail-center-info" style="font-size:10px;color:#888;margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"></div>
+    <div id="mail-center-info" style="display:none"></div>
+    <details style="margin-top:14px"><summary style="cursor:pointer;font-size:14px;font-weight:700;color:var(--ink);padding:6px 0">Voir ou modifier le message</summary>
+      <div class="meq" style="display:block;margin-top:8px"><textarea id="mben-msg" aria-label="Message aux bénévoles" oninput="mbenGarde()" style="height:330px"></textarea></div>
+      <div style="display:flex;align-items:center;gap:14px;margin-top:10px"><img src="./assets/qr-juges.png" alt="QR code pour tous les juges" width="90" height="90" style="display:block;border-radius:8px"><div style="font-size:14px;line-height:1.5;color:var(--ink2)">C’est le même pour tous les juges. Quand Gmail s’ouvre, le texte y est déjà : clique à la fin et fais <b>Ctrl + V</b> pour ajouter le QR code.</div></div></details>
   </div>
   <div id="mail-center-list" style="border:1.5px solid #E2E8F0;border-radius:12px;background:#fff;overflow:hidden"></div>
   </div>
@@ -11803,7 +11806,7 @@ function mailChoix(q){ var eq=q==='eq', b=document.querySelectorAll('#mail-choix
   document.getElementById('mail-eq').style.display=eq?'':'none'; document.getElementById('mail-ben').style.display=eq?'none':'';
   b[0].setAttribute('aria-pressed',!eq); b[1].setAttribute('aria-pressed',eq); }
 function renderMailCenter(){
-  meqMaj();
+  meqMaj(); mbenMaj();
   var slotEl=document.getElementById('mail-center-slot-filter'), dayEl=document.getElementById('mail-center-day-filter'), listEl=document.getElementById('mail-center-list');
   if(!slotEl||!dayEl||!listEl) return;
   var list=getFilteredMailList(slotEl.value||'Tous',dayEl.value||'all'), avec=list.filter(function(b){ return !!b.email; }), sans=list.filter(function(b){ return !b.email; });
@@ -11811,8 +11814,7 @@ function renderMailCenter(){
   var infoEl=document.getElementById('mail-center-info'); if(infoEl) infoEl.textContent='';
   var ligne=function(b){ var nom=escHtml((b.prenom||'')+' '+(b.nom||''));
     return '<div style="display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid #E6EDF7;background:#fff"><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:700;color:var(--ink)">'+nom+'</div><div style="font-size:13px;color:#33475B;margin-top:2px;overflow-wrap:anywhere">'+(b.email?escHtml(b.email):escHtml(b.role||'Juge'))+'</div></div>'
-      +(b.email?'<button onclick="mailtoBenevole('+b.id+')" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:8px;border:none;background:#1565C0;color:#fff;cursor:pointer">Écrire</button>'
-        +'<button onclick="openVolunteerPrintFromCenter('+b.id+')" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:8px;border:1px solid #CBD5E1;background:#EEF2F7;color:#334155;cursor:pointer">Imprimer sa fiche</button>'
+      +(b.email?'<button onclick="openVolunteerPrintFromCenter('+b.id+')" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:8px;border:1px solid #CBD5E1;background:#EEF2F7;color:#334155;cursor:pointer">Imprimer sa fiche</button>'
         :'<button onclick="editBen('+b.id+')" style="padding:9px 14px;font-size:13px;font-weight:700;border-radius:8px;border:1px solid #CBD5E1;background:#EEF2F7;color:#334155;cursor:pointer">Ajouter son adresse</button>')+'</div>'; };
   var ouv=(document.getElementById('mail-sans')||{}).open;
   listEl.innerHTML=(avec.length?avec.map(ligne).join(''):'<div style="padding:20px 16px;font-size:14px;color:#33475B">Aucun bénévole n’a d’adresse mail pour l’instant. Ajoute-les ci-dessous.</div>')
@@ -23951,12 +23953,22 @@ function _copyFallback(txt){
 // Lien public des horaires = celui du QR code assets/qr-horaires.png (à refaire si l'adresse du site change)
 var MEQ_LIEN='https://johan5400.github.io/delta/planning.html', MEQ_QR='https://johan5400.github.io/delta/assets/qr-horaires.png';
 // Mail complet, avec le QR code à la place de la ligne [QR code]. Gmail n'accepte pas d'image dans son lien : on passe par un seul collage.
-function meqHtml(){ var e=function(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
-  return '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">'+document.getElementById('meq-msg').value.split('\n').map(function(l){
-    if(/^\s*\[QR code\]\s*$/i.test(l)) return '<div><img src="'+MEQ_QR+'" alt="QR code des horaires" width="220" height="220"></div>';
+var MBEN_LIEN='https://johan5400.github.io/delta/entry.html', MBEN_QR='https://johan5400.github.io/delta/assets/qr-juges.png';
+function meqHtml(){ return mailHtml(document.getElementById('meq-msg').value,MEQ_QR,'QR code des horaires'); }
+function mailHtml(txt,qr,alt){ if(!/^\s*\[QR code\]\s*$/im.test(txt)) txt=txt.replace(/\s*$/,'')+'\n\n[QR code]'; var e=function(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  return '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">'+txt.split('\n').map(function(l){
+    if(/^\s*\[QR code\]\s*$/i.test(l)) return '<div><img src="'+qr+'" alt="'+alt+'" width="220" height="220"></div>';
     return '<div>'+(e(l).replace(/(https?:\/\/[^\s]+)/g,'<a href="$1">$1</a>')||'<br>')+'</div>'; }).join('')+'</div>'; }
-function meqBrut(){ return document.getElementById('meq-msg').value.replace(/^\s*\[QR code\]\s*\n?/gim,''); }
-function meqCopieMail(){ try{ return navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([meqHtml()],{type:'text/html'}),'text/plain':new Blob([meqBrut()],{type:'text/plain'})})]); }catch(e){ return Promise.reject(e); } }
+function mailBrut(t){ return t.replace(/^\s*\[QR code\]\s*\n?/gim,''); }
+function meqBrut(){ return mailBrut(document.getElementById('meq-msg').value); }
+function meqCopieMail(){ return mailCopie(meqHtml(),meqBrut()); }
+// Gmail s'ouvre avec les adresses, l'objet et le TEXTE ; seul le QR code est copié (Gmail refuse une image dans son lien) : Ctrl + V à la fin.
+function mailOuvre(adr,obj,txt,qr,alt){ var b=mailBrut(txt).replace(/\s*$/,'')+'\n\n', img='<img src="'+qr+'" alt="'+alt+'" width="220" height="220">';
+  return mailCopie(img,' ').then(function(){ openGmailGroup(adr,obj,b); toast('Gmail ouvert. Clique à la fin du texte, puis Ctrl + V pour le QR code'); },function(){ openGmailGroup(adr,obj,b); }); }
+function mbenMaj(){ var t=document.getElementById('mben-msg'); if(!t) return; if(!t.dataset.lu){ t.dataset.lu=1; try{ t.value=localStorage.getItem('bc_msg_benevoles')||''; }catch(x){} }
+  if(document.activeElement===t) return; var m=_groupMeta(), n=_groupBodyAll(m.nomEv,m.d1,m.d2,m.lieu); if(!t.value||t.value===t.dataset.auto){ t.value=n; t.dataset.auto=n; } }
+function mbenGarde(){ var t=document.getElementById('mben-msg'); try{ if(t.value.trim()) localStorage.setItem('bc_msg_benevoles',t.value); else localStorage.removeItem('bc_msg_benevoles'); }catch(x){} }
+function mailCopie(html,brut){ try{ return navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([brut],{type:'text/plain'})})]); }catch(e){ return Promise.reject(e); } }
 function meqListe(){ var t=(document.getElementById('meq-adr')||{}).value||'', vu={}; return (t.match(/[^\s<>,;"'()]+@[^\s<>,;"'()]+\.[a-z]{2,}/gi)||[]).filter(function(a){ a=a.toLowerCase(); return vu[a]?false:(vu[a]=1); }); }
 function meqCompte(){ var n=meqListe().length, e=document.getElementById('meq-nb'); if(e) e.textContent=n?n+' adresse'+(n>1?'s':'')+'. Elles restent sur cet ordinateur.':'Elles restent sur cet ordinateur, personne d’autre ne les voit.'; try{ localStorage.setItem('bc_mails_equipes',document.getElementById('meq-adr').value); }catch(x){} }
 function meqTexte(){
@@ -23964,7 +23976,7 @@ function meqTexte(){
   var jour=function(d){ var p=d.split('-'); return p.length===3?new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):''; };
   var a=jour(v('ev-date1')), b=jour(v('ev-date2')), nom=v('ev-nom')||'la compétition', lieu=v('ev-lieu'), resp=v('ev-resp');
   return 'Salut à tous !\n\nOn se retrouve'+(a&&b&&a!==b?' '+a+' et '+b:a?' '+a:' bientôt')+' pour '+nom+(lieu?', à '+lieu:'')+'.\n\n'
-    +'Vos horaires de passage :\n'+MEQ_LIEN+'\n\n[QR code]\n\nChoisissez votre équipe dans la liste : vous verrez l’heure, la zone et la ligne de chaque WOD. Le classement est sur la même page, avec le bouton « Classement » en bas.\n\n'
+    +'Vos horaires de passage :\n'+MEQ_LIEN+'\n(ou scannez le QR code en bas du mail)\n\nChoisissez votre équipe dans la liste : vous verrez l’heure, la zone et la ligne de chaque WOD. Le classement est sur la même page, avec le bouton « Classement » en bas.\n\n'
     +'Les horaires peuvent encore bouger un peu : rouvrez la page le matin même.\n\nÀ très vite !'+(resp?'\n'+resp:'');
 }
 // Le texte écrit par l'organisateur est gardé sur cet ordinateur ; case vidée = retour au texte d'origine
@@ -23978,9 +23990,9 @@ function meqGmail(){
   var l=meqListe(), obj='Vos horaires : '+(((document.getElementById('ev-nom')||{}).value||'').trim()||'la compétition');
   if(!l.length){ toast('Colle d’abord les adresses des équipes','#E65100'); document.getElementById('meq-adr').focus(); return; }
   var adr=l.join(',');
-  if(_gmailComposeUrl(adr,obj,'').length>7000){   // trop d'adresses pour tenir dans le lien
+  if(_gmailComposeUrl(adr,obj,meqBrut()).length>7000){   // trop d'adresses pour tenir dans le lien
     openGmailGroup('',obj,meqBrut()); meqPresse(l.join(', '),l.length+' adresses copiées : colle-les dans Cci, puis reviens cliquer sur « Copier le mail »'); return; }
-  meqCopieMail().then(function(){ openGmailGroup(adr,obj,''); toast('Gmail ouvert : clique dans le mail et fais Ctrl + V'); },function(){ openGmailGroup(adr,obj,meqBrut()); });
+  mailOuvre(adr,obj,document.getElementById('meq-msg').value,MEQ_QR,'QR code des horaires');
 }
 // Ouvre Gmail web (tous en BCC) dans un nouvel onglet.
 function openGmailGroup(bccEmails, subject, body){
@@ -23995,21 +24007,9 @@ function mailtoBenevole(benId){
 
   var nomEv   = (document.getElementById('ev-nom')||{}).value || 'BOX CREW';
   var subject = 'Ton planning bénévole — ' + nomEv + ' · ' + b.prenom + ' ' + b.nom;
-  var body    = buildMailBody(b);
+  mbenMaj(); var body = document.getElementById('mben-msg').value.replace(/^\s*Bonjour\s*,/i,function(){ return 'Bonjour '+(b.prenom||'')+','; });   // même message que l'envoi groupé, avec le prénom
 
-  var mailto = 'mailto:' + encodeURIComponent(b.email)
-    + '?subject=' + encodeURIComponent(subject)
-    + '&body='    + encodeURIComponent(body);
-  if(openMailtoUrl(mailto)){
-    setTimeout(function(){
-      mailSent[benId] = true;
-      autoSave();
-      renderMailList();
-      toast('📧 Client mail ouvert pour ' + b.prenom, '#2E7D32');
-    }, 500);
-  } else {
-    toast('Impossible d’ouvrir le client mail', '#D32F2F');
-  }
+  mailOuvre(b.email,subject,body,MBEN_QR,'QR code des juges').then(function(){ mailSent[benId]=true; autoSave(); try{ renderMailList(); }catch(e){} });
 }
 
 // ★ Fusionné : « mail d'info » et « planning » ne font plus qu'un seul envoi.
@@ -24070,9 +24070,9 @@ function _groupBodyAll(nomEv, d1, d2, lieu){
     + ligneQuand
     + (lieu ? '📍 Où : ' + lieu + '\n' : '')
     + '\n'
-    + '👉 Ton accès juge est juste ici :\n'
-    + base + 'entry.html' + '\n\n'
-    + 'Ouvre le lien, sélectionne ton nom, et tu verras tes passages et ta zone. '
+    + 'Si tu es juge, ton accès est ici :\n'
+    + MBEN_LIEN + '\n\n'
+    + 'Ouvre le lien ou scanne le QR code en bas du mail, puis choisis ton nom dans la liste : tu verras tes passages et ta zone.\n\n'
     + 'Le jour J, rendez-vous à ...... à la salle, puis présente-toi au head judge.\n\n'
     + 'La moindre question, le moindre doute ? Écris-nous, on est là. 😊\n\n'
     + 'Encore merci pour ton temps et ton énergie — on se régale de t\'avoir dans l\'équipe.\n'
@@ -24095,8 +24095,7 @@ function sendMailAll(){
   var m=_groupMeta();
   var emails = list.map(function(b){ return b.email; }).join(',');
   // Gmail web (cas de Johan) : ouvre la rédaction avec TOUS en BCC + message propre.
-  openGmailGroup(emails, _groupSubject(m.nomEv), _groupBodyAll(m.nomEv, m.d1, m.d2, m.lieu));
-  toast('📧 Gmail ouvert — ' + list.length + ' destinataires en copie cachée', '#1E88E5');
+  mbenMaj(); mailOuvre(emails,_groupSubject(m.nomEv),document.getElementById('mben-msg').value,MBEN_QR,'QR code des juges');
 }
 // Variante « app mail installée » (Apple Mail, Outlook…) via mailto BCC.
 function sendMailAllApp(){
