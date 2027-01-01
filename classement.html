@@ -268,7 +268,6 @@ td.mine-cell{
     </div>
   </div>
   <div id="next-wod-banner" style="display:none;padding:5px 12px;border-radius:8px;background:rgba(77,166,255,.15);border:1px solid rgba(77,166,255,.3);font-size:11px;font-weight:800;color:#4DA6FF;letter-spacing:.5px"></div>
-  <button id="chef-btn" onclick="toggleChefMode()" style="margin-left:auto;padding:9px 16px;border-radius:9px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.15);color:var(--ink2);font-size:12px;font-weight:800;cursor:pointer;letter-spacing:.5px;transition:.2s">🔓 Mode Chef</button>
   <button id="refresh-btn" onclick="clicActualiser()" style="padding:9px 16px;border-radius:9px;background:linear-gradient(135deg,var(--fire,#FF6B35),var(--ember,#E8421A));border:none;color:#fff;font-size:12px;font-weight:800;cursor:pointer;letter-spacing:.5px;transition:.2s;white-space:nowrap">🔄 Actualiser</button>
   <div class="clock">
     <div class="lbl">Mise a jour</div>
@@ -616,104 +615,6 @@ function clicActualiser(){
 }
 if(window.BCpublic) BCpublic('c');
 
-var CHEF_MODE = false; // activé par mot de passe admin
-
-function toggleChefMode(){
-  if(CHEF_MODE){
-    CHEF_MODE=false;
-    document.getElementById('chef-btn').textContent='🔓 Mode Chef';
-    document.getElementById('chef-btn').style.background='rgba(255,255,255,.07)';
-    render();
-    return;
-  }
-  var pw = prompt('Mot de passe chef :');
-  if(pw==='Delta'){
-    CHEF_MODE=true;
-    document.getElementById('chef-btn').textContent='🔒 Chef actif';
-    document.getElementById('chef-btn').style.background='rgba(255,59,92,.25)';
-    render();
-  } else if(pw!==null){
-    alert('Code incorrect');
-  }
-}
-
-
-function editScore(hid,ln,teamName,wod){
-  var hidNum2=parseInt(String(hid).replace(/\D/g,''))||0;
-  var sc=SCORES[hid+'_'+ln]||SCORES[hidNum2+'_'+ln]||{};
-  var type=wod.wodFormat||wod.type||'amrap';
-  var isFortime=type==='fortime'||wod.scoreFinale==='time';
-  var isMaxload=wod.judgeMode==='maxload'||wod.scoreFinale==='load';
-  var isErgo=wod.judgeMode==='ergo'||wod.scoreFinale==='dist'||wod.scoreFinale==='cal'||(wod.scoreType||'').toLowerCase()==='cal'||(wod.scoreType||'').toLowerCase()==='dist';
-
-  var msg='Modifier le score de '+teamName+'\n\n';
-  var newVal, newSc=JSON.parse(JSON.stringify(sc||{}));
-
-  if(isMaxload){
-    newVal=prompt(msg+'Charge actuelle : '+(sc.load||0)+' kg\nNouvelle charge (kg) :',sc.load||0);
-    if(newVal===null)return;
-    newSc.load=parseFloat(newVal)||0;
-    newSc.judgeOk=true;
-  } else if(isErgo){
-    // ★ FIX (cal/distance) : pour un WOD ergo (cals du bike, mètres rameur…),
-    //   modifier la valeur ergo (dist/ergoVal), PAS les reps.
-    var _eu=((wod.scoreType||wod.scoreFinale||'').toLowerCase()==='cal')?'cal':'m';
-    var _cur=parseFloat(sc.ergoVal||sc.dist||sc.distance)||0;
-    newVal=prompt(msg+'Valeur actuelle : '+_cur+' '+_eu+'\nNouvelle valeur ('+_eu+') :',_cur);
-    if(newVal===null)return;
-    var _nv=parseFloat(newVal)||0;
-    newSc.dist=_nv; newSc.ergoVal=_nv; newSc.distance=_nv;
-    newSc.judgeOk=true;
-  } else if(isFortime){
-    var cur=sc.finalTime>0?Math.floor(sc.finalTime/60)+'m'+(sc.finalTime%60)+'s':'—';
-    newVal=prompt(msg+'Temps actuel : '+cur+'\nNouveau temps (ex: 8m32s ou 512 secondes) :',sc.finalTime||'');
-    if(newVal===null)return;
-    var t=0;
-    var ms=String(newVal).match(/(\d+)m(\d+)s?/);
-    if(ms) t=parseInt(ms[1])*60+parseInt(ms[2]);
-    else t=parseInt(newVal)||0;
-    newSc.finalTime=t; newSc.timecap=!t;
-    newSc.judgeOk=true;
-  } else {
-    newVal=prompt(msg+'Reps actuels : '+(sc.reps||0)+'\nNouveaux reps :',sc.reps||0);
-    if(newVal===null)return;
-    newSc.reps=parseInt(newVal)||0;
-    newSc.judgeOk=true;
-  }
-
-  // Raison de la modification
-  var reason=prompt('Raison de la modification (ex: réclamation validée) :','Correction chef');
-  if(reason===null)return;
-
-  newSc._src='chef';
-  newSc._priority=200;
-  newSc.ts=Date.now();
-  newSc.teamName=teamName;
-  newSc._editBy='chef';
-  newSc._editReason=reason;
-  newSc._editTs=Date.now();
-
-  // Écrire dans Firebase
-  db.ref('scores/'+hid+'_'+ln).set(newSc);
-  db.ref('heats/'+hid+'/scores/'+ln).set(newSc);
-  // Log
-  // ★ JOURNAL ENRICHI : on garde la valeur AVANT et APRÈS pour pouvoir
-  //   afficher « 10:58 → 11:02 » en cas de contestation d'une équipe.
-  db.ref('system/scoreEdits').push({
-    hid:hid, ln:ln, teamName:teamName, wod:(wod&&(wod.nom||wod.name))||'',
-    reason:reason, ts:Date.now(), by:'chef',
-    prev:{reps:parseInt(sc.reps||0,10)||0, finalTime:parseInt(sc.finalTime||0,10)||0,
-          load:parseFloat(sc.load||0)||0, dist:parseFloat(sc.dist||0)||0,
-          tiebreak:parseInt(sc.tiebreak||0,10)||0},
-    next:{reps:parseInt(newSc.reps||0,10)||0, finalTime:parseInt(newSc.finalTime||0,10)||0,
-          load:parseFloat(newSc.load||0)||0, dist:parseFloat(newSc.dist||0)||0,
-          tiebreak:parseInt(newSc.tiebreak||0,10)||0}
-  });
-
-  SCORES[hid+'_'+ln]=newSc;
-  render();
-  alert('✅ Score modifié — classement recalculé');
-}
 
 function wodCapSec(wod){
   wod=wod||{};
@@ -1247,11 +1148,6 @@ function renderByTeam(catName){
         html+='<div style="display:flex;flex-direction:column;gap:2px;align-items:center">';
         dets.forEach(function(d){html+='<span style="padding:1px 6px;border-radius:4px;font-size:9px;font-weight:700;white-space:nowrap;background:'+d.bg+';color:'+d.c+'">'+d.t+'</span>';});
         html+='</div>';
-        if(CHEF_MODE){
-          var hf=null;
-          Object.keys(HEATS).forEach(function(hid){var h=HEATS[hid];if(!h)return;var wn2=(h.wodInfo&&h.wodInfo.nom)||'';if(wn2!==wname)return;var lanes=h.lanes||{};Object.keys(lanes).forEach(function(ln){if(lanes[ln]&&lanes[ln].teamName===teamName&&laneBelongsToCat(lanes[ln],h,catName))hf={hid:hid,ln:ln};});});
-          if(hf) html+='<button onclick="editScore(\''+hf.hid+'\',\''+hf.ln+'\',\''+escQ(teamName)+'\',HEATS[\''+hf.hid+'\'].wodInfo||{})" style="margin-top:5px;font-size:9px;font-weight:800;padding:3px 7px;border-radius:5px;background:rgba(255,59,92,.15);border:1px solid rgba(255,59,92,.3);color:#FF3B5C;cursor:pointer">✏️</button>';
-        }
       } else {
         html+='<span style="color:var(--ink3);font-size:11px;font-style:italic">⏳ Attente</span>';
       }
@@ -1431,7 +1327,7 @@ function renderHeatBreakdown(catName,wodNames){
 
       html+='<div class="heat-section" style="margin-bottom:8px">';
       html+='<div class="heat-section-head">';
-      html+='<div class="heat-section-title">Heat '+(h.catHeatNum||String(hid).replace(/\D/g,''))+(CHEF_MODE?' <span style="font-size:10px;color:rgba(255,59,92,.7);font-family:var(--fc)">✏️ mode correction</span>':'')+'</div>';
+      html+='<div class="heat-section-title">Heat '+(h.catHeatNum||String(hid).replace(/\D/g,''))+'</div>';
       html+='<span class="heat-section-status '+stCls+'">'+stLabel+'</span>';
       html+='</div>';
 
@@ -1464,7 +1360,7 @@ function renderHeatBreakdown(catName,wodNames){
           }
           var badgeHtml=badges.map(function(b){return '<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:5px;background:'+b.bg+';color:'+b.c+';font-size:10px;font-weight:700;white-space:nowrap">'+b.t+'</span>';}).join('');
 
-          return '<div style="display:grid;grid-template-columns:36px minmax(0,1fr) auto'+(CHEF_MODE?' 110px':'')+';gap:10px;align-items:start;padding:11px 13px;border-radius:10px;background:'+rowBg+';border:'+rowBrd+';margin-bottom:6px">'
+          return '<div style="display:grid;grid-template-columns:36px minmax(0,1fr) auto'+';gap:10px;align-items:start;padding:11px 13px;border-radius:10px;background:'+rowBg+';border:'+rowBrd+';margin-bottom:6px">'
             +'<div style="font-family:var(--ff);font-size:22px;text-align:center;padding-top:2px">'+medal+'</div>'
             +'<div>'
               +'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px">'
@@ -1477,7 +1373,6 @@ function renderHeatBreakdown(catName,wodNames){
             +'</div>'
             +'<div style="font-family:var(--fm);font-size:19px;font-weight:900;color:'+scoreColor+';text-align:right;white-space:nowrap;padding-top:2px">'+escH(mainScore)+'</div>'
             +'<button onclick="showScoreDetail(\''+hid+'\',\''+r.ln+'\')" style="font-size:11px;font-weight:800;padding:7px 10px;border-radius:8px;background:rgba(59,130,246,.18);border:1.5px solid rgba(59,130,246,.4);color:#60A5FA;cursor:pointer" title="Détail de ce qui a été fait (litige)">🔍 Détail</button>'
-            +(CHEF_MODE?'<button onclick="editScore(\''+hid+'\',\''+r.ln+'\',\''+escQ(r.teamName)+'\',HEATS[\''+hid+'\'].wodInfo||{})" style="font-size:11px;font-weight:800;padding:7px 10px;border-radius:8px;background:rgba(255,59,92,.2);border:1.5px solid rgba(255,59,92,.4);color:#FF3B5C;cursor:pointer">✏️</button>':'')
             +'</div>';
         }).join('');
       } else {
