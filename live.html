@@ -4409,7 +4409,20 @@ function _placeSponsors(ou){
   Object.keys(st).forEach(function(k){ if(ov.style[k]!==st[k]) ov.style[k]=st[k]; });
   ov.classList.toggle('une-zone',!!b);
 }
+// ★ DÉCOMPTE DU MATIN : même page sponsors que la coupure, jusqu'aux 10 dernières secondes (ensuite : gros chrono et GO).
+//   Aucun sponsor dans l'admin = écran de décompte habituel.
+var _spMatin=false;
+function sponsorsMatin(rem){
+  var voir=rem>10&&(LIVE_SPONSORS||[]).length>0;
+  if(!voir){ if(_spMatin){ _spMatin=false; hideSponsorsOverlay(); } return; }
+  _spMatin=true; if(!showSponsorsOverlay()){ _spMatin=false; return; } _placeSponsors('tout');
+  function T(id,t){ var e=document.getElementById(id); if(e&&e.textContent!==t) e.textContent=t; }
+  var m=Math.floor(rem/60), x=rem%60, c=document.getElementById('sp-ov-clock'), ov=document.getElementById('sponsors-overlay');
+  ov.classList.remove('resuming'); c.className=rem<=30?'warn':'';
+  T('sp-ov-clock',(m<10?'0':'')+m+':'+(x<10?'0':'')+x); T('sp-ov-title','DÉBUT DE JOURNÉE'); T('sp-ov-kicker','\u00a0'); T('sp-ov-sub','Premier départ au décompte');
+}
 function updateSponsorsOverlay(){
+  if(_spMatin) return;   // le décompte du matin tient la page
   // Aperçu forcé depuis l'admin
   if(String(location.hash).indexOf('sponsors-preview')>=0){ showSponsorsOverlay(); _updateRepriseLabel(); return; }
   var ou=_sponsorsOu();
@@ -4899,7 +4912,7 @@ if(db){
   function _mcdPlayGoThenClose(){
     if(_mcdGoPlaying) return;
     _mcdGoPlaying=true;
-    clearInterval(_mcdIv);
+    clearInterval(_mcdIv); sponsorsMatin(0);
     var el=document.getElementById('morning-cd');
     var val=document.getElementById('mcd-val');
     var sub=document.getElementById('mcd-sub');
@@ -4927,6 +4940,7 @@ if(db){
     // Si morningCountdown n'est plus actif → si l'overlay était ouvert, on JOUE LE GO
     //   d'abord (puis fermeture) ; sinon on ferme directement.
     if(!d.active||!d.target){
+      sponsorsMatin(0);
       if(el && el.className==='on'){ _mcdPlayGoThenClose(); }
       else { if(el)el.className=''; mcdParticles.stop(); _dh[1]=null;_dh[2]=null; scheduleRender(); }
       return;
@@ -4977,6 +4991,7 @@ if(db){
         val.textContent = m+':'+p2(ss);
         val.className='mcd-val'+(rem<=10?' hot':rem<=30?' warn':'');
       }
+      try{ sponsorsMatin(rem); }catch(e){}
       if(sub) sub.textContent = rem<=10 ? 'Attention…' : 'Préparation en cours…';
     }
     tick();
