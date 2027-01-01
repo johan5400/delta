@@ -622,7 +622,7 @@ body::before{
         </div>
       </div>
       <div class="controls" style="grid-template-columns:1fr">
-        <button class="mainbtn done" id="z1Main" onclick="zoneAction(1)">AUTO-SELECT</button>
+        <div class="mainbtn done" id="z1Main" role="status">EN ATTENTE</div>
       </div>
       <!-- ★ Inter-heat -->
       <div class="ih-banner" id="z1IhBanner">
@@ -699,7 +699,7 @@ body::before{
         </div>
       </div>
       <div class="controls" style="grid-template-columns:1fr">
-        <button class="mainbtn done" id="z2Main" onclick="zoneAction(2)">AUTO-SELECT</button>
+        <div class="mainbtn done" id="z2Main" role="status">EN ATTENTE</div>
       </div>
       <!-- ★ Inter-heat -->
       <div class="ih-banner" id="z2IhBanner">
@@ -2891,7 +2891,7 @@ function drawZone(zone){
     g('z'+zone+'Cat').textContent='—'; g('z'+zone+'StatusSub').textContent='ATTENTE'; g('z'+zone+'Judges').textContent='—';
     g('z'+zone+'Heat').textContent='HEAT --'; g('z'+zone+'HeatCat').textContent='Aucun heat actif'; g('z'+zone+'HeatWod').textContent='—';
     g('z'+zone+'Timer').textContent='--:--'; g('z'+zone+'State').textContent='ATTENTE'; g('z'+zone+'State').className='state done';
-    g('z'+zone+'Main').textContent='AUTO-SELECT'; g('z'+zone+'Main').className='mainbtn done';
+    g('z'+zone+'Main').textContent='EN ATTENTE'; g('z'+zone+'Main').className='mainbtn done';
     // Diagnostic : montrer combien de heats sont dans Firebase et leur zone déclarée
     var allHids = Object.keys(HD);
     var zoneHids = heatsForZone(zone);
@@ -2900,7 +2900,7 @@ function drawZone(zone){
       return hid+':Z'+(h.catZone!=null?h.catZone:'?')+'/'+(h.zone!=null?h.zone:'?');
     });
     var diagMsg = zoneHids.length
-      ? zoneHids.length+' heat(s) Z'+zone+' — cliquer AUTO-SELECT'
+      ? zoneHids.length+' heat(s) en zone '+zone
       : (allHids.length
         ? 'Aucun heat en zone '+zone
         : '⚠ Aucun heat en Firebase — seed.html requis');
@@ -3018,7 +3018,7 @@ function updateZoneButton(zone,st){
   });
   if(st==='pending'){
     // En AUTO : pending ne devrait pas apparaître, mais si oui = démarrage manuel
-    if(AUTO){ el.textContent='AUTO ▶'; el.className='mainbtn go'; }
+    if(AUTO){ el.textContent='DÉPART AUTO'; el.className='mainbtn go'; }
     else { el.textContent='PASSER EN PRÉ'; el.className='mainbtn go'; }
   } else if(st==='pre'){
     // Si countdown TK déjà en cours sur cette zone, ne pas écraser
@@ -3031,7 +3031,7 @@ function updateZoneButton(zone,st){
     if(tcBtn) tcBtn.classList.add('active-live');
     if(doneBtn) doneBtn.classList.add('active-live');
   } else if(st==='timecap'){
-    el.textContent='TERMINER';
+    el.textContent='TIME CAP';
     el.className='mainbtn live';
     if(doneBtn) doneBtn.classList.add('active-live');
     if(resetBtn) resetBtn.classList.add('active-live');
@@ -5655,6 +5655,10 @@ function imgZero(){ ['l','c','s'].forEach(function(k){ _imgEl('ic-'+k).value=100
 })();
 </script>
 <style id="tk-sobre">
+/* Indicateur de zone : ce n'est plus un bouton (demande de Johan, 01/01/2027). Un clic par erreur lançait le heat. */
+.controls div.mainbtn{display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;cursor:default!important;pointer-events:none;user-select:none}
+.controls div.mainbtn.go{background:rgba(6,214,160,.10)!important;border:2px solid rgba(6,214,160,.55)!important;color:#06D6A0!important;box-shadow:none!important}
+
 .tk-2z{display:flex;gap:14px;flex-wrap:wrap}.tk-2z>span{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap}.tk-2z i{font:700 11px/1 var(--fb);font-style:normal}.tk-2z i.z1{color:#FF8040}.tk-2z i.z2{color:#4DA6FF}
 .tk-bat{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:800;vertical-align:-1px;margin:0 2px}.tk-bat svg{display:block}
 .tk-est{text-align:right;line-height:1.15;white-space:nowrap}.tk-est span{display:block;font-size:10px;color:#8fa0b4}.tk-est b{font-size:15px;color:#7fd3ff}.tk-est.hors b{color:#ffd48a}.tk-est.ok b{color:var(--ok)}
