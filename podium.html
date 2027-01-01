@@ -873,6 +873,16 @@ function _spDetoure(src,cb){
     if(x1>x0&&y1>y0&&n){
       var w=x1-x0+1,h=y1-y0+1, plein=n>N*.97;
       var contour=false;
+      // Logo sur fond clair, ou logo sombre à fond transparent : laissé INTACT sur une carte arrondie de la couleur de son fond.
+      //   (le découper abîmait les lettres). Logo transparent clair ou coloré, fond noir, fond de couleur : inchangé.
+      var clairs=0; if(fond===null) for(i=0;i<N;i++){ k=i*4; if(d[k+3]>=60&&d[k]>203&&d[k+1]>203&&d[k+2]>203) clairs++; }
+      if(!plein&&(fond>200||fond===null&&noir>n*.06&&clairs<n*.04)){
+        var zc=Math.min(8,Math.min(1000/w,420/h)), mg=Math.round(Math.max(h*zc*.13,w*zc*.04)), C=document.createElement('canvas'); C.width=Math.round(w*zc)+mg*2; C.height=Math.round(h*zc)+mg*2;
+        var g=C.getContext('2d'), R=Math.round(C.height*.12), cw=C.width, ch=C.height; g.imageSmoothingQuality='high';
+        g.beginPath(); g.moveTo(R,0); g.arcTo(cw,0,cw,ch,R); g.arcTo(cw,ch,0,ch,R); g.arcTo(0,ch,0,0,R); g.arcTo(0,0,cw,0,R); g.closePath(); g.clip();
+        g.fillStyle=fond>200?'rgb('+c.join(',')+')':'#fff'; g.fillRect(0,0,cw,ch); g.drawImage(im,x0/k0,y0/k0,w/k0,h/k0,mg,mg,Math.round(w*zc),Math.round(h*zc));
+        url=C.toDataURL('image/png'); _spNets[src]=url; cb(url); return;
+      }
       if(!plein&&(fond===null||fond>200)&&(fond>200||noir>n*.06)){
         contour=_spEcusson(d,W,H,n);
         if(!contour){ _spPourFondNoir(d,W,H,fond>200?c:null); cx.putImageData(D,0,0); }
