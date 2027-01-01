@@ -21,7 +21,6 @@ const CORE_FILES_TO_CACHE = [
   './planning.html',
   './guide.html',
   './guide-data.js',
-  './superviseur.html',
   './bg-live.jpg',
   './habillage.css',
   './habillage.js',
